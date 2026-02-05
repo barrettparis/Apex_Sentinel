@@ -6,12 +6,7 @@ class HTTPClient:
 
     @classmethod
     async def get_session(cls) -> aiohttp.ClientSession:
-        if cls._session is None or cls._session.**Compiling File Modifications**
-
-I'm now generating the modified file content based on the analysis. This includes the new files for HTTP client and profiling, updates to `docker_manager.py`, and adaptations to `adversarial_learning.py` and `orchestrator.py`. I've carefully reviewed the session management within `adversarial_learning.py` to prevent potential resource leaks, and the application of the decorator in `orchestrator.py`.
-
-
-closed:
+        if cls._session is None or cls._session.closed:
             # Optimize connection pool limits
             connector = aiohttp.TCPConnector(limit=100, limit_per_host=20)
             cls._session = aiohttp.ClientSession(connector=connector)
