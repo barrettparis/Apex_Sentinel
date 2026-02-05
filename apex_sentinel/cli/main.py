@@ -466,6 +466,192 @@ async def agent_quantum_command(target: str) -> None:
         sys.exit(1)
 
 
+def _print_explorer_summary(report: Dict[str, Any]):
+    exp = report.get("explorer", {})
+    console.print("\n[bold cyan]Network Reconnaissance[/bold cyan]")
+    if "scan_results" in exp:
+        display_scan_results(exp["scan_results"])
+
+    if "analysis" in exp:
+        console.print(
+            Panel(
+                Markdown(exp['analysis']),
+                title="Recon Analysis",
+                style="cyan"
+            )
+        )
+
+
+def _print_scanner_summary(report: Dict[str, Any]):
+    scan = report.get("scanner", {})
+    console.print("\n[bold yellow]Vulnerability Scanning[/bold yellow]")
+    if "subdomains" in scan:
+        console.print(f"Subdomains found: {len(scan['subdomains'])}")
+    if "live_urls" in scan:
+        console.print(f"Live URLs: {len(scan['live_urls'])}")
+
+    display_vulnerabilities(scan.get("vulnerabilities", []))
+
+    if "analysis" in scan:
+        console.print(
+            Panel(
+                Markdown(scan['analysis']),
+                title="Vuln Analysis",
+                style="yellow"
+            )
+        )
+
+
+def _print_attack_graph_summary(report: Dict[str, Any]):
+    graph = report.get("attack_graph", {})
+    if graph:
+        console.print("\n[bold white]Attack Graph[/bold white]")
+        console.print(f"Nodes: {graph.get('nodes', 0)}")
+        console.print(f"Edges: {graph.get('edges', 0)}")
+        console.print(
+            f"Critical Targets: {len(graph.get('critical_paths', []))}"
+        )
+
+
+def _print_swarm_summary(report: Dict[str, Any]):
+    swarm_res = report.get("swarm", {})
+    if swarm_res:
+        console.print("\n[bold red]Adversarial Swarm Results[/bold red]")
+        if swarm_res.get("success"):
+            best = swarm_res["best_agent"]
+            console.print(
+                f"[green]Swarm Success![/green] Best Agent: "
+                f"{best['agent_id']} ({best['strategy']})"
+            )
+            console.print(f"Score: {best['score']:.2f}")
+        else:
+            console.print("[red]Swarm Failed to Compromise Target[/red]")
+
+        console.print(
+            f"Total Agents: {len(swarm_res.get('all_results', []))}"
+        )
+
+
+def _print_attacker_summary(report: Dict[str, Any]):
+    attacker = report.get("attacker", {})
+    if attacker:
+        console.print("\n[bold red]Exploitation Phase[/bold red]")
+        if attacker.get("status") == "skipped":
+            console.print(
+                f"[yellow]Status: Skipped "
+                f"({attacker.get('reason')})[/yellow]"
+            )
+        else:
+            plan = attacker.get("exploit_plan", {})
+            if plan:
+                console.print(
+                    f"Target Vuln: {plan.get('cve_id', 'Unknown')}"
+                )
+                console.print(f"Module: {plan.get('module', 'None')}")
+
+            result = attacker.get("exploit_result", {})
+            if result.get("job_id"):
+                console.print(
+                    f"[bold green]Exploit Launched! "
+                    f"Job ID: {result['job_id']}[/bold green]"
+                )
+
+            if result.get("session_id"):
+                console.print(
+                    f"[bold green]Session Opened! "
+                    f"ID: {result['session_id']}[/bold green]"
+                )
+
+            if "error" in result:
+                console.print(
+                    f"[bold red]Exploit Failed: {result['error']}[/bold red]"
+                )
+
+            if attacker.get("log"):
+                console.print("Logs:")
+                for log in attacker["log"]:
+                    console.print(f"  - {log}")
+
+
+def _print_stealth_summary(report: Dict[str, Any]):
+    stealth = report.get("stealth", {})
+    if stealth:
+        console.print(
+            "\n[bold magenta]Post-Exploitation / Stealth[/bold magenta]"
+        )
+        if "error" in stealth:
+            console.print(f"[red]Error: {stealth['error']}[/red]")
+        else:
+            plan = stealth.get("persistence_plan", {})
+            if plan:
+                console.print(
+                    f"Persistence: {plan.get('method')} "
+                    f"({plan.get('module')})"
+                )
+
+            results = stealth.get("results", [])
+            if results:
+                console.print("Actions Executed:")
+                for res in results:
+                    status = res.get('data', {}).get('success')
+                    color = "green" if status else "red"
+                    console.print(
+                        f"  - [{color}]{res.get('type', 'unknown').upper()}: "
+                        f"{status}[/{color}]"
+                    )
+
+
+def _print_remediator_summary(report: Dict[str, Any]):
+    remediator = report.get("remediator", {})
+    if remediator:
+        console.print("\n[bold green]Remediation Phase[/bold green]")
+        if remediator.get("status") == "skipped":
+            console.print(
+                f"[yellow]Status: Skipped "
+                f"({remediator.get('reason')})[/yellow]"
+            )
+        else:
+            if remediator.get("prioritized_risks"):
+                console.print(
+                    f"Risks Identified: "
+                    f"{len(remediator['prioritized_risks'])}"
+                )
+            if remediator.get("executive_report"):
+                console.print(
+                    Panel(
+                        Markdown(
+                            remediator["executive_report"][:1000] + "..."
+                        ),
+                        title="Executive Summary Preview",
+                        style="green"
+                    )
+                )
+
+
+def _print_quantum_summary(report: Dict[str, Any]):
+    quantum = report.get("quantum", {})
+    if quantum:
+        console.print(
+            "\n[bold magenta]Quantum Security Assessment[/bold magenta]"
+        )
+        if "error" in quantum:
+            console.print(f"[red]Error: {quantum['error']}[/red]")
+        else:
+            vulns = quantum.get("vulnerabilities", [])
+            if vulns:
+                console.print(
+                    f"[red]Quantum Vulnerabilities: {len(vulns)}[/red]"
+                )
+                for v in vulns:
+                    console.print(
+                        f"  - {v.get('algorithm')}: {v.get('threat')}"
+                    )
+
+            sim = quantum.get("simulation_result", {})
+            if sim and "message" in sim:
+                console.print(f"Simulation: {sim['message']}")
+
+
 async def mission_command(
     target: str,
     output: Optional[str],
@@ -503,183 +689,14 @@ async def mission_command(
             )
         )
 
-        # Explorer Summary
-        exp = report.get("explorer", {})
-        console.print("\n[bold cyan]Network Reconnaissance[/bold cyan]")
-        if "scan_results" in exp:
-            display_scan_results(exp["scan_results"])
-
-        if "analysis" in exp:
-            console.print(
-                Panel(
-                    Markdown(exp['analysis']),
-                    title="Recon Analysis",
-                    style="cyan"
-                )
-            )
-
-        # Scanner Summary
-        scan = report.get("scanner", {})
-        console.print("\n[bold yellow]Vulnerability Scanning[/bold yellow]")
-        if "subdomains" in scan:
-            console.print(f"Subdomains found: {len(scan['subdomains'])}")
-        if "live_urls" in scan:
-            console.print(f"Live URLs: {len(scan['live_urls'])}")
-
-        display_vulnerabilities(scan.get("vulnerabilities", []))
-
-        if "analysis" in scan:
-            console.print(
-                Panel(
-                    Markdown(scan['analysis']),
-                    title="Vuln Analysis",
-                    style="yellow"
-                )
-            )
-
-        # Attack Graph Summary
-        graph = report.get("attack_graph", {})
-        if graph:
-            console.print("\n[bold white]Attack Graph[/bold white]")
-            console.print(f"Nodes: {graph.get('nodes', 0)}")
-            console.print(f"Edges: {graph.get('edges', 0)}")
-            console.print(
-                f"Critical Targets: {len(graph.get('critical_paths', []))}"
-            )
-
-        # Swarm Summary
-        swarm_res = report.get("swarm", {})
-        if swarm_res:
-            console.print("\n[bold red]Adversarial Swarm Results[/bold red]")
-            if swarm_res.get("success"):
-                best = swarm_res["best_agent"]
-                console.print(
-                    f"[green]Swarm Success![/green] Best Agent: "
-                    f"{best['agent_id']} ({best['strategy']})"
-                )
-                console.print(f"Score: {best['score']:.2f}")
-            else:
-                console.print("[red]Swarm Failed to Compromise Target[/red]")
-
-            console.print(
-                f"Total Agents: {len(swarm_res.get('all_results', []))}"
-            )
-
-        # Attacker Summary
-        attacker = report.get("attacker", {})
-        if attacker:
-            console.print("\n[bold red]Exploitation Phase[/bold red]")
-            if attacker.get("status") == "skipped":
-                console.print(
-                    f"[yellow]Status: Skipped "
-                    f"({attacker.get('reason')})[/yellow]"
-                )
-            else:
-                plan = attacker.get("exploit_plan", {})
-                if plan:
-                    console.print(
-                        f"Target Vuln: {plan.get('cve_id', 'Unknown')}"
-                    )
-                    console.print(f"Module: {plan.get('module', 'None')}")
-
-                result = attacker.get("exploit_result", {})
-                if result.get("job_id"):
-                    console.print(
-                        f"[bold green]Exploit Launched! "
-                        f"Job ID: {result['job_id']}[/bold green]"
-                    )
-
-                if result.get("session_id"):
-                    console.print(
-                        f"[bold green]Session Opened! "
-                        f"ID: {result['session_id']}[/bold green]"
-                    )
-
-                if "error" in result:
-                    console.print(
-                        f"[bold red]Exploit Failed: {result['error']}[/bold red]"
-                    )
-
-                if attacker.get("log"):
-                    console.print("Logs:")
-                    for log in attacker["log"]:
-                        console.print(f"  - {log}")
-
-        # Stealth Summary
-        stealth = report.get("stealth", {})
-        if stealth:
-            console.print(
-                "\n[bold magenta]Post-Exploitation / Stealth[/bold magenta]"
-            )
-            if "error" in stealth:
-                console.print(f"[red]Error: {stealth['error']}[/red]")
-            else:
-                plan = stealth.get("persistence_plan", {})
-                if plan:
-                    console.print(
-                        f"Persistence: {plan.get('method')} "
-                        f"({plan.get('module')})"
-                    )
-
-                results = stealth.get("results", [])
-                if results:
-                    console.print("Actions Executed:")
-                    for res in results:
-                        status = res.get('data', {}).get('success')
-                        color = "green" if status else "red"
-                        console.print(
-                            f"  - [{color}]{res.get('type', 'unknown').upper()}: "
-                            f"{status}[/{color}]"
-                        )
-
-        # Remediator Summary
-        remediator = report.get("remediator", {})
-        if remediator:
-            console.print("\n[bold green]Remediation Phase[/bold green]")
-            if remediator.get("status") == "skipped":
-                console.print(
-                    f"[yellow]Status: Skipped "
-                    f"({remediator.get('reason')})[/yellow]"
-                )
-            else:
-                if remediator.get("prioritized_risks"):
-                    console.print(
-                        f"Risks Identified: "
-                        f"{len(remediator['prioritized_risks'])}"
-                    )
-                if remediator.get("executive_report"):
-                    console.print(
-                        Panel(
-                            Markdown(
-                                remediator["executive_report"][:1000] + "..."
-                            ),
-                            title="Executive Summary Preview",
-                            style="green"
-                        )
-                    )
-
-        # Quantum Summary
-        quantum = report.get("quantum", {})
-        if quantum:
-            console.print(
-                "\n[bold magenta]Quantum Security Assessment[/bold magenta]"
-            )
-            if "error" in quantum:
-                console.print(f"[red]Error: {quantum['error']}[/red]")
-            else:
-                vulns = quantum.get("vulnerabilities", [])
-                if vulns:
-                    console.print(
-                        f"[red]Quantum Vulnerabilities: {len(vulns)}[/red]"
-                    )
-                    for v in vulns:
-                        console.print(
-                            f"  - {v.get('algorithm')}: {v.get('threat')}"
-                        )
-
-                sim = quantum.get("simulation_result", {})
-                if sim and "message" in sim:
-                    console.print(f"Simulation: {sim['message']}")
+        _print_explorer_summary(report)
+        _print_scanner_summary(report)
+        _print_attack_graph_summary(report)
+        _print_swarm_summary(report)
+        _print_attacker_summary(report)
+        _print_stealth_summary(report)
+        _print_remediator_summary(report)
+        _print_quantum_summary(report)
 
         # Live Mode Results
         if "live_results" in report:
