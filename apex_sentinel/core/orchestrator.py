@@ -1,6 +1,13 @@
 import logging
 import os
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
+from pydantic import BaseModel
+
+from langgraph.graph import StateGraph, END
+from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
+
 from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
 from apex_sentinel.agents.attacker import attacker_agent
@@ -16,6 +23,191 @@ from apex_sentinel.sandbox.live_attack_manager import LiveAttackManager, Securit
 from apex_sentinel.core.adversarial_learning import AdversarialLearningSystem
 
 logger = logging.getLogger(__name__)
+
+class MissionState(BaseModel):
+    target: str
+    sandbox_mode: str
+    history: List[str] = []
+    
+    # Agent outputs
+    scan_results: Optional[Dict[str, Any]] = None
+    vulnerabilities: List[Dict[str, Any]] = []
+    exploit_results: Optional[Dict[str, Any]] = None
+    stealth_results: Optional[Dict[str, Any]] = None
+    remediation_report: Optional[Dict[str, Any]] = None
+    
+    next_agent: str = "supervisor"
+
+class MastermindOrchestrator:
+    """
+    Hierarchical multi-agent system using LangGraph supervisor
+    """
+    def __init__(self, sandbox_mode: str = "docker", learning_system: Optional[Any] = None):
+        self.sandbox_mode = sandbox_mode
+        self.learning_system = learning_system
+
+    def _get_llm(self):
+        if settings.openai_api_key:
+            return ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0)
+        elif settings.anthropic_api_key:
+            return ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0)
+        else:
+            raise ValueError("No LLM API key configured.")
+
+    async def create_supervisor_graph(self):
+        """
+        Create supervisor that decides which agent to invoke
+        """
+        
+        async def supervisor_node(state: MissionState):
+            logger.info("Supervisor deciding next agent...")
+            llm = self._get_llm()
+            
+            prompt = f"""
+            You are the Mission Supervisor for an autonomous penetration testing system.
+            Target: {state.target}
+            Sandbox Mode: {state.sandbox_mode}
+            
+            Current Mission Status:
+            - Explorer (Recon): {"Done" if state.scan_results else "Pending"}
+            - Scanner (Vuln): {"Done" if state.vulnerabilities else "Pending"}
+            - Attacker (Exploit): {"Done" if state.exploit_results else "Pending"}
+            - Stealth (Post-Exp): {"Done" if state.stealth_results else "Pending"}
+            - Remediator (Report): {"Done" if state.remediation_report else "Pending"}
+            
+            History of actions: {state.history}
+            
+            Decide the next agent to activate.
+            Rules:
+            1. Explorer must run first.
+            2. Scanner runs after Explorer.
+            3. Attacker runs after Scanner IF vulnerabilities exist AND sandbox_mode is safe (docker, mirage, external, live).
+            4. Stealth runs after Attacker IF exploitation was successful.
+            5. Remediator runs last to generate report.
+            6. If a step fails or is skipped, move to the next logical step or finish.
+            7. If all necessary steps are complete, choose 'done'.
+            
+            Return ONLY the agent name: explorer, scanner, attacker, stealth, remediator, or done.
+            """
+            
+            response = await llm.ainvoke([HumanMessage(content=prompt)])
+            next_agent = response.content.strip().lower()
+            
+            # Fallback cleanup
+            if "done" in next_agent: next_agent = "done"
+            elif "explorer" in next_agent: next_agent = "explorer"
+            elif "scanner" in next_agent: next_agent = "scanner"
+            elif "attacker" in next_agent: next_agent = "attacker"
+            elif "stealth" in next_agent: next_agent = "stealth"
+            elif "remediator" in next_agent: next_agent = "remediator"
+            
+            logger.info(f"Supervisor selected: {next_agent}")
+            return {"next_agent": next_agent}
+
+        async def explorer_wrapper(state: MissionState):
+            logger.info("Running Explorer via Supervisor")
+            res = await explorer_agent(state.target, learning_system=self.learning_system)
+            return {
+                "scan_results": res.get("scan_results"),
+                "history": state.history + ["explorer_run"],
+                "next_agent": "supervisor"
+            }
+
+        async def scanner_wrapper(state: MissionState):
+            logger.info("Running Scanner via Supervisor")
+            res = await scanner_agent(state.target)
+            return {
+                "vulnerabilities": res.get("vulnerabilities", []),
+                "history": state.history + ["scanner_run"],
+                "next_agent": "supervisor"
+            }
+
+        async def attacker_wrapper(state: MissionState):
+            logger.info("Running Attacker via Supervisor")
+            safe_modes = ["docker", "mirage", "external", "live"]
+            if state.sandbox_mode not in safe_modes:
+                logger.warning("Skipping Attacker: Unsafe mode")
+                return {"exploit_results": {"status": "skipped"}, "history": state.history + ["attacker_skipped"], "next_agent": "supervisor"}
+                
+            res = await attacker_agent(state.target, state.vulnerabilities, learning_system=self.learning_system)
+            return {
+                "exploit_results": res,
+                "history": state.history + ["attacker_run"],
+                "next_agent": "supervisor"
+            }
+
+        async def stealth_wrapper(state: MissionState):
+            logger.info("Running Stealth via Supervisor")
+            # Assume session 1 for demo if exploit successful
+            if state.exploit_results and state.exploit_results.get("success"):
+                res = await stealth_agent(state.target, session_id=1)
+                return {
+                    "stealth_results": res,
+                    "history": state.history + ["stealth_run"],
+                    "next_agent": "supervisor"
+                }
+            else:
+                return {
+                    "stealth_results": {"status": "skipped", "reason": "no_session"},
+                    "history": state.history + ["stealth_skipped"],
+                    "next_agent": "supervisor"
+                }
+
+        async def remediator_wrapper(state: MissionState):
+            logger.info("Running Remediator via Supervisor")
+            # Aggregate findings
+            findings = []
+            for v in state.vulnerabilities:
+                findings.append({
+                    "type": "vulnerability",
+                    "id": v.get("cve_id"),
+                    "severity": v.get("severity"),
+                    "description": v.get("description")
+                })
+            if state.exploit_results and state.exploit_results.get("success"):
+                findings.append({
+                    "type": "exploit",
+                    "id": "confirmed_exploit",
+                    "severity": "critical",
+                    "description": "Exploitation successful"
+                })
+                
+            res = await remediator_agent(state.target, findings)
+            return {
+                "remediation_report": res,
+                "history": state.history + ["remediator_run"],
+                "next_agent": "supervisor"
+            }
+
+        # Build graph
+        workflow = StateGraph(MissionState)
+        workflow.add_node("supervisor", supervisor_node)
+        workflow.add_node("explorer", explorer_wrapper)
+        workflow.add_node("scanner", scanner_wrapper)
+        workflow.add_node("attacker", attacker_wrapper)
+        workflow.add_node("stealth", stealth_wrapper)
+        workflow.add_node("remediator", remediator_wrapper)
+        
+        # Supervisor routes to appropriate agent
+        workflow.add_conditional_edges(
+            "supervisor",
+            lambda x: x.next_agent,
+            {
+                "explorer": "explorer",
+                "scanner": "scanner",
+                "attacker": "attacker",
+                "stealth": "stealth",
+                "remediator": "remediator",
+                "done": END
+            }
+        )
+        
+        # All agents return to supervisor
+        for agent in ["explorer", "scanner", "attacker", "stealth", "remediator"]:
+            workflow.add_edge(agent, "supervisor")
+        
+        workflow.set_entry_point("supervisor")
+        return workflow.compile()
 
 class Orchestrator:
     """
