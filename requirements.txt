@@ -16,3 +16,4 @@ aiohttp
 pymetasploit3
 qiskit
 qiskit-aer
+jinja2
