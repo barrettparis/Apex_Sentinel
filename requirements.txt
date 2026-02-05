@@ -21,3 +21,4 @@ fastapi
 uvicorn
 rich
 numpy
+dgl
