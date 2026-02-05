@@ -14,6 +14,7 @@ from apex_sentinel.tools.registry import registry
 from apex_sentinel.tools.network.nmap import NmapTool
 from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
+from apex_sentinel.agents.attacker import attacker_agent
 
 async def scan_command(target: str, ports: str, output: str):
     # Register tools
@@ -145,6 +146,58 @@ async def agent_scanner_command(target: str):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
+async def agent_attacker_command(target: str):
+    try:
+        # Validate target
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting Attacker Agent on {target}")
+        
+        # For CLI testing, we need to simulate vulnerabilities or run a scan first
+        # Here we'll just pass a dummy vulnerability to test the flow if no scan data
+        dummy_vulns = [
+            {
+                "cve_id": "CVE-2017-0144",
+                "severity": "critical",
+                "description": "EternalBlue SMB Remote Code Execution",
+                "affected_service": "microsoft-ds"
+            }
+        ]
+        
+        print("Note: Using dummy vulnerabilities for CLI agent test.")
+        result = await attacker_agent(target, dummy_vulns)
+        
+        print("\n" + "="*60)
+        print(f"ATTACKER AGENT REPORT FOR {target}")
+        print("="*60)
+        
+        if result.get("exploit_plan"):
+            print(f"\n[EXPLOIT PLAN]")
+            print(f"Module: {result['exploit_plan'].get('module')}")
+            print(f"Reason: {result['exploit_plan'].get('reason')}")
+            
+        if result.get("exploit_result"):
+            print(f"\n[EXPLOIT RESULT]")
+            print(result["exploit_result"])
+            
+        if result.get("log"):
+            print(f"\n[LOGS]")
+            for entry in result["log"]:
+                print(f"- {entry}")
+            
+        print("\n" + "="*60)
+
+    except Exception as e:
+        logging.error(f"Agent execution failed: {e}")
+        sys.exit(1)
+
 async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
     try:
         # Validate target (allow "auto" for sandbox modes)
@@ -224,8 +277,10 @@ def handle_agent(args):
         asyncio.run(agent_explorer_command(args.target))
     elif args.agent_type == "scanner":
         asyncio.run(agent_scanner_command(args.target))
+    elif args.agent_type == "attacker":
+        asyncio.run(agent_attacker_command(args.target))
     else:
-        logging.error("Please specify an agent type (e.g., explorer, scanner)")
+        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker)")
 
 def handle_mission(args):
     asyncio.run(mission_command(args.target, args.output, args.mode))
@@ -269,6 +324,10 @@ def main():
     # Scanner agent
     scanner_parser = agent_subparsers.add_parser("scanner", help="Run scanner agent")
     scanner_parser.add_argument("target", help="Target IP or domain")
+    
+    # Attacker agent
+    attacker_parser = agent_subparsers.add_parser("attacker", help="Run attacker agent")
+    attacker_parser.add_argument("target", help="Target IP or domain")
     
     # Mission command
     mission_parser = subparsers.add_parser("mission", help="Run full mission")
