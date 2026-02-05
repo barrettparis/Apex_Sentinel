@@ -2,7 +2,7 @@ import argparse
 import sys
 import json
 import asyncio
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from pathlib import Path
 
 from rich.console import Console
@@ -27,7 +27,7 @@ from apex_sentinel.agents.quantum import quantum_agent
 console = Console()
 
 
-def display_scan_results(results: Dict[str, Any]):
+def display_scan_results(results: Dict[str, Any]) -> None:
     table = Table(
         title="Scan Results",
         show_header=True,
@@ -50,7 +50,7 @@ def display_scan_results(results: Dict[str, Any]):
     console.print(table)
 
 
-def display_vulnerabilities(vulns: list):
+def display_vulnerabilities(vulns: List[Dict[str, Any]]) -> None:
     if not vulns:
         console.print("[green]No significant vulnerabilities found[/green]")
         return
@@ -84,7 +84,7 @@ def display_vulnerabilities(vulns: list):
     console.print(table)
 
 
-async def scan_command(target: str, ports: str, output: str):
+async def scan_command(target: str, ports: str, output: Optional[str]) -> None:
     registry.register(NmapTool())
     tool = registry.get("nmap")
 
@@ -129,7 +129,7 @@ async def scan_command(target: str, ports: str, output: str):
         sys.exit(1)
 
 
-async def agent_explorer_command(target: str):
+async def agent_explorer_command(target: str) -> None:
     try:
         console.print(
             f"[bold blue]Starting Explorer Agent on {target}[/bold blue]"
@@ -171,7 +171,7 @@ async def agent_explorer_command(target: str):
         sys.exit(1)
 
 
-async def agent_scanner_command(target: str):
+async def agent_scanner_command(target: str) -> None:
     try:
         console.print(
             f"[bold blue]Starting Scanner Agent on {target}[/bold blue]"
@@ -212,7 +212,7 @@ async def agent_scanner_command(target: str):
         sys.exit(1)
 
 
-async def agent_attacker_command(target: str):
+async def agent_attacker_command(target: str) -> None:
     try:
         console.print(
             f"[bold blue]Starting Attacker Agent on {target}[/bold blue]"
@@ -263,7 +263,7 @@ async def agent_attacker_command(target: str):
         sys.exit(1)
 
 
-async def agent_stealth_command(target: str, session_id: Optional[int] = None):
+async def agent_stealth_command(target: str, session_id: Optional[int] = None) -> None:
     try:
         console.print(
             f"[bold blue]Starting Stealth Agent on {target}[/bold blue]"
@@ -319,7 +319,7 @@ async def agent_stealth_command(target: str, session_id: Optional[int] = None):
         sys.exit(1)
 
 
-async def agent_remediator_command(target: str):
+async def agent_remediator_command(target: str) -> None:
     try:
         console.print(
             f"[bold blue]Starting Remediator Agent on {target}[/bold blue]"
@@ -408,7 +408,7 @@ async def agent_remediator_command(target: str):
         sys.exit(1)
 
 
-async def agent_quantum_command(target: str):
+async def agent_quantum_command(target: str) -> None:
     try:
         console.print(
             f"[bold blue]Starting Quantum Agent on {target}[/bold blue]"
@@ -471,7 +471,7 @@ async def mission_command(
     output: Optional[str],
     mode: Optional[str] = None,
     swarm: bool = False
-):
+) -> None:
     try:
         console.print(
             Panel(
@@ -698,7 +698,7 @@ async def mission_command(
         sys.exit(1)
 
 
-def handle_config(args):
+def handle_config(args: argparse.Namespace) -> None:
     if args.show:
         console.print("[bold]Current Configuration:[/bold]")
         # Dump settings and mask secrets
@@ -719,15 +719,15 @@ def handle_config(args):
         console.print("Use --show to display configuration")
 
 
-def handle_version(args):
+def handle_version(args: argparse.Namespace) -> None:
     console.print("[bold blue]Apex Sentinel v0.1.0[/bold blue]")
 
 
-def handle_scan(args):
+def handle_scan(args: argparse.Namespace) -> None:
     asyncio.run(scan_command(args.target, args.ports, args.output))
 
 
-def handle_agent(args):
+def handle_agent(args: argparse.Namespace) -> None:
     if args.agent_type == "explorer":
         asyncio.run(agent_explorer_command(args.target))
     elif args.agent_type == "scanner":
@@ -747,13 +747,13 @@ def handle_agent(args):
         )
 
 
-def handle_mission(args):
+def handle_mission(args: argparse.Namespace) -> None:
     asyncio.run(
         mission_command(args.target, args.output, args.mode, args.swarm)
     )
 
 
-def main():
+def main() -> None:
     setup_logging()
 
     parser = argparse.ArgumentParser(

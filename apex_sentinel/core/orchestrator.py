@@ -1,7 +1,7 @@
 import logging
 import os
 import operator
-from typing import Dict, Any, Optional, List, Annotated
+from typing import Dict, Any, Optional, List, Annotated, Union
 
 from pydantic import BaseModel
 from langgraph.graph import StateGraph, END
@@ -63,7 +63,7 @@ class MastermindOrchestrator:
         self.sandbox_mode = sandbox_mode
         self.learning_system = learning_system
 
-    def _get_llm(self):
+    def _get_llm(self) -> Union[ChatOpenAI, ChatAnthropic]:
         if settings.openai_api_key:
             return ChatOpenAI(
                 api_key=settings.openai_api_key.get_secret_value(),
@@ -79,12 +79,12 @@ class MastermindOrchestrator:
         else:
             raise ValueError("No LLM API key configured.")
 
-    async def create_supervisor_graph(self):
+    async def create_supervisor_graph(self) -> Any:
         """
         Create supervisor that decides which agent to invoke
         """
 
-        async def supervisor_node(state: MissionState):
+        async def supervisor_node(state: MissionState) -> Dict[str, Any]:
             logger.info("Supervisor deciding next agent...")
             llm = self._get_llm()
 
@@ -135,7 +135,7 @@ class MastermindOrchestrator:
             logger.info(f"Supervisor selected: {next_agent}")
             return {"next_agent": next_agent}
 
-        async def explorer_wrapper(state: MissionState):
+        async def explorer_wrapper(state: MissionState) -> Dict[str, Any]:
             logger.info("Running Explorer via Supervisor")
             res = await explorer_agent(
                 state.target,
@@ -147,7 +147,7 @@ class MastermindOrchestrator:
                 "next_agent": "supervisor"
             }
 
-        async def web_scanner_wrapper(state: MissionState):
+        async def web_scanner_wrapper(state: MissionState) -> Dict[str, Any]:
             logger.info("Running Web Scanner via Supervisor")
             res = await scanner_agent(state.target)
             return {
@@ -156,7 +156,7 @@ class MastermindOrchestrator:
                 "next_agent": "supervisor"
             }
 
-        async def api_scanner_wrapper(state: MissionState):
+        async def api_scanner_wrapper(state: MissionState) -> Dict[str, Any]:
             logger.info("Running API Scanner via Supervisor")
             # Simulating API scan using the same agent for now
             res = await scanner_agent(state.target)
@@ -166,7 +166,7 @@ class MastermindOrchestrator:
                 "next_agent": "supervisor"
             }
 
-        async def attacker_wrapper(state: MissionState):
+        async def attacker_wrapper(state: MissionState) -> Dict[str, Any]:
             logger.info("Running Attacker via Supervisor")
             safe_modes = ["docker", "mirage", "external", "live"]
             if state.sandbox_mode not in safe_modes:
@@ -209,7 +209,7 @@ class MastermindOrchestrator:
                 "next_agent": "supervisor"
             }
 
-        async def stealth_wrapper(state: MissionState):
+        async def stealth_wrapper(state: MissionState) -> Dict[str, Any]:
             logger.info("Running Stealth via Supervisor")
 
             # Check if exploitation was successful
@@ -265,7 +265,7 @@ class MastermindOrchestrator:
                     "next_agent": "supervisor"
                 }
 
-        async def remediator_wrapper(state: MissionState):
+        async def remediator_wrapper(state: MissionState) -> Dict[str, Any]:
             logger.info("Running Remediator via Supervisor")
             # Aggregate findings
             findings = []
@@ -291,7 +291,7 @@ class MastermindOrchestrator:
                 "next_agent": "supervisor"
             }
 
-        def route_supervisor(state: MissionState):
+        def route_supervisor(state: MissionState) -> Union[str, List[Send]]:
             if state.next_agent == "scanner":
                 return [
                     Send("web_scanner", state),
@@ -341,8 +341,8 @@ class Orchestrator:
 
     def __init__(self, sandbox_mode: Optional[str] = None):
         self.sandbox_mode = sandbox_mode or settings.sandbox_mode
-        self.sandbox = None
-        self.learning_system = None
+        self.sandbox: Any = None
+        self.learning_system: Optional[Any] = None
 
         # Initialize Continuous Learning
         self.continuous_learning = ContinuousLearningSystem()
@@ -421,14 +421,17 @@ class Orchestrator:
             logger.info(
                 f"Starting mission for target: {target} (Swarm: {use_swarm})"
             )
-            mission_report = {"target": target, "mode": self.sandbox_mode}
+            mission_report: Dict[str, Any] = {
+                "target": target,
+                "mode": self.sandbox_mode
+            }
 
             # Initialize Attack Graph
             attack_graph = AttackGraph()
 
             try:
                 # --- SANDBOX SETUP ---
-                if self.sandbox_mode == "docker":
+                if self.sandbox_mode == "docker" and self.sandbox:
                     logger.info("Setting up Docker sandbox...")
                     await self.sandbox.create_isolated_network()
                     if target == "auto":
@@ -439,7 +442,7 @@ class Orchestrator:
                         logger.info(f"Auto-spawned target at {target}")
                         mission_report["target"] = target
 
-                elif self.sandbox_mode == "mirage":
+                elif self.sandbox_mode == "mirage" and self.sandbox:
                     logger.info("Generating Mirage topology...")
                     await self.sandbox.generate_topology()
                     await self.sandbox.inject_traffic()
@@ -453,7 +456,7 @@ class Orchestrator:
                             logger.info(f"Selected Mirage target: {target}")
                             mission_report["target"] = target
 
-                elif self.sandbox_mode == "external":
+                elif self.sandbox_mode == "external" and self.sandbox:
                     logger.info("Connecting to external sandbox...")
                     await self.sandbox.connect()
                     if not await self.sandbox.verify_sandbox():
@@ -461,7 +464,7 @@ class Orchestrator:
                             "External sandbox verification failed!"
                         )
 
-                elif self.sandbox_mode == "live":
+                elif self.sandbox_mode == "live" and self.sandbox:
                     logger.critical("Activating LIVE ATTACK mode...")
                     if not await self.sandbox.verify_airgap():
                         raise SecurityError(
@@ -479,7 +482,7 @@ class Orchestrator:
 
                 # Phase 1: Explorer Agent (Recon & Port Scan)
                 logger.info("Phase 1: Launching Explorer Agent")
-                explorer_results = {}
+                explorer_results: Dict[str, Any] = {}
                 with tracer.start_as_current_span("explorer_agent"):
                     with AGENT_DURATION.labels(agent_name="explorer").time():
                         try:
@@ -501,7 +504,7 @@ class Orchestrator:
 
                 # Phase 2: Scanner Agent (Web Vuln Scan)
                 logger.info("Phase 2: Launching Scanner Agent")
-                scanner_results = {}
+                scanner_results: Dict[str, Any] = {}
                 with tracer.start_as_current_span("scanner_agent"):
                     with AGENT_DURATION.labels(agent_name="scanner").time():
                         try:
@@ -536,7 +539,7 @@ class Orchestrator:
                 # Phase 4: Attacker Agent (Exploitation)
                 # Only run if in a safe sandbox mode
                 safe_modes = ["docker", "mirage", "external", "live"]
-                attacker_results = {}
+                attacker_results: Dict[str, Any] = {}
 
                 if self.sandbox_mode in safe_modes:
                     logger.info(
@@ -718,11 +721,11 @@ class Orchestrator:
                 # --- CLEANUP ---
                 logger.info("Initiating resource cleanup...")
                 try:
-                    if self.sandbox_mode == "docker":
+                    if self.sandbox_mode == "docker" and self.sandbox:
                         await self.sandbox.cleanup()
-                    elif self.sandbox_mode == "mirage":
+                    elif self.sandbox_mode == "mirage" and self.sandbox:
                         await self.sandbox.sandbox.cleanup()
-                    elif self.sandbox_mode == "external":
+                    elif self.sandbox_mode == "external" and self.sandbox:
                         await self.sandbox.disconnect()
                 except Exception as cleanup_error:
                     logger.error(f"Cleanup failed: {cleanup_error}")
