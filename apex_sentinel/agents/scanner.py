@@ -103,7 +103,7 @@ async def scanner_agent(target: str) -> Dict[str, Any]:
             2. Identify false positives if any seem likely.
             3. Recommend specific remediation steps for the top 3 critical issues.
             
-            Format your response as a structured report, but keep the tone casual and friendly. Start with a very casual greeting like "Yo!".
+            Format your response as a structured report, but keep the tone casual and friendly. Start with a very casual greeting like "Sup!".
             """
             
             response = await llm.ainvoke([HumanMessage(content=prompt)])
