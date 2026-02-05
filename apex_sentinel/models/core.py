@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import List, Optional, Any
 import ipaddress
 import re
+from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict, model_validator
 
@@ -29,6 +30,11 @@ class Port(BaseSentinelModel):
     state: str
     service: Optional[str] = None
     version: Optional[str] = None
+
+    @field_validator('state')
+    @classmethod
+    def validate_state(cls, v: str) -> str:
+        return v.lower()
 
     def __str__(self):
         return f"Port({self.number}/{self.state})"
@@ -84,11 +90,29 @@ class Target(BaseSentinelModel):
     def __str__(self):
         return f"Target(ip={self.ip}, domain={self.domain}, ports={self.port_range})"
 
+class Severity(str, Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INFO = "info"
+    UNKNOWN = "unknown"
+
 class Vulnerability(BaseSentinelModel):
     cve_id: Optional[str] = None
-    severity: str
+    severity: Severity = Field(default=Severity.UNKNOWN)
     description: str
     affected_service: Optional[str] = None
+
+    @field_validator('severity', mode='before')
+    @classmethod
+    def normalize_severity(cls, v: Any) -> Severity:
+        if isinstance(v, str):
+            try:
+                return Severity(v.lower())
+            except ValueError:
+                return Severity.UNKNOWN
+        return v
 
     def __str__(self):
         return f"Vulnerability({self.cve_id}, severity={self.severity})"

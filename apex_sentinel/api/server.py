@@ -4,10 +4,11 @@ import logging
 import shutil
 from typing import Dict, Any, AsyncGenerator
 from fastapi import FastAPI, WebSocket, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from apex_sentinel.core.orchestrator import Orchestrator
 from apex_sentinel.utils.telemetry import setup_telemetry
+from apex_sentinel.core.config import settings
 
 # Setup logging
 logger = logging.getLogger("api")
@@ -23,6 +24,14 @@ mission_store: Dict[str, Any] = {}
 class MissionRequest(BaseModel):
     target: str
     mode: str = "docker"
+
+    @field_validator('mode')
+    @classmethod
+    def validate_mode(cls, v: str) -> str:
+        valid_modes = ["docker", "local", "mirage", "external", "live", "none"]
+        if v not in valid_modes:
+            raise ValueError(f"Invalid mode: {v}. Must be one of {valid_modes}")
+        return v
 
 class MissionManager:
     """Manages async execution of missions"""
