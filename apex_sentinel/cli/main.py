@@ -17,6 +17,7 @@ from apex_sentinel.agents.scanner import scanner_agent
 from apex_sentinel.agents.attacker import attacker_agent
 from apex_sentinel.agents.stealth import stealth_agent
 from apex_sentinel.agents.remediator import remediator_agent
+from apex_sentinel.agents.quantum import quantum_agent
 
 async def scan_command(target: str, ports: str, output: str):
     # Register tools
@@ -310,6 +311,56 @@ async def agent_remediator_command(target: str):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
+async def agent_quantum_command(target: str):
+    try:
+        # Validate target
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting Quantum Agent on {target}")
+        
+        result = await quantum_agent(target)
+        
+        print("\n" + "="*60)
+        print(f"QUANTUM AGENT REPORT FOR {target}")
+        print("="*60)
+        
+        if result.get("crypto_inventory"):
+            print(f"\n[CRYPTO INVENTORY]")
+            for item in result["crypto_inventory"]:
+                print(f"- {item}")
+                
+        if result.get("vulnerabilities"):
+            print(f"\n[QUANTUM VULNERABILITIES]")
+            for v in result["vulnerabilities"]:
+                print(f"- {v['algorithm']}: {v['status']} - {v['threat']}")
+        
+        if result.get("simulation_result"):
+            print(f"\n[QUANTUM SIMULATION]")
+            sim = result["simulation_result"]
+            if "error" in sim:
+                print(f"Error: {sim['error']}")
+            else:
+                print(f"Circuit: {sim.get('circuit')}")
+                print(f"Message: {sim.get('message')}")
+                print(f"Results: {sim.get('results')}")
+        
+        if result.get("recommendations"):
+            print(f"\n[PQC RECOMMENDATIONS]")
+            print(result["recommendations"])
+            
+        print("\n" + "="*60)
+
+    except Exception as e:
+        logging.error(f"Agent execution failed: {e}")
+        sys.exit(1)
+
 async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
     try:
         # Validate target (allow "auto" for sandbox modes)
@@ -440,8 +491,10 @@ def handle_agent(args):
         asyncio.run(agent_stealth_command(args.target, args.session))
     elif args.agent_type == "remediator":
         asyncio.run(agent_remediator_command(args.target))
+    elif args.agent_type == "quantum":
+        asyncio.run(agent_quantum_command(args.target))
     else:
-        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker, stealth, remediator)")
+        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker, stealth, remediator, quantum)")
 
 def handle_mission(args):
     asyncio.run(mission_command(args.target, args.output, args.mode))
@@ -498,6 +551,10 @@ def main():
     # Remediator agent
     remediator_parser = agent_subparsers.add_parser("remediator", help="Run remediator agent")
     remediator_parser.add_argument("target", help="Target IP or domain")
+    
+    # Quantum agent
+    quantum_parser = agent_subparsers.add_parser("quantum", help="Run quantum agent")
+    quantum_parser.add_argument("target", help="Target IP or domain")
     
     # Mission command
     mission_parser = subparsers.add_parser("mission", help="Run full mission")
