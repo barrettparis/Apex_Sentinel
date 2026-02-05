@@ -8,6 +8,7 @@ from pathlib import Path
 
 from apex_sentinel.utils.logging import setup_logging
 from apex_sentinel.core.config import settings
+from apex_sentinel.core.orchestrator import Orchestrator
 from apex_sentinel.models.core import Target
 from apex_sentinel.tools.registry import registry
 from apex_sentinel.tools.network.nmap import NmapTool
@@ -144,6 +145,70 @@ async def agent_scanner_command(target: str):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
+async def mission_command(target: str, output: Optional[str]):
+    try:
+        # Validate target
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Initializing Mission for {target}")
+        orchestrator = Orchestrator()
+        report = await orchestrator.run_mission(target)
+        
+        print("\n" + "="*80)
+        print(f"MISSION REPORT: {target}")
+        print("="*80)
+        
+        # Explorer Summary
+        exp = report.get("explorer", {})
+        print(f"\n[NETWORK RECONNAISSANCE]")
+        if "scan_results" in exp and "ports" in exp["scan_results"]:
+            ports = exp["scan_results"]["ports"]
+            print(f"Open Ports: {len(ports)}")
+            for p in ports:
+                print(f"  {p['number']}/{p['state']} - {p['service']}")
+        
+        if "analysis" in exp:
+            print(f"\nAnalysis:\n{exp['analysis']}")
+
+        # Scanner Summary
+        scan = report.get("scanner", {})
+        print(f"\n[VULNERABILITY SCANNING]")
+        if "subdomains" in scan:
+            print(f"Subdomains found: {len(scan['subdomains'])}")
+        if "live_urls" in scan:
+            print(f"Live URLs: {len(scan['live_urls'])}")
+            
+        vulns = scan.get("vulnerabilities", [])
+        if vulns:
+            print(f"\nVulnerabilities Found: {len(vulns)}")
+            for v in vulns[:10]:  # Show top 10
+                print(f"  [{v.get('severity', 'unknown')}] {v.get('cve_id') or 'ID'}: {v.get('name', 'No Name')}")
+            if len(vulns) > 10:
+                print(f"  ... and {len(vulns)-10} more")
+        
+        if "analysis" in scan:
+            print(f"\nAnalysis:\n{scan['analysis']}")
+
+        print("="*80 + "\n")
+
+        if output:
+            out_path = Path(output)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_path, 'w') as f:
+                json.dump(report, f, indent=2, default=str)
+            logging.info(f"Full mission report saved to {out_path}")
+
+    except Exception as e:
+        logging.error(f"Mission failed: {e}")
+        sys.exit(1)
+
 def handle_scan(args):
     asyncio.run(scan_command(args.target, args.ports, args.output))
 
@@ -154,6 +219,9 @@ def handle_agent(args):
         asyncio.run(agent_scanner_command(args.target))
     else:
         logging.error("Please specify an agent type (e.g., explorer, scanner)")
+
+def handle_mission(args):
+    asyncio.run(mission_command(args.target, args.output))
 
 def handle_config(args):
     if args.show:
@@ -195,6 +263,11 @@ def main():
     scanner_parser = agent_subparsers.add_parser("scanner", help="Run scanner agent")
     scanner_parser.add_argument("target", help="Target IP or domain")
     
+    # Mission command
+    mission_parser = subparsers.add_parser("mission", help="Run full mission")
+    mission_parser.add_argument("target", help="Target IP or domain")
+    mission_parser.add_argument("--output", help="Output file path")
+    
     # Config command
     config_parser = subparsers.add_parser("config", help="Configuration management")
     config_parser.add_argument("--show", action="store_true", help="Show current configuration")
@@ -208,6 +281,8 @@ def main():
         handle_scan(args)
     elif args.command == "agent":
         handle_agent(args)
+    elif args.command == "mission":
+        handle_mission(args)
     elif args.command == "config":
         handle_config(args)
     elif args.command == "version":
