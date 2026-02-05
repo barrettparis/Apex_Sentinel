@@ -1,4 +1,7 @@
 langgraph
+langchain-core
+langchain-openai
+langchain-anthropic
 pydantic>=2.0
 pydantic-settings
 docker
