@@ -10,3 +10,4 @@ python-dotenv
 scapy
 netifaces
 websockets
+paramiko
