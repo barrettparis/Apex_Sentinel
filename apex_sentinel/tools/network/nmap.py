@@ -20,7 +20,20 @@ class NmapTool(BaseTool):
             logging.warning(f"Nmap binary not found at {settings.nmap_path}")
 
     def validate_input(self, **kwargs) -> bool:
-        return "target" in kwargs
+        if "target" not in kwargs:
+            return False
+            
+        target = kwargs["target"]
+        # Reuse Target model validation
+        try:
+            try:
+                Target(ip=target)
+                return True
+            except ValueError:
+                Target(domain=target)
+                return True
+        except ValueError:
+            return False
 
     @retry_with_backoff(retries=2, backoff_in_seconds=2.0, exceptions=(TimeoutError, RuntimeError))
     async def execute(self, target: str, ports: str = "1-1000", scan_type: str = "syn", **kwargs) -> dict:

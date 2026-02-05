@@ -9,6 +9,9 @@ class BaseTool(ABC):
     
     async def run(self, **kwargs) -> dict:
         """Rate-limited execution wrapper"""
+        if not self.validate_input(**kwargs):
+            raise ValueError(f"Invalid input for tool {self.name}")
+
         await global_rate_limiter.acquire()
         return await self.execute(**kwargs)
 

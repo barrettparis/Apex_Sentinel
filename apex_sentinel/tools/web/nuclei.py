@@ -6,6 +6,7 @@ from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.core.config import settings
 from apex_sentinel.utils.retry import retry_with_backoff
+from apex_sentinel.models.core import Target
 
 logger = logging.getLogger(__name__)
 
@@ -14,15 +15,27 @@ class NucleiTool(BaseTool):
     description: str = "Web vulnerability scanner using Nuclei"
 
     def validate_input(self, **kwargs) -> bool:
-        return "target" in kwargs
+        if "target" not in kwargs:
+            return False
+            
+        target = kwargs["target"]
+        # Reuse Target model validation
+        try:
+            try:
+                Target(ip=target)
+                return True
+            except ValueError:
+                Target(domain=target)
+                return True
+        except ValueError:
+            return False
 
     @retry_with_backoff(retries=2, backoff_in_seconds=5.0, exceptions=(TimeoutError, RuntimeError))
     async def execute(self, **kwargs) -> Dict[str, Any]:
         target = kwargs.get("target")
         templates = kwargs.get("templates", "cves")
         
-        if not self.validate_input(**kwargs):
-            raise ValueError("Target is required")
+        # Input validation is now handled in run() via validate_input()
 
         nuclei_path = settings.nuclei_path
         if not shutil.which(nuclei_path):
