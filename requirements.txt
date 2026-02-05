@@ -19,3 +19,4 @@ qiskit-aer
 jinja2
 fastapi
 uvicorn
+rich

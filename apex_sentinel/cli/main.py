@@ -3,8 +3,14 @@ import sys
 import logging
 import json
 import asyncio
-from typing import Optional
+from typing import Optional, Dict, Any
 from pathlib import Path
+
+from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
+from rich.markdown import Markdown
+from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from apex_sentinel.utils.logging import setup_logging
 from apex_sentinel.core.config import settings
@@ -19,152 +25,148 @@ from apex_sentinel.agents.stealth import stealth_agent
 from apex_sentinel.agents.remediator import remediator_agent
 from apex_sentinel.agents.quantum import quantum_agent
 
+console = Console()
+
+def display_scan_results(results: Dict[str, Any]):
+    table = Table(title="Scan Results", show_header=True, header_style="bold magenta")
+    table.add_column("Port", style="cyan", justify="right")
+    table.add_column("State", style="green")
+    table.add_column("Service", style="yellow")
+    table.add_column("Version", style="white")
+    
+    ports_list = results.get("ports", [])
+    if not ports_list:
+        console.print("[yellow]No open ports found[/yellow]")
+        return
+
+    for p in ports_list:
+        version = p.get('version') or ''
+        table.add_row(str(p['number']), p['state'], p['service'], version)
+    
+    console.print(table)
+
+def display_vulnerabilities(vulns: list):
+    if not vulns:
+        console.print("[green]No significant vulnerabilities found[/green]")
+        return
+
+    table = Table(title="Vulnerabilities", show_header=True, header_style="bold red")
+    table.add_column("Severity", style="bold")
+    table.add_column("ID", style="cyan")
+    table.add_column("Description", style="white")
+    
+    for v in vulns:
+        severity = v.get('severity', 'unknown').upper()
+        style = "white"
+        if severity == "CRITICAL": style = "bold red"
+        elif severity == "HIGH": style = "red"
+        elif severity == "MEDIUM": style = "yellow"
+        elif severity == "LOW": style = "green"
+        
+        cve = v.get('cve_id') or v.get('template_id') or 'Unknown'
+        desc = v.get('name') or v.get('description') or 'No description'
+        
+        table.add_row(severity, cve, desc, style=style)
+    
+    console.print(table)
+
 async def scan_command(target: str, ports: str, output: str):
-    # Register tools
     registry.register(NmapTool())
     tool = registry.get("nmap")
     
     if not tool:
-        logging.error("Nmap tool not available")
+        console.print("[bold red]Error:[/bold red] Nmap tool not available")
         sys.exit(1)
         
     try:
-        # Validate target input via model
         try:
             Target(ip=target, port_range=ports)
         except ValueError:
             try:
                 Target(domain=target, port_range=ports)
             except ValueError:
-                logging.error("Invalid target specified")
+                console.print("[bold red]Error:[/bold red] Invalid target specified")
                 sys.exit(1)
 
-        logging.info(f"Starting scan on {target}")
-        result = await tool.execute(target=target, ports=ports)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description=f"Scanning {target}...", total=None)
+            result = await tool.execute(target=target, ports=ports)
         
-        # Print results
-        print("\n" + "="*60)
-        print(f"HEY! HERE ARE THE SCAN RESULTS FOR {target}")
-        print("="*60)
-        
-        ports_list = result.get("ports", [])
-        if ports_list:
-            print(f"{'PORT':<10} {'STATE':<10} {'SERVICE':<20} {'VERSION'}")
-            print("-" * 60)
-            for p in ports_list:
-                version = p.get('version') or ''
-                print(f"{p['number']:<10} {p['state']:<10} {p['service']:<20} {version}")
-        else:
-            print("No open ports found")
-        print("="*60 + "\n")
+        console.print(Panel(f"[bold]Scan Results for {target}[/bold]", style="blue"))
+        display_scan_results(result)
         
         if output:
             out_path = Path(output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             with open(out_path, 'w') as f:
                 json.dump(result, f, indent=2, default=str)
-            logging.info(f"Results saved to {out_path}")
+            console.print(f"[green]Results saved to {out_path}[/green]")
             
     except Exception as e:
-        logging.error(f"Scan failed: {e}")
+        console.print(f"[bold red]Scan failed:[/bold red] {e}")
         sys.exit(1)
 
 async def agent_explorer_command(target: str):
     try:
-        # Validate target input via model
-        try:
-            Target(ip=target)
-        except ValueError:
-            try:
-                Target(domain=target)
-            except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
-
-        logging.info(f"Starting Explorer Agent on {target}")
-        result = await explorer_agent(target)
+        console.print(f"[bold blue]Starting Explorer Agent on {target}[/bold blue]")
         
-        print("\n" + "="*60)
-        print(f"WHAT'S UP? EXPLORER AGENT REPORT FOR {target}")
-        print("="*60)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Running Explorer Agent...", total=None)
+            result = await explorer_agent(target)
+        
+        console.print(Panel("[bold]Explorer Agent Report[/bold]", style="cyan"))
         
         if result.get("scan_results"):
-            print("\n[SCAN RESULTS]")
-            scan_res = result["scan_results"]
-            if "ports" in scan_res:
-                print(f"Open Ports: {len(scan_res['ports'])}")
-                for p in scan_res['ports']:
-                    print(f"- {p['number']}/{p['state']} ({p['service']})")
-            elif "error" in scan_res:
-                print(f"Scan Error: {scan_res['error']}")
+            display_scan_results(result["scan_results"])
+        elif result.get("scan_results", {}).get("error"):
+            console.print(f"[red]Scan Error: {result['scan_results']['error']}[/red]")
         
         if result.get("analysis"):
-            print("\n[AI ANALYSIS]")
-            print(result["analysis"])
-            
-        print("\n" + "="*60)
+            console.print(Panel(Markdown(result["analysis"]), title="AI Analysis", style="green"))
 
     except Exception as e:
-        logging.error(f"Agent execution failed: {e}")
+        console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
 async def agent_scanner_command(target: str):
     try:
-        # Validate target input via model
-        try:
-            Target(ip=target)
-        except ValueError:
-            try:
-                Target(domain=target)
-            except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
-
-        logging.info(f"Starting Scanner Agent on {target}")
-        result = await scanner_agent(target)
+        console.print(f"[bold blue]Starting Scanner Agent on {target}[/bold blue]")
         
-        print("\n" + "="*60)
-        print(f"YO! SCANNER AGENT REPORT FOR {target}")
-        print("="*60)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Running Scanner Agent...", total=None)
+            result = await scanner_agent(target)
+        
+        console.print(Panel("[bold]Scanner Agent Report[/bold]", style="cyan"))
         
         vulns = result.get("vulnerabilities", [])
-        if vulns:
-            print(f"\n[VULNERABILITIES FOUND: {len(vulns)}]")
-            for v in vulns:
-                severity = v.get('severity', 'unknown').upper()
-                cve = v.get('cve_id') or v.get('template_id') or 'Unknown'
-                print(f"- [{severity}] {cve}: {v.get('name', 'No name')}")
-        elif result.get("scan_results", {}).get("error"):
-             print(f"Scan Error: {result['scan_results']['error']}")
-        else:
-            print("\nNo vulnerabilities found.")
+        display_vulnerabilities(vulns)
+        
+        if result.get("scan_results", {}).get("error"):
+             console.print(f"[red]Scan Error: {result['scan_results']['error']}[/red]")
         
         if result.get("analysis"):
-            print("\n[AI ANALYSIS]")
-            print(result["analysis"])
-            
-        print("\n" + "="*60)
+            console.print(Panel(Markdown(result["analysis"]), title="AI Analysis", style="green"))
 
     except Exception as e:
-        logging.error(f"Agent execution failed: {e}")
+        console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
 async def agent_attacker_command(target: str):
     try:
-        # Validate target
-        try:
-            Target(ip=target)
-        except ValueError:
-            try:
-                Target(domain=target)
-            except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
-
-        logging.info(f"Starting Attacker Agent on {target}")
+        console.print(f"[bold blue]Starting Attacker Agent on {target}[/bold blue]")
         
-        # For CLI testing, we need to simulate vulnerabilities or run a scan first
-        # Here we'll just pass a dummy vulnerability to test the flow if no scan data
         dummy_vulns = [
             {
                 "cve_id": "CVE-2017-0144",
@@ -174,95 +176,79 @@ async def agent_attacker_command(target: str):
             }
         ]
         
-        print("Note: Using dummy vulnerabilities for CLI agent test.")
-        result = await attacker_agent(target, dummy_vulns)
+        console.print("[yellow]Note: Using dummy vulnerabilities for CLI agent test.[/yellow]")
         
-        print("\n" + "="*60)
-        print(f"ATTACKER AGENT REPORT FOR {target}")
-        print("="*60)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Running Attacker Agent...", total=None)
+            result = await attacker_agent(target, dummy_vulns)
+        
+        console.print(Panel("[bold]Attacker Agent Report[/bold]", style="red"))
         
         if result.get("exploit_plan"):
-            print(f"\n[EXPLOIT PLAN]")
-            print(f"Module: {result['exploit_plan'].get('module')}")
-            print(f"Reason: {result['exploit_plan'].get('reason')}")
+            plan = result['exploit_plan']
+            console.print(f"[bold]Exploit Plan:[/bold] {plan.get('module')}")
+            console.print(f"[italic]{plan.get('reason')}[/italic]")
             
         if result.get("exploit_result"):
-            print(f"\n[EXPLOIT RESULT]")
-            print(result["exploit_result"])
+            console.print("[bold]Exploit Result:[/bold]")
+            console.print(result["exploit_result"])
             
         if result.get("log"):
-            print(f"\n[LOGS]")
+            console.print("[bold]Logs:[/bold]")
             for entry in result["log"]:
-                print(f"- {entry}")
-            
-        print("\n" + "="*60)
+                console.print(f"- {entry}")
 
     except Exception as e:
-        logging.error(f"Agent execution failed: {e}")
+        console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
 async def agent_stealth_command(target: str, session_id: Optional[int] = None):
     try:
-        # Validate target
-        try:
-            Target(ip=target)
-        except ValueError:
-            try:
-                Target(domain=target)
-            except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
-
-        logging.info(f"Starting Stealth Agent on {target}")
+        console.print(f"[bold blue]Starting Stealth Agent on {target}[/bold blue]")
         
         if not session_id:
-            print("Warning: No session ID provided. Stealth agent requires an active session.")
-            print("Simulating session ID 1 for testing...")
+            console.print("[yellow]Warning: No session ID provided. Simulating session ID 1.[/yellow]")
             session_id = 1
 
-        result = await stealth_agent(target, session_id)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Running Stealth Agent...", total=None)
+            result = await stealth_agent(target, session_id)
         
-        print("\n" + "="*60)
-        print(f"STEALTH AGENT REPORT FOR {target}")
-        print("="*60)
+        console.print(Panel("[bold]Stealth Agent Report[/bold]", style="magenta"))
         
         if result.get("persistence_plan"):
-            print(f"\n[PERSISTENCE PLAN]")
-            print(f"Method: {result['persistence_plan'].get('method')}")
-            print(f"Module: {result['persistence_plan'].get('module')}")
-            print(f"Reason: {result['persistence_plan'].get('reason')}")
+            plan = result['persistence_plan']
+            console.print(f"[bold]Persistence:[/bold] {plan.get('method')} ({plan.get('module')})")
+            console.print(f"[italic]{plan.get('reason')}[/italic]")
             
         if result.get("results"):
-            print(f"\n[EXECUTION RESULTS]")
+            console.print("[bold]Execution Results:[/bold]")
             for res in result["results"]:
-                print(f"- {res['type'].upper()}: {res['data'].get('status')} - {res['data'].get('details')}")
+                status = res['data'].get('status')
+                color = "green" if status == "success" else "red"
+                console.print(f"- [{color}]{res['type'].upper()}: {status}[/{color}] - {res['data'].get('details')}")
             
         if result.get("log"):
-            print(f"\n[LOGS]")
+            console.print("[bold]Logs:[/bold]")
             for entry in result["log"]:
-                print(f"- {entry}")
-            
-        print("\n" + "="*60)
+                console.print(f"- {entry}")
 
     except Exception as e:
-        logging.error(f"Agent execution failed: {e}")
+        console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
 async def agent_remediator_command(target: str):
     try:
-        # Validate target
-        try:
-            Target(ip=target)
-        except ValueError:
-            try:
-                Target(domain=target)
-            except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
-
-        logging.info(f"Starting Remediator Agent on {target}")
+        console.print(f"[bold blue]Starting Remediator Agent on {target}[/bold blue]")
         
-        # Dummy findings for CLI test
         dummy_findings = [
             {
                 "type": "vulnerability",
@@ -278,238 +264,235 @@ async def agent_remediator_command(target: str):
             }
         ]
         
-        print("Note: Using dummy findings for CLI agent test.")
-        result = await remediator_agent(target, dummy_findings)
+        console.print("[yellow]Note: Using dummy findings for CLI agent test.[/yellow]")
         
-        print("\n" + "="*60)
-        print(f"REMEDIATOR AGENT REPORT FOR {target}")
-        print("="*60)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Running Remediator Agent...", total=None)
+            result = await remediator_agent(target, dummy_findings)
+        
+        console.print(Panel("[bold]Remediator Agent Report[/bold]", style="green"))
         
         if result.get("prioritized_risks"):
-            print(f"\n[PRIORITIZED RISKS]")
+            table = Table(title="Prioritized Risks", show_header=True)
+            table.add_column("Level", style="bold")
+            table.add_column("ID", style="cyan")
+            table.add_column("Justification")
+            
             for risk in result["prioritized_risks"]:
-                print(f"- [{risk.get('risk_level')}] {risk.get('id')}: {risk.get('justification')}")
+                level = risk.get('risk_level')
+                style = "red" if level in ["Critical", "High"] else "yellow"
+                table.add_row(level, risk.get('id'), risk.get('justification'), style=style)
+            console.print(table)
                 
         if result.get("remediation_plan"):
-            print(f"\n[REMEDIATION PLAN]")
+            console.print("\n[bold]Remediation Plan:[/bold]")
             for item in result["remediation_plan"]:
-                print(f"\nRisk: {item.get('risk_id')}")
-                print(f"Title: {item.get('title')}")
-                print("Steps:")
+                console.print(f"\n[cyan]{item.get('title')}[/cyan] (Risk: {item.get('risk_id')})")
                 for step in item.get('steps', []):
-                    print(f"  - {step}")
+                    console.print(f"  - {step}")
                 if item.get('code_snippet'):
-                    print(f"Code:\n{item.get('code_snippet')}")
+                    console.print(Panel(item.get('code_snippet'), title="Code", style="white"))
         
         if result.get("executive_report"):
-            print(f"\n[EXECUTIVE REPORT]")
-            print(result["executive_report"])
-            
-        print("\n" + "="*60)
+            console.print(Panel(Markdown(result["executive_report"]), title="Executive Report", style="blue"))
 
     except Exception as e:
-        logging.error(f"Agent execution failed: {e}")
+        console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
 async def agent_quantum_command(target: str):
     try:
-        # Validate target
-        try:
-            Target(ip=target)
-        except ValueError:
-            try:
-                Target(domain=target)
-            except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
-
-        logging.info(f"Starting Quantum Agent on {target}")
+        console.print(f"[bold blue]Starting Quantum Agent on {target}[/bold blue]")
         
-        result = await quantum_agent(target)
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Running Quantum Agent...", total=None)
+            result = await quantum_agent(target)
         
-        print("\n" + "="*60)
-        print(f"QUANTUM AGENT REPORT FOR {target}")
-        print("="*60)
+        console.print(Panel("[bold]Quantum Agent Report[/bold]", style="magenta"))
         
         if result.get("crypto_inventory"):
-            print(f"\n[CRYPTO INVENTORY]")
+            console.print("[bold]Crypto Inventory:[/bold]")
             for item in result["crypto_inventory"]:
-                print(f"- {item}")
+                console.print(f"- {item}")
                 
         if result.get("vulnerabilities"):
-            print(f"\n[QUANTUM VULNERABILITIES]")
+            console.print("\n[bold red]Quantum Vulnerabilities:[/bold red]")
             for v in result["vulnerabilities"]:
-                print(f"- {v['algorithm']}: {v['status']} - {v['threat']}")
+                console.print(f"- [red]{v['algorithm']}[/red]: {v['status']} - {v['threat']}")
         
         if result.get("simulation_result"):
-            print(f"\n[QUANTUM SIMULATION]")
+            console.print("\n[bold]Quantum Simulation:[/bold]")
             sim = result["simulation_result"]
             if "error" in sim:
-                print(f"Error: {sim['error']}")
+                console.print(f"[red]Error: {sim['error']}[/red]")
             else:
-                print(f"Circuit: {sim.get('circuit')}")
-                print(f"Message: {sim.get('message')}")
-                print(f"Results: {sim.get('results')}")
+                console.print(f"Circuit: {sim.get('circuit')}")
+                console.print(f"Message: {sim.get('message')}")
+                console.print(f"Results: {sim.get('results')}")
         
         if result.get("recommendations"):
-            print(f"\n[PQC RECOMMENDATIONS]")
-            print(result["recommendations"])
-            
-        print("\n" + "="*60)
+            console.print(Panel(Markdown(result["recommendations"]), title="PQC Recommendations", style="green"))
 
     except Exception as e:
-        logging.error(f"Agent execution failed: {e}")
+        console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
 async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
     try:
-        # Validate target (allow "auto" for sandbox modes)
-        if target.lower() != "auto":
-            try:
-                Target(ip=target)
-            except ValueError:
-                try:
-                    Target(domain=target)
-                except ValueError:
-                    logging.error("Invalid target specified")
-                    sys.exit(1)
-
-        logging.info(f"Initializing Mission for {target} in {mode or 'default'} mode")
-        # Pass the CLI mode override to the Orchestrator
-        orchestrator = Orchestrator(sandbox_mode=mode)
-        report = await orchestrator.run_mission(target)
+        console.print(Panel(f"[bold white]Initializing Mission for {target}[/bold white]\nMode: {mode or 'default'}", style="blue"))
         
-        print("\n" + "="*80)
-        print(f"MISSION ACCOMPLISHED! REPORT FOR: {target}")
-        print("="*80)
+        orchestrator = Orchestrator(sandbox_mode=mode)
+        
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            transient=True,
+        ) as progress:
+            progress.add_task(description="Executing Mission...", total=None)
+            report = await orchestrator.run_mission(target)
+        
+        console.print(Panel(f"[bold green]MISSION ACCOMPLISHED! REPORT FOR: {target}[/bold green]", style="green"))
         
         # Explorer Summary
         exp = report.get("explorer", {})
-        print(f"\n[NETWORK RECONNAISSANCE]")
-        if "scan_results" in exp and "ports" in exp["scan_results"]:
-            ports = exp["scan_results"]["ports"]
-            print(f"Open Ports: {len(ports)}")
-            for p in ports:
-                print(f"  {p['number']}/{p['state']} - {p['service']}")
+        console.print("\n[bold cyan]Network Reconnaissance[/bold cyan]")
+        if "scan_results" in exp:
+            display_scan_results(exp["scan_results"])
         
         if "analysis" in exp:
-            print(f"\nAnalysis:\n{exp['analysis']}")
+            console.print(Panel(Markdown(exp['analysis']), title="Recon Analysis", style="cyan"))
 
         # Scanner Summary
         scan = report.get("scanner", {})
-        print(f"\n[VULNERABILITY SCANNING]")
+        console.print("\n[bold yellow]Vulnerability Scanning[/bold yellow]")
         if "subdomains" in scan:
-            print(f"Subdomains found: {len(scan['subdomains'])}")
+            console.print(f"Subdomains found: {len(scan['subdomains'])}")
         if "live_urls" in scan:
-            print(f"Live URLs: {len(scan['live_urls'])}")
+            console.print(f"Live URLs: {len(scan['live_urls'])}")
             
-        vulns = scan.get("vulnerabilities", [])
-        if vulns:
-            print(f"\nVulnerabilities Found: {len(vulns)}")
-            for v in vulns[:10]:  # Show top 10
-                print(f"  [{v.get('severity', 'unknown')}] {v.get('cve_id') or 'ID'}: {v.get('name', 'No Name')}")
-            if len(vulns) > 10:
-                print(f"  ... and {len(vulns)-10} more")
+        display_vulnerabilities(scan.get("vulnerabilities", []))
         
         if "analysis" in scan:
-            print(f"\nAnalysis:\n{scan['analysis']}")
+            console.print(Panel(Markdown(scan['analysis']), title="Vuln Analysis", style="yellow"))
 
         # Attack Graph Summary
         graph = report.get("attack_graph", {})
         if graph:
-            print(f"\n[ATTACK GRAPH]")
-            print(f"Nodes: {graph.get('nodes', 0)}")
-            print(f"Edges: {graph.get('edges', 0)}")
-            print(f"Critical Targets: {len(graph.get('critical_paths', []))}")
+            console.print("\n[bold white]Attack Graph[/bold white]")
+            console.print(f"Nodes: {graph.get('nodes', 0)}")
+            console.print(f"Edges: {graph.get('edges', 0)}")
+            console.print(f"Critical Targets: {len(graph.get('critical_paths', []))}")
 
         # Attacker Summary
         attacker = report.get("attacker", {})
         if attacker:
-            print(f"\n[EXPLOITATION PHASE]")
+            console.print("\n[bold red]Exploitation Phase[/bold red]")
             if attacker.get("status") == "skipped":
-                print(f"Status: Skipped ({attacker.get('reason')})")
+                console.print(f"[yellow]Status: Skipped ({attacker.get('reason')})[/yellow]")
             else:
                 plan = attacker.get("exploit_plan", {})
                 if plan:
-                    print(f"Target Vuln: {plan.get('cve_id', 'Unknown')}")
-                    print(f"Module: {plan.get('module', 'None')}")
+                    console.print(f"Target Vuln: {plan.get('cve_id', 'Unknown')}")
+                    console.print(f"Module: {plan.get('module', 'None')}")
                 
                 result = attacker.get("exploit_result", {})
                 if result.get("job_id"):
-                    print(f"Exploit Launched! Job ID: {result['job_id']}")
+                    console.print(f"[bold green]Exploit Launched! Job ID: {result['job_id']}[/bold green]")
                 elif "error" in result:
-                    print(f"Exploit Failed: {result['error']}")
+                    console.print(f"[bold red]Exploit Failed: {result['error']}[/bold red]")
                 
                 if attacker.get("log"):
-                    print("Logs:")
+                    console.print("Logs:")
                     for log in attacker["log"]:
-                        print(f"  - {log}")
+                        console.print(f"  - {log}")
         
         # Stealth Summary
         stealth = report.get("stealth", {})
         if stealth:
-            print(f"\n[POST-EXPLOITATION / STEALTH]")
+            console.print("\n[bold magenta]Post-Exploitation / Stealth[/bold magenta]")
             if "error" in stealth:
-                print(f"Error: {stealth['error']}")
+                console.print(f"[red]Error: {stealth['error']}[/red]")
             else:
                 plan = stealth.get("persistence_plan", {})
                 if plan:
-                    print(f"Persistence: {plan.get('method')} ({plan.get('module')})")
+                    console.print(f"Persistence: {plan.get('method')} ({plan.get('module')})")
                 
                 results = stealth.get("results", [])
                 if results:
-                    print("Actions Executed:")
+                    console.print("Actions Executed:")
                     for res in results:
-                        print(f"  - {res.get('type', 'unknown').upper()}: {res.get('data', {}).get('status')}")
+                        status = res['data'].get('status')
+                        color = "green" if status == "success" else "red"
+                        console.print(f"  - [{color}]{res.get('type', 'unknown').upper()}: {status}[/{color}]")
 
         # Remediator Summary
         remediator = report.get("remediator", {})
         if remediator:
-            print(f"\n[REMEDIATION PHASE]")
+            console.print("\n[bold green]Remediation Phase[/bold green]")
             if remediator.get("status") == "skipped":
-                print(f"Status: Skipped ({remediator.get('reason')})")
+                console.print(f"[yellow]Status: Skipped ({remediator.get('reason')})[/yellow]")
             else:
                 if remediator.get("prioritized_risks"):
-                    print(f"Risks Identified: {len(remediator['prioritized_risks'])}")
+                    console.print(f"Risks Identified: {len(remediator['prioritized_risks'])}")
                 if remediator.get("executive_report"):
-                    print("\n--- Executive Summary ---")
-                    # Print first 500 chars of report
-                    print(remediator["executive_report"][:500] + "...\n(See full report in output file)")
+                    console.print(Panel(Markdown(remediator["executive_report"][:1000] + "..."), title="Executive Summary Preview", style="green"))
 
         # Quantum Summary
         quantum = report.get("quantum", {})
         if quantum:
-            print(f"\n[QUANTUM SECURITY ASSESSMENT]")
+            console.print("\n[bold magenta]Quantum Security Assessment[/bold magenta]")
             if "error" in quantum:
-                print(f"Error: {quantum['error']}")
+                console.print(f"[red]Error: {quantum['error']}[/red]")
             else:
                 vulns = quantum.get("vulnerabilities", [])
                 if vulns:
-                    print(f"Quantum Vulnerabilities: {len(vulns)}")
+                    console.print(f"[red]Quantum Vulnerabilities: {len(vulns)}[/red]")
                     for v in vulns:
-                        print(f"  - {v.get('algorithm')}: {v.get('threat')}")
+                        console.print(f"  - {v.get('algorithm')}: {v.get('threat')}")
                 
                 sim = quantum.get("simulation_result", {})
                 if sim and "message" in sim:
-                    print(f"Simulation: {sim['message']}")
+                    console.print(f"Simulation: {sim['message']}")
 
         # Live Mode Results
         if "live_results" in report:
-            print(f"\n[LIVE ATTACK RESULTS]")
-            print(json.dumps(report["live_results"], indent=2))
-
-        print("="*80 + "\n")
+            console.print("\n[bold red]Live Attack Results[/bold red]")
+            console.print_json(data=report["live_results"])
 
         if output:
             out_path = Path(output)
             out_path.parent.mkdir(parents=True, exist_ok=True)
             with open(out_path, 'w') as f:
                 json.dump(report, f, indent=2, default=str)
-            logging.info(f"Full mission report saved to {out_path}")
+            console.print(f"[green]Full mission report saved to {out_path}[/green]")
 
     except Exception as e:
-        logging.error(f"Mission failed: {e}")
+        console.print(f"[bold red]Mission failed:[/bold red] {e}")
         sys.exit(1)
+
+def handle_config(args):
+    if args.show:
+        console.print("[bold]Current Configuration:[/bold]")
+        # Dump settings and mask secrets
+        config_dict = settings.model_dump()
+        for key in config_dict:
+            if any(secret in key.lower() for secret in ['key', 'password', 'token', 'secret']):
+                config_dict[key] = "********"
+        
+        console.print_json(data=config_dict)
+    else:
+        console.print("Use --show to display configuration")
+
+def handle_version(args):
+    console.print("[bold blue]Apex Sentinel v0.1.0[/bold blue]")
 
 def handle_scan(args):
     asyncio.run(scan_command(args.target, args.ports, args.output))
@@ -528,26 +511,10 @@ def handle_agent(args):
     elif args.agent_type == "quantum":
         asyncio.run(agent_quantum_command(args.target))
     else:
-        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker, stealth, remediator, quantum)")
+        console.print("[bold red]Error:[/bold red] Please specify an agent type (e.g., explorer, scanner, attacker, stealth, remediator, quantum)")
 
 def handle_mission(args):
     asyncio.run(mission_command(args.target, args.output, args.mode))
-
-def handle_config(args):
-    if args.show:
-        logging.info("Current Configuration:")
-        # Dump settings and mask secrets
-        config_dict = settings.model_dump()
-        for key in config_dict:
-            if any(secret in key.lower() for secret in ['key', 'password', 'token', 'secret']):
-                config_dict[key] = "********"
-        
-        print(json.dumps(config_dict, indent=2, default=str))
-    else:
-        logging.info("Use --show to display configuration")
-
-def handle_version(args):
-    print("Apex Sentinel v0.1.0")
 
 def main():
     setup_logging()
