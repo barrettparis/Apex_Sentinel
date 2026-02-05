@@ -83,7 +83,7 @@ async def explorer_agent(target: str, learning_system: Optional[Any] = None) -> 
             {state.scan_results}
             
             Identify open ports, services, and potential security risks.
-            Be concise and use a casual, friendly tone. Start with a very casual greeting like "Sup!".
+            Be concise and use a casual, friendly tone. Start with a very casual greeting like "Yo!".
             """
             
             response = await llm.ainvoke([HumanMessage(content=prompt)])
