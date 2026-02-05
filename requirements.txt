@@ -17,3 +17,5 @@ pymetasploit3
 qiskit
 qiskit-aer
 jinja2
+fastapi
+uvicorn
