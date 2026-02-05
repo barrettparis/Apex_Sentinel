@@ -26,6 +26,7 @@ from apex_sentinel.core.adversarial_learning import AdversarialLearningSystem
 from apex_sentinel.core.human_approval import HumanApprovalNode
 from apex_sentinel.core.swarm import AdversarialSwarm
 from apex_sentinel.core.learning import ContinuousLearningSystem
+from apex_sentinel.utils.profiling import profile_async
 
 logger = logging.getLogger(__name__)
 
@@ -313,6 +314,7 @@ class Orchestrator:
         else:
             raise ValueError(f"Invalid sandbox mode: {self.sandbox_mode}")
 
+    @profile_async
     async def run_mission(self, target: str, use_swarm: bool = False) -> Dict[str, Any]:
         logger.info(f"Starting mission for target: {target} (Swarm: {use_swarm})")
         mission_report = {"target": target, "mode": self.sandbox_mode}

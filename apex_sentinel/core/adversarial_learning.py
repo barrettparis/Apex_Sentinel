@@ -13,6 +13,7 @@ from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 
 from apex_sentinel.core.config import settings
+from apex_sentinel.utils.http_client import HTTPClient
 
 logger = logging.getLogger(__name__)
 
@@ -70,12 +71,14 @@ class AdversarialLearningSystem:
         }
         
         try:
-            async with aiohttp.ClientSession() as session:
-                await session.post(
-                    self.telemetry_endpoint,
-                    json=telemetry,
-                    timeout=5
-                )
+            session = await HTTPClient.get_session()
+            async with session.post(
+                self.telemetry_endpoint,
+                json=telemetry,
+                timeout=5
+            ) as response:
+                await response.read()
+                
             self.attack_history.append(telemetry)
             logger.info(f"Streamed telemetry for {telemetry['attack_type']}")
         except Exception as e:
@@ -87,16 +90,16 @@ class AdversarialLearningSystem:
             return
 
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.ws_connect(self.learning_api) as ws:
-                    async for msg in ws:
-                        if msg.type == aiohttp.WSMsgType.TEXT:
-                            feedback = json.loads(msg.data)
-                            self.detection_history.append(feedback)
-                            await self._learn_from_feedback(feedback)
-                            yield feedback
-                        elif msg.type == aiohttp.WSMsgType.ERROR:
-                            break
+            session = await HTTPClient.get_session()
+            async with session.ws_connect(self.learning_api) as ws:
+                async for msg in ws:
+                    if msg.type == aiohttp.WSMsgType.TEXT:
+                        feedback = json.loads(msg.data)
+                        self.detection_history.append(feedback)
+                        await self._learn_from_feedback(feedback)
+                        yield feedback
+                    elif msg.type == aiohttp.WSMsgType.ERROR:
+                        break
         except Exception as e:
             logger.error(f"Error in feedback loop: {e}")
 
