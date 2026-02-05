@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import List, Optional, Any
 import ipaddress
+import re
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict, model_validator
 
@@ -37,6 +38,21 @@ class Target(BaseSentinelModel):
     ip: Optional[str] = None
     port_range: str = Field(default="1-1000")
     scan_type: str = Field(default="quick")
+
+    @field_validator('domain')
+    @classmethod
+    def validate_domain(cls, v: Optional[str]) -> Optional[str]:
+        if v:
+            # Basic regex for domain validation (RFC 1035/1123)
+            # Allows alphanumeric, hyphens, dots. Max 253 chars.
+            pattern = r'^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$'
+            if not re.match(pattern, v) and v != "localhost":
+                raise ValueError("Invalid domain format")
+            
+            # Prevent command injection characters just in case
+            if any(c in v for c in [';', '&', '|', '`', '$', '(', ')', '<', '>', '\\']):
+                raise ValueError("Domain contains invalid characters")
+        return v
 
     @model_validator(mode='after')
     def check_target(self) -> 'Target':

@@ -1,6 +1,6 @@
 from typing import Optional
 from pathlib import Path
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
@@ -47,6 +47,24 @@ class Settings(BaseSettings):
     live_telemetry_endpoint: Optional[str] = None  # Defensive system endpoint
     live_learning_api: Optional[str] = None        # Bidirectional learning endpoint
     
+    @field_validator("sandbox_mode")
+    @classmethod
+    def validate_sandbox_mode(cls, v: str) -> str:
+        valid_modes = ["docker", "local", "mirage", "external", "live", "none"]
+        if v not in valid_modes:
+            raise ValueError(f"Invalid sandbox mode: {v}. Must be one of {valid_modes}")
+        return v
+
+    @field_validator("nmap_path", "nuclei_path", "subfinder_path", "httpx_path")
+    @classmethod
+    def validate_tool_path(cls, v: str) -> str:
+        # Prevent empty paths or obviously dangerous ones
+        if not v or v.strip() == "":
+            raise ValueError("Tool path cannot be empty")
+        if ";" in v or "&&" in v or "|" in v:
+            raise ValueError("Tool path contains invalid characters")
+        return v
+
     class Config:
         env_file = ".env"
 
