@@ -145,20 +145,22 @@ async def agent_scanner_command(target: str):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
-async def mission_command(target: str, output: Optional[str]):
+async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
     try:
-        # Validate target
-        try:
-            Target(ip=target)
-        except ValueError:
+        # Validate target (allow "auto" for sandbox modes)
+        if target.lower() != "auto":
             try:
-                Target(domain=target)
+                Target(ip=target)
             except ValueError:
-                logging.error("Invalid target specified")
-                sys.exit(1)
+                try:
+                    Target(domain=target)
+                except ValueError:
+                    logging.error("Invalid target specified")
+                    sys.exit(1)
 
-        logging.info(f"Initializing Mission for {target}")
-        orchestrator = Orchestrator()
+        logging.info(f"Initializing Mission for {target} in {mode or 'default'} mode")
+        # Pass the CLI mode override to the Orchestrator
+        orchestrator = Orchestrator(sandbox_mode=mode)
         report = await orchestrator.run_mission(target)
         
         print("\n" + "="*80)
@@ -195,6 +197,11 @@ async def mission_command(target: str, output: Optional[str]):
         
         if "analysis" in scan:
             print(f"\nAnalysis:\n{scan['analysis']}")
+            
+        # Live Mode Results
+        if "live_results" in report:
+            print(f"\n[LIVE ATTACK RESULTS]")
+            print(json.dumps(report["live_results"], indent=2))
 
         print("="*80 + "\n")
 
@@ -221,7 +228,7 @@ def handle_agent(args):
         logging.error("Please specify an agent type (e.g., explorer, scanner)")
 
 def handle_mission(args):
-    asyncio.run(mission_command(args.target, args.output))
+    asyncio.run(mission_command(args.target, args.output, args.mode))
 
 def handle_config(args):
     if args.show:
@@ -265,8 +272,9 @@ def main():
     
     # Mission command
     mission_parser = subparsers.add_parser("mission", help="Run full mission")
-    mission_parser.add_argument("target", help="Target IP or domain")
+    mission_parser.add_argument("target", help="Target IP, domain, or 'auto' for sandbox")
     mission_parser.add_argument("--output", help="Output file path")
+    mission_parser.add_argument("--mode", help="Sandbox mode (docker, mirage, external, live, local)")
     
     # Config command
     config_parser = subparsers.add_parser("config", help="Configuration management")
