@@ -79,8 +79,8 @@ class NmapTool(BaseTool):
 
             # SANITIZATION START
             # Decode and sanitize output before processing
-            stdout_str = self._sanitize_output(stdout.decode())
-            stderr_str = self._sanitize_output(stderr.decode())
+            stdout_str = self._sanitize_output(stdout.decode(errors='replace'))
+            stderr_str = self._sanitize_output(stderr.decode(errors='replace'))
             # SANITIZATION END
 
             if process.returncode != 0:

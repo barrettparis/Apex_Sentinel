@@ -31,4 +31,6 @@ class BaseTool(ABC):
             return ""
         # Regex to remove ANSI escape sequences
         ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-        return ansi_escape.sub('', output)
+        cleaned = ansi_escape.sub('', output)
+        # Remove null bytes which can cause issues in downstream processing
+        return cleaned.replace('\x00', '')
