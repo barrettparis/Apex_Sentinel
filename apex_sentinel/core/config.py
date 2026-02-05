@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     subfinder_path: str = "subfinder"
     httpx_path: str = "httpx"
     
+    # Metasploit Settings
+    msf_host: str = "127.0.0.1"
+    msf_port: int = 55553
+    msf_password: str = "apex_sentinel"
+    msf_ssl: bool = False
+    
     # Sandbox settings
     sandbox_mode: str = "docker"  # docker, local, mirage, external, live, none
     docker_network: str = "apex_sentinel_net"

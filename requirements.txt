@@ -13,3 +13,4 @@ websockets
 paramiko
 torch
 aiohttp
+pymetasploit3
