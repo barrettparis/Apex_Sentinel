@@ -448,40 +448,56 @@ class Orchestrator:
                 
                 if self.sandbox_mode in safe_modes:
                     logger.info(f"Phase 4: Launching Attacker Agent ({self.sandbox_mode} mode)")
-                    with tracer.start_as_current_span("attacker_agent"):
-                        with AGENT_DURATION.labels(agent_name="attacker").time():
-                            try:
-                                vulns = scanner_results.get("vulnerabilities", [])
-                                if vulns:
-                                    if use_swarm:
-                                        logger.info("Activating Adversarial Swarm...")
-                                        swarm = AdversarialSwarm(target, vulns)
-                                        swarm_results = await swarm.spawn_swarm(count=3)
-                                        mission_report["swarm"] = swarm_results
-                                        
-                                        if swarm_results["success"]:
-                                            # Use best agent's result for downstream phases
-                                            best_details = swarm_results["best_agent"]["details"]
-                                            attacker_results = best_details
-                                            # Normalize for report
-                                            attacker_results["success"] = True
+                    
+                    # HUMAN APPROVAL CHECK
+                    approval = HumanApprovalNode()
+                    approved = await approval.request_approval(
+                        action="Execute Exploits",
+                        details={
+                            "Target": target,
+                            "Sandbox Mode": self.sandbox_mode,
+                            "Vulnerabilities": len(scanner_results.get("vulnerabilities", []))
+                        }
+                    )
+                    
+                    if not approved:
+                        logger.warning("Exploitation denied by user.")
+                        mission_report["attacker"] = {"status": "skipped", "reason": "user_denied"}
+                    else:
+                        with tracer.start_as_current_span("attacker_agent"):
+                            with AGENT_DURATION.labels(agent_name="attacker").time():
+                                try:
+                                    vulns = scanner_results.get("vulnerabilities", [])
+                                    if vulns:
+                                        if use_swarm:
+                                            logger.info("Activating Adversarial Swarm...")
+                                            swarm = AdversarialSwarm(target, vulns)
+                                            swarm_results = await swarm.spawn_swarm(count=3)
+                                            mission_report["swarm"] = swarm_results
+                                            
+                                            if swarm_results["success"]:
+                                                # Use best agent's result for downstream phases
+                                                best_details = swarm_results["best_agent"]["details"]
+                                                attacker_results = best_details
+                                                # Normalize for report
+                                                attacker_results["success"] = True
+                                            else:
+                                                attacker_results = {"success": False, "status": "failed"}
                                         else:
-                                            attacker_results = {"success": False, "status": "failed"}
+                                            # Standard single agent
+                                            attacker_results = await attacker_agent(
+                                                target, 
+                                                vulns, 
+                                                learning_system=self.learning_system
+                                            )
+                                            
+                                        mission_report["attacker"] = attacker_results
                                     else:
-                                        # Standard single agent
-                                        attacker_results = await attacker_agent(
-                                            target, 
-                                            vulns, 
-                                            learning_system=self.learning_system
-                                        )
-                                        
-                                    mission_report["attacker"] = attacker_results
-                                else:
-                                    logger.info("Skipping exploitation: No vulnerabilities found")
-                                    mission_report["attacker"] = {"status": "skipped", "reason": "no_vulns"}
-                            except Exception as e:
-                                logger.error(f"Attacker agent failed: {e}")
-                                mission_report["attacker"] = {"error": str(e)}
+                                        logger.info("Skipping exploitation: No vulnerabilities found")
+                                        mission_report["attacker"] = {"status": "skipped", "reason": "no_vulns"}
+                                except Exception as e:
+                                    logger.error(f"Attacker agent failed: {e}")
+                                    mission_report["attacker"] = {"error": str(e)}
                 else:
                     logger.warning(f"Skipping exploitation: Not allowed in '{self.sandbox_mode}' mode")
                     mission_report["attacker"] = {"status": "skipped", "reason": "unsafe_mode"}
