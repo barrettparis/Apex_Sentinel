@@ -7,3 +7,6 @@ pydantic-settings
 docker
 networkx
 python-dotenv
+scapy
+netifaces
+websockets
