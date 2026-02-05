@@ -347,7 +347,7 @@ async def agent_quantum_command(target: str):
 
 async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None, swarm: bool = False):
     try:
-        console.print(Panel(f"[bold white]Initializing Mission for {target}[/bold white]\nMode: {mode or 'default'}\nSwarm: {swarm}", style="blue"))
+        console.print(Panel(f"[bold white]Hey! Initializing Mission for {target}[/bold white]\nMode: {mode or 'default'}\nSwarm: {swarm}", style="blue"))
         
         orchestrator = Orchestrator(sandbox_mode=mode)
         
