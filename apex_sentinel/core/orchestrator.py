@@ -1,9 +1,11 @@
 import logging
 import os
-from typing import Dict, Any, Optional, List
+import operator
+from typing import Dict, Any, Optional, List, Annotated
 from pydantic import BaseModel
 
 from langgraph.graph import StateGraph, END
+from langgraph.types import Send
 from langchain_core.messages import HumanMessage
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
@@ -27,11 +29,11 @@ logger = logging.getLogger(__name__)
 class MissionState(BaseModel):
     target: str
     sandbox_mode: str
-    history: List[str] = []
+    history: Annotated[List[str], operator.add] = []
     
     # Agent outputs
     scan_results: Optional[Dict[str, Any]] = None
-    vulnerabilities: List[Dict[str, Any]] = []
+    vulnerabilities: Annotated[List[Dict[str, Any]], operator.add] = []
     exploit_results: Optional[Dict[str, Any]] = None
     stealth_results: Optional[Dict[str, Any]] = None
     remediation_report: Optional[Dict[str, Any]] = None
@@ -109,16 +111,26 @@ class MastermindOrchestrator:
             res = await explorer_agent(state.target, learning_system=self.learning_system)
             return {
                 "scan_results": res.get("scan_results"),
-                "history": state.history + ["explorer_run"],
+                "history": ["explorer_run"],
                 "next_agent": "supervisor"
             }
 
-        async def scanner_wrapper(state: MissionState):
-            logger.info("Running Scanner via Supervisor")
+        async def web_scanner_wrapper(state: MissionState):
+            logger.info("Running Web Scanner via Supervisor")
             res = await scanner_agent(state.target)
             return {
                 "vulnerabilities": res.get("vulnerabilities", []),
-                "history": state.history + ["scanner_run"],
+                "history": ["web_scanner_run"],
+                "next_agent": "supervisor"
+            }
+
+        async def api_scanner_wrapper(state: MissionState):
+            logger.info("Running API Scanner via Supervisor")
+            # Simulating API scan using the same agent for now
+            res = await scanner_agent(state.target)
+            return {
+                "vulnerabilities": res.get("vulnerabilities", []),
+                "history": ["api_scanner_run"],
                 "next_agent": "supervisor"
             }
 
@@ -127,12 +139,12 @@ class MastermindOrchestrator:
             safe_modes = ["docker", "mirage", "external", "live"]
             if state.sandbox_mode not in safe_modes:
                 logger.warning("Skipping Attacker: Unsafe mode")
-                return {"exploit_results": {"status": "skipped"}, "history": state.history + ["attacker_skipped"], "next_agent": "supervisor"}
+                return {"exploit_results": {"status": "skipped"}, "history": ["attacker_skipped"], "next_agent": "supervisor"}
                 
             res = await attacker_agent(state.target, state.vulnerabilities, learning_system=self.learning_system)
             return {
                 "exploit_results": res,
-                "history": state.history + ["attacker_run"],
+                "history": ["attacker_run"],
                 "next_agent": "supervisor"
             }
 
@@ -143,13 +155,13 @@ class MastermindOrchestrator:
                 res = await stealth_agent(state.target, session_id=1)
                 return {
                     "stealth_results": res,
-                    "history": state.history + ["stealth_run"],
+                    "history": ["stealth_run"],
                     "next_agent": "supervisor"
                 }
             else:
                 return {
                     "stealth_results": {"status": "skipped", "reason": "no_session"},
-                    "history": state.history + ["stealth_skipped"],
+                    "history": ["stealth_skipped"],
                     "next_agent": "supervisor"
                 }
 
@@ -175,15 +187,24 @@ class MastermindOrchestrator:
             res = await remediator_agent(state.target, findings)
             return {
                 "remediation_report": res,
-                "history": state.history + ["remediator_run"],
+                "history": ["remediator_run"],
                 "next_agent": "supervisor"
             }
+
+        def route_supervisor(state: MissionState):
+            if state.next_agent == "scanner":
+                return [
+                    Send("web_scanner", state),
+                    Send("api_scanner", state)
+                ]
+            return state.next_agent
 
         # Build graph
         workflow = StateGraph(MissionState)
         workflow.add_node("supervisor", supervisor_node)
         workflow.add_node("explorer", explorer_wrapper)
-        workflow.add_node("scanner", scanner_wrapper)
+        workflow.add_node("web_scanner", web_scanner_wrapper)
+        workflow.add_node("api_scanner", api_scanner_wrapper)
         workflow.add_node("attacker", attacker_wrapper)
         workflow.add_node("stealth", stealth_wrapper)
         workflow.add_node("remediator", remediator_wrapper)
@@ -191,10 +212,9 @@ class MastermindOrchestrator:
         # Supervisor routes to appropriate agent
         workflow.add_conditional_edges(
             "supervisor",
-            lambda x: x.next_agent,
+            route_supervisor,
             {
                 "explorer": "explorer",
-                "scanner": "scanner",
                 "attacker": "attacker",
                 "stealth": "stealth",
                 "remediator": "remediator",
@@ -203,7 +223,7 @@ class MastermindOrchestrator:
         )
         
         # All agents return to supervisor
-        for agent in ["explorer", "scanner", "attacker", "stealth", "remediator"]:
+        for agent in ["explorer", "web_scanner", "api_scanner", "attacker", "stealth", "remediator"]:
             workflow.add_edge(agent, "supervisor")
         
         workflow.set_entry_point("supervisor")
