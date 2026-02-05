@@ -23,6 +23,7 @@ from apex_sentinel.sandbox.mirage_generator import MirageGenerator
 from apex_sentinel.sandbox.external_manager import ExternalSandboxManager
 from apex_sentinel.sandbox.live_attack_manager import LiveAttackManager, SecurityError
 from apex_sentinel.core.adversarial_learning import AdversarialLearningSystem
+from apex_sentinel.core.human_approval import HumanApprovalNode
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +141,24 @@ class MastermindOrchestrator:
             if state.sandbox_mode not in safe_modes:
                 logger.warning("Skipping Attacker: Unsafe mode")
                 return {"exploit_results": {"status": "skipped"}, "history": ["attacker_skipped"], "next_agent": "supervisor"}
+                
+            # HUMAN APPROVAL CHECK
+            approval = HumanApprovalNode()
+            approved = await approval.request_approval(
+                action="Execute Exploits",
+                details={
+                    "Target": state.target,
+                    "Sandbox Mode": state.sandbox_mode,
+                    "Vulnerabilities": len(state.vulnerabilities)
+                }
+            )
+            
+            if not approved:
+                return {
+                    "exploit_results": {"status": "skipped", "reason": "user_denied"},
+                    "history": ["attacker_denied"],
+                    "next_agent": "supervisor"
+                }
                 
             res = await attacker_agent(state.target, state.vulnerabilities, learning_system=self.learning_system)
             return {
