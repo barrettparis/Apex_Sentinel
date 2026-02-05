@@ -25,6 +25,7 @@ from apex_sentinel.sandbox.live_attack_manager import LiveAttackManager, Securit
 from apex_sentinel.core.adversarial_learning import AdversarialLearningSystem
 from apex_sentinel.core.human_approval import HumanApprovalNode
 from apex_sentinel.core.swarm import AdversarialSwarm
+from apex_sentinel.core.learning import ContinuousLearningSystem
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +260,9 @@ class Orchestrator:
         self.sandbox_mode = sandbox_mode or settings.sandbox_mode
         self.sandbox = None
         self.learning_system = None
+        
+        # Initialize Continuous Learning
+        self.continuous_learning = ContinuousLearningSystem()
         
         logger.info(f"Initializing Orchestrator with sandbox mode: {self.sandbox_mode}")
         
@@ -507,5 +511,11 @@ class Orchestrator:
             elif self.sandbox_mode == "external":
                 await self.sandbox.disconnect()
             
+        # --- CONTINUOUS LEARNING ---
+        try:
+            self.continuous_learning.train_on_mission(mission_report)
+        except Exception as e:
+            logger.error(f"Continuous learning update failed: {e}")
+
         logger.info("Mission complete")
         return mission_report
