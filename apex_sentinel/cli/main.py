@@ -15,6 +15,7 @@ from apex_sentinel.tools.network.nmap import NmapTool
 from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
 from apex_sentinel.agents.attacker import attacker_agent
+from apex_sentinel.agents.stealth import stealth_agent
 
 async def scan_command(target: str, ports: str, output: str):
     # Register tools
@@ -198,6 +199,53 @@ async def agent_attacker_command(target: str):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
+async def agent_stealth_command(target: str, session_id: Optional[int] = None):
+    try:
+        # Validate target
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting Stealth Agent on {target}")
+        
+        if not session_id:
+            print("Warning: No session ID provided. Stealth agent requires an active session.")
+            print("Simulating session ID 1 for testing...")
+            session_id = 1
+
+        result = await stealth_agent(target, session_id)
+        
+        print("\n" + "="*60)
+        print(f"STEALTH AGENT REPORT FOR {target}")
+        print("="*60)
+        
+        if result.get("persistence_plan"):
+            print(f"\n[PERSISTENCE PLAN]")
+            print(f"Method: {result['persistence_plan'].get('method')}")
+            print(f"Module: {result['persistence_plan'].get('module')}")
+            print(f"Reason: {result['persistence_plan'].get('reason')}")
+            
+        if result.get("results"):
+            print(f"\n[EXECUTION RESULTS]")
+            for res in result["results"]:
+                print(f"- {res['type'].upper()}: {res['data'].get('status')} - {res['data'].get('details')}")
+            
+        if result.get("log"):
+            print(f"\n[LOGS]")
+            for entry in result["log"]:
+                print(f"- {entry}")
+            
+        print("\n" + "="*60)
+
+    except Exception as e:
+        logging.error(f"Agent execution failed: {e}")
+        sys.exit(1)
+
 async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
     try:
         # Validate target (allow "auto" for sandbox modes)
@@ -310,8 +358,10 @@ def handle_agent(args):
         asyncio.run(agent_scanner_command(args.target))
     elif args.agent_type == "attacker":
         asyncio.run(agent_attacker_command(args.target))
+    elif args.agent_type == "stealth":
+        asyncio.run(agent_stealth_command(args.target, args.session))
     else:
-        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker)")
+        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker, stealth)")
 
 def handle_mission(args):
     asyncio.run(mission_command(args.target, args.output, args.mode))
@@ -359,6 +409,11 @@ def main():
     # Attacker agent
     attacker_parser = agent_subparsers.add_parser("attacker", help="Run attacker agent")
     attacker_parser.add_argument("target", help="Target IP or domain")
+    
+    # Stealth agent
+    stealth_parser = agent_subparsers.add_parser("stealth", help="Run stealth agent")
+    stealth_parser.add_argument("target", help="Target IP or domain")
+    stealth_parser.add_argument("--session", type=int, help="Active session ID")
     
     # Mission command
     mission_parser = subparsers.add_parser("mission", help="Run full mission")
