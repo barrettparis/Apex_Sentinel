@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     subfinder_path: str = "subfinder"
     httpx_path: str = "httpx"
     
+    # Rate Limiting
+    max_requests_per_minute: int = 60
+    
     # Metasploit Settings
     msf_host: str = "127.0.0.1"
     msf_port: int = 55553

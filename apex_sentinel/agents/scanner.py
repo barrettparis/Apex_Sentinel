@@ -45,12 +45,12 @@ async def scanner_agent(target: str) -> Dict[str, Any]:
         
         # 1. Subdomain Enumeration
         subfinder = SubfinderTool()
-        subdomains = await subfinder.execute(domain=state.target)
+        subdomains = await subfinder.run(domain=state.target)
         logger.info(f"Found {len(subdomains)} subdomains")
         
         # 2. Live Host Detection
         httpx = HttpxTool()
-        live_urls = await httpx.execute(targets=subdomains)
+        live_urls = await httpx.run(targets=subdomains)
         logger.info(f"Found {len(live_urls)} live URLs")
         
         return {"subdomains": subdomains, "live_urls": live_urls}
@@ -69,7 +69,7 @@ async def scanner_agent(target: str) -> Dict[str, Any]:
         
         for t in targets_to_scan:
             try:
-                results = await tool.execute(target=t, templates="cves")
+                results = await tool.run(target=t, templates="cves")
                 if results.get("vulnerabilities"):
                     all_vulns.extend(results["vulnerabilities"])
             except Exception as e:

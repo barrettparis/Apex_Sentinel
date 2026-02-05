@@ -1,11 +1,17 @@
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
 import re
+from apex_sentinel.utils.rate_limit import global_rate_limiter
 
 class BaseTool(ABC):
     name: str
     description: str
     
+    async def run(self, **kwargs) -> dict:
+        """Rate-limited execution wrapper"""
+        await global_rate_limiter.acquire()
+        return await self.execute(**kwargs)
+
     @abstractmethod
     async def execute(self, **kwargs) -> dict:
         """Execute the tool and return results"""

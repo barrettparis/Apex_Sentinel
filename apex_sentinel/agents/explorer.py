@@ -41,7 +41,7 @@ async def explorer_agent(target: str, learning_system: Optional[Any] = None) -> 
         tool = NmapTool()
         try:
             # Use quick scan for speed in agent mode
-            results = await tool.execute(target=state.target, scan_type="quick")
+            results = await tool.run(target=state.target, scan_type="quick")
             
             # INTEGRATION: Stream telemetry if learning system is active
             if learning_system:
