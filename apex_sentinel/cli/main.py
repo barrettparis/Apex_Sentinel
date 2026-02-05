@@ -232,9 +232,9 @@ async def agent_stealth_command(target: str, session_id: Optional[int] = None):
         if result.get("results"):
             console.print("[bold]Execution Results:[/bold]")
             for res in result["results"]:
-                status = res['data'].get('status')
-                color = "green" if status == "success" else "red"
-                console.print(f"- [{color}]{res['type'].upper()}: {status}[/{color}] - {res['data'].get('details')}")
+                status = res.get('data', {}).get('success')
+                color = "green" if status else "red"
+                console.print(f"- [{color}]{res.get('type', 'unknown').upper()}: {status}[/{color}]")
             
         if result.get("log"):
             console.print("[bold]Logs:[/bold]")
@@ -419,7 +419,11 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
                 result = attacker.get("exploit_result", {})
                 if result.get("job_id"):
                     console.print(f"[bold green]Exploit Launched! Job ID: {result['job_id']}[/bold green]")
-                elif "error" in result:
+                
+                if result.get("session_id"):
+                     console.print(f"[bold green]Session Opened! ID: {result['session_id']}[/bold green]")
+                
+                if "error" in result:
                     console.print(f"[bold red]Exploit Failed: {result['error']}[/bold red]")
                 
                 if attacker.get("log"):
@@ -442,8 +446,8 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
                 if results:
                     console.print("Actions Executed:")
                     for res in results:
-                        status = res['data'].get('status')
-                        color = "green" if status == "success" else "red"
+                        status = res.get('data', {}).get('success')
+                        color = "green" if status else "red"
                         console.print(f"  - [{color}]{res.get('type', 'unknown').upper()}: {status}[/{color}]")
 
         # Remediator Summary

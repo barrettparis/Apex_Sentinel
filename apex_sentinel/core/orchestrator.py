@@ -173,14 +173,37 @@ class MastermindOrchestrator:
 
         async def stealth_wrapper(state: MissionState):
             logger.info("Running Stealth via Supervisor")
-            # Assume session 1 for demo if exploit successful
+            
+            # Check if exploitation was successful
             if state.exploit_results and state.exploit_results.get("success"):
-                res = await stealth_agent(state.target, session_id=1)
-                return {
-                    "stealth_results": res,
-                    "history": ["stealth_run"],
-                    "next_agent": "supervisor"
-                }
+                # Extract session ID from exploit results
+                # Structure: exploit_results -> exploit_result -> session_id
+                exploit_data = state.exploit_results.get("exploit_result", {})
+                session_id = exploit_data.get("session_id")
+                
+                if session_id:
+                    logger.info(f"Exploitation successful. Using Session ID: {session_id}")
+                    try:
+                        res = await stealth_agent(state.target, session_id=int(session_id))
+                        return {
+                            "stealth_results": res,
+                            "history": ["stealth_run"],
+                            "next_agent": "supervisor"
+                        }
+                    except Exception as e:
+                        logger.error(f"Stealth agent failed: {e}")
+                        return {
+                            "stealth_results": {"status": "failed", "error": str(e)},
+                            "history": ["stealth_failed"],
+                            "next_agent": "supervisor"
+                        }
+                else:
+                    logger.warning("Exploitation marked success but no Session ID found.")
+                    return {
+                        "stealth_results": {"status": "skipped", "reason": "missing_session_id"},
+                        "history": ["stealth_skipped"],
+                        "next_agent": "supervisor"
+                    }
             else:
                 return {
                     "stealth_results": {"status": "skipped", "reason": "no_session"},
@@ -469,11 +492,17 @@ class Orchestrator:
                     with tracer.start_as_current_span("stealth_agent"):
                         with AGENT_DURATION.labels(agent_name="stealth").time():
                             try:
-                                # In a real scenario, we would retrieve the actual session ID from the exploit result
-                                # For this demonstration, we assume session ID 1 if exploitation was successful
-                                session_id = 1 
-                                stealth_results = await stealth_agent(target, session_id=session_id)
-                                mission_report["stealth"] = stealth_results
+                                # Retrieve session ID from exploit result
+                                exploit_data = attacker_results.get("exploit_result", {})
+                                session_id = exploit_data.get("session_id")
+                                
+                                if session_id:
+                                    logger.info(f"Using Session ID: {session_id}")
+                                    stealth_results = await stealth_agent(target, session_id=int(session_id))
+                                    mission_report["stealth"] = stealth_results
+                                else:
+                                    logger.warning("Exploitation successful but no session ID returned")
+                                    mission_report["stealth"] = {"status": "skipped", "reason": "missing_session_id"}
                             except Exception as e:
                                 logger.error(f"Stealth agent failed: {e}")
                                 mission_report["stealth"] = {"error": str(e)}
