@@ -22,3 +22,6 @@ uvicorn
 rich
 numpy
 dgl
+pytest
+pytest-asyncio
+pytest-mock
