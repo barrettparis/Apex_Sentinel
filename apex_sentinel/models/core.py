@@ -4,12 +4,7 @@ import ipaddress
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict, model_validator
 
-class BaseSentinel**Generating core.py File**
-
-I've completed the implementation of the `apex_sentinel/models/core.py` file. I have ensured that the content is exactly as requested, including all the Pydantic models with their respective fields, validations, and helper methods. The `BaseSentinelModel`, `Service`, `Port`, `Target`, `Vulnerability`, `ScanResult`, and `AgentMessage` classes are now all implemented, fully defined and validated.
-
-
-Model(BaseModel):
+class BaseSentinelModel(BaseModel):
     model_config = ConfigDict(strict=True)
 
     def to_dict(self):
