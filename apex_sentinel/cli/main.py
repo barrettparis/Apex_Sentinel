@@ -11,6 +11,7 @@ from apex_sentinel.core.config import settings
 from apex_sentinel.models.core import Target
 from apex_sentinel.tools.registry import registry
 from apex_sentinel.tools.network.nmap import NmapTool
+from apex_sentinel.agents.explorer import explorer_agent
 
 async def scan_command(target: str, ports: str, output: str):
     # Register tools
@@ -62,8 +63,53 @@ async def scan_command(target: str, ports: str, output: str):
         logging.error(f"Scan failed: {e}")
         sys.exit(1)
 
+async def agent_explorer_command(target: str):
+    try:
+        # Validate target input via model
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting Explorer Agent on {target}")
+        result = await explorer_agent(target)
+        
+        print("\n" + "="*60)
+        print(f"EXPLORER AGENT REPORT FOR {target}")
+        print("="*60)
+        
+        if result.get("scan_results"):
+            print("\n[SCAN RESULTS]")
+            scan_res = result["scan_results"]
+            if "ports" in scan_res:
+                print(f"Open Ports: {len(scan_res['ports'])}")
+                for p in scan_res['ports']:
+                    print(f"- {p['number']}/{p['state']} ({p['service']})")
+            elif "error" in scan_res:
+                print(f"Scan Error: {scan_res['error']}")
+        
+        if result.get("analysis"):
+            print("\n[AI ANALYSIS]")
+            print(result["analysis"])
+            
+        print("\n" + "="*60)
+
+    except Exception as e:
+        logging.error(f"Agent execution failed: {e}")
+        sys.exit(1)
+
 def handle_scan(args):
     asyncio.run(scan_command(args.target, args.ports, args.output))
+
+def handle_agent(args):
+    if args.agent_type == "explorer":
+        asyncio.run(agent_explorer_command(args.target))
+    else:
+        logging.error("Please specify an agent type (e.g., explorer)")
 
 def handle_config(args):
     if args.show:
@@ -93,6 +139,14 @@ def main():
     scan_parser.add_argument("--ports", default="1-1000", help="Port range (default: 1-1000)")
     scan_parser.add_argument("--output", help="Output file path")
     
+    # Agent command
+    agent_parser = subparsers.add_parser("agent", help="Run an autonomous agent")
+    agent_subparsers = agent_parser.add_subparsers(dest="agent_type", help="Agent type")
+    
+    # Explorer agent
+    explorer_parser = agent_subparsers.add_parser("explorer", help="Run explorer agent")
+    explorer_parser.add_argument("target", help="Target IP or domain")
+    
     # Config command
     config_parser = subparsers.add_parser("config", help="Configuration management")
     config_parser.add_argument("--show", action="store_true", help="Show current configuration")
@@ -104,6 +158,8 @@ def main():
     
     if args.command == "scan":
         handle_scan(args)
+    elif args.command == "agent":
+        handle_agent(args)
     elif args.command == "config":
         handle_config(args)
     elif args.command == "version":
