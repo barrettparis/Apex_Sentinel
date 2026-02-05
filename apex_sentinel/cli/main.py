@@ -40,7 +40,7 @@ async def scan_command(target: str, ports: str, output: str):
         
         # Print results
         print("\n" + "="*60)
-        print(f"SCAN RESULTS FOR {target}")
+        print(f"HEY! HERE ARE THE SCAN RESULTS FOR {target}")
         print("="*60)
         
         ports_list = result.get("ports", [])
@@ -81,7 +81,7 @@ async def agent_explorer_command(target: str):
         result = await explorer_agent(target)
         
         print("\n" + "="*60)
-        print(f"EXPLORER AGENT REPORT FOR {target}")
+        print(f"WHAT'S UP? EXPLORER AGENT REPORT FOR {target}")
         print("="*60)
         
         if result.get("scan_results"):
@@ -120,7 +120,7 @@ async def agent_scanner_command(target: str):
         result = await scanner_agent(target)
         
         print("\n" + "="*60)
-        print(f"SCANNER AGENT REPORT FOR {target}")
+        print(f"YO! SCANNER AGENT REPORT FOR {target}")
         print("="*60)
         
         vulns = result.get("vulnerabilities", [])
@@ -162,7 +162,7 @@ async def mission_command(target: str, output: Optional[str]):
         report = await orchestrator.run_mission(target)
         
         print("\n" + "="*80)
-        print(f"MISSION REPORT: {target}")
+        print(f"MISSION ACCOMPLISHED! REPORT FOR: {target}")
         print("="*80)
         
         # Explorer Summary

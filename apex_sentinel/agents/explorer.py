@@ -62,7 +62,7 @@ async def explorer_agent(target: str) -> Dict[str, Any]:
             {state.scan_results}
             
             Identify open ports, services, and potential security risks.
-            Be concise.
+            Be concise and use a casual, friendly tone. Start with a casual greeting.
             """
             
             response = await llm.ainvoke([HumanMessage(content=prompt)])
