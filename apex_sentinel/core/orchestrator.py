@@ -8,6 +8,7 @@ from apex_sentinel.sandbox.docker_manager import DockerSandboxManager
 from apex_sentinel.sandbox.mirage_generator import MirageGenerator
 from apex_sentinel.sandbox.external_manager import ExternalSandboxManager
 from apex_sentinel.sandbox.live_attack_manager import LiveAttackManager, SecurityError
+from apex_sentinel.core.adversarial_learning import AdversarialLearningSystem
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ class Orchestrator:
     def __init__(self, sandbox_mode: Optional[str] = None):
         self.sandbox_mode = sandbox_mode or settings.sandbox_mode
         self.sandbox = None
+        self.learning_system = None
         
         logger.info(f"Initializing Orchestrator with sandbox mode: {self.sandbox_mode}")
         
@@ -50,6 +52,15 @@ class Orchestrator:
                 "external_verification_marker": settings.external_verification_marker
             }
             self.sandbox = LiveAttackManager(live_config)
+            
+            # Initialize Adversarial Learning System if endpoints are configured
+            if settings.live_telemetry_endpoint and settings.live_learning_api:
+                self.learning_system = AdversarialLearningSystem(
+                    telemetry_endpoint=settings.live_telemetry_endpoint,
+                    learning_api=settings.live_learning_api
+                )
+                logger.info("Adversarial Learning System initialized")
+                
             logger.warning("Live attack mode initialized. Requires verification before execution.")
         elif self.sandbox_mode == "none":
             self.sandbox = None
@@ -70,12 +81,8 @@ class Orchestrator:
             if self.sandbox_mode == "docker":
                 logger.info("Setting up Docker sandbox...")
                 await self.sandbox.create_isolated_network()
-                # For demo purposes, we might spawn a target if the user requested it
-                # But typically 'target' is provided. 
-                # If target is 'auto', we spawn one.
                 if target == "auto":
                     container = await self.sandbox.spawn_vulnerable_target()
-                    # Get IP of container
                     target = container.attrs['NetworkSettings']['Networks'][self.sandbox.network_name]['IPAddress']
                     logger.info(f"Auto-spawned target at {target}")
                     mission_report["target"] = target
@@ -84,9 +91,7 @@ class Orchestrator:
                 logger.info("Generating Mirage topology...")
                 await self.sandbox.generate_topology()
                 await self.sandbox.inject_traffic()
-                # In mirage mode, we might pick a random target or scan the subnet
                 if target == "auto":
-                    # Just pick the first web service
                     if self.sandbox.active_services:
                         container = self.sandbox.active_services[0]
                         container.reload()
@@ -99,11 +104,6 @@ class Orchestrator:
                 await self.sandbox.connect()
                 if not await self.sandbox.verify_sandbox():
                     raise SecurityError("External sandbox verification failed!")
-                
-                # In external mode, we might execute tools remotely via the sandbox manager
-                # For now, we'll assume the agents can reach the target directly 
-                # OR we need to proxy agent commands through the sandbox manager.
-                # This architecture update is complex; for now we proceed assuming connectivity.
 
             elif self.sandbox_mode == "live":
                 logger.critical("Activating LIVE ATTACK mode...")
@@ -115,16 +115,20 @@ class Orchestrator:
                 await self.sandbox.enable_unrestricted_mode()
                 logger.critical("Acting as real adversary - no restrictions")
                 
-                results = await self.sandbox.execute_unrestricted(target, "full_compromise")
-                mission_report["live_results"] = results
-                return mission_report
+                # In live mode, we might run the agents with the learning system
+                # instead of just calling execute_unrestricted on the manager
+                # But for now, we'll stick to the manager's execution flow if defined,
+                # OR we can run the agents below passing the learning system.
+                # Let's run the agents below to utilize the new integration.
+                pass 
 
             # --- AGENT EXECUTION ---
             
             # Phase 1: Explorer Agent (Recon & Port Scan)
             logger.info("Phase 1: Launching Explorer Agent")
             try:
-                explorer_results = await explorer_agent(target)
+                # Pass learning system if available (only in live mode)
+                explorer_results = await explorer_agent(target, learning_system=self.learning_system)
                 mission_report["explorer"] = explorer_results
             except Exception as e:
                 logger.error(f"Explorer agent failed: {e}")
@@ -133,6 +137,8 @@ class Orchestrator:
             # Phase 2: Scanner Agent (Web Vuln Scan)
             logger.info("Phase 2: Launching Scanner Agent")
             try:
+                # Scanner agent doesn't support learning system yet in this iteration, 
+                # but we would update it similarly to explorer agent
                 scanner_results = await scanner_agent(target)
                 mission_report["scanner"] = scanner_results
             except Exception as e:
@@ -147,7 +153,6 @@ class Orchestrator:
             if self.sandbox_mode == "docker":
                 await self.sandbox.cleanup()
             elif self.sandbox_mode == "mirage":
-                # Mirage uses the docker manager for cleanup
                 await self.sandbox.sandbox.cleanup() 
             elif self.sandbox_mode == "external":
                 await self.sandbox.disconnect()

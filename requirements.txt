@@ -11,3 +11,5 @@ scapy
 netifaces
 websockets
 paramiko
+torch
+aiohttp

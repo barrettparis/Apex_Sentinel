@@ -27,7 +27,7 @@ def get_llm():
     else:
         raise ValueError("No LLM API key configured. Please set OPENAI_API_KEY or ANTHROPIC_API_KEY.")
 
-async def explorer_agent(target: str) -> Dict[str, Any]:
+async def explorer_agent(target: str, learning_system: Optional[Any] = None) -> Dict[str, Any]:
     """
     Explorer agent workflow:
     1. Run nmap scan
@@ -42,9 +42,30 @@ async def explorer_agent(target: str) -> Dict[str, Any]:
         try:
             # Use quick scan for speed in agent mode
             results = await tool.execute(target=state.target, scan_type="quick")
+            
+            # INTEGRATION: Stream telemetry if learning system is active
+            if learning_system:
+                await learning_system.stream_attack_telemetry({
+                    "type": "reconnaissance",
+                    "tool": "nmap",
+                    "target": state.target,
+                    "payload": f"scan ports {results.get('ports', [])}",
+                    "signature": "nmap_quick_scan",
+                    "success": True,
+                    "evasion": ["timing_randomization"]
+                })
+            
             return {"scan_results": results, "iteration": state.iteration + 1}
         except Exception as e:
             logger.error(f"Scan failed: {e}")
+            if learning_system:
+                await learning_system.stream_attack_telemetry({
+                    "type": "reconnaissance",
+                    "tool": "nmap",
+                    "target": state.target,
+                    "success": False,
+                    "error": str(e)
+                })
             return {"scan_results": {"error": str(e)}, "iteration": state.iteration + 1}
     
     async def analyze_node(state: ExplorerState):
