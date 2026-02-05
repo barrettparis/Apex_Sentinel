@@ -1,14 +1,19 @@
 import asyncio
 import uuid
 import logging
+import shutil
 from typing import Dict, Any, AsyncGenerator
 from fastapi import FastAPI, WebSocket, HTTPException
 from pydantic import BaseModel
 
 from apex_sentinel.core.orchestrator import Orchestrator
+from apex_sentinel.utils.telemetry import setup_telemetry
 
 # Setup logging
 logger = logging.getLogger("api")
+
+# Initialize telemetry on startup
+setup_telemetry("apex-api")
 
 app = FastAPI(title="Apex Sentinel API")
 
@@ -106,3 +111,16 @@ async def mission_stream(websocket: WebSocket, mission_id: str):
         logger.error(f"WebSocket error: {e}")
     finally:
         await websocket.close()
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "version": "0.1.0",
+        "services": {
+            "docker": "connected" if shutil.which("docker") else "unavailable",
+            "nmap": "available" if shutil.which("nmap") else "missing",
+            "nuclei": "available" if shutil.which("nuclei") else "missing"
+        }
+    }

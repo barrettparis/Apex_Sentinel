@@ -27,6 +27,7 @@ from apex_sentinel.core.human_approval import HumanApprovalNode
 from apex_sentinel.core.swarm import AdversarialSwarm
 from apex_sentinel.core.learning import ContinuousLearningSystem
 from apex_sentinel.utils.profiling import profile_async
+from apex_sentinel.utils.telemetry import tracer, MISSION_COUNTER, AGENT_DURATION, VULN_FOUND
 
 logger = logging.getLogger(__name__)
 
@@ -316,217 +317,242 @@ class Orchestrator:
 
     @profile_async
     async def run_mission(self, target: str, use_swarm: bool = False) -> Dict[str, Any]:
-        logger.info(f"Starting mission for target: {target} (Swarm: {use_swarm})")
-        mission_report = {"target": target, "mode": self.sandbox_mode}
-        
-        # Initialize Attack Graph
-        attack_graph = AttackGraph()
-        
-        try:
-            # --- SANDBOX SETUP ---
-            if self.sandbox_mode == "docker":
-                logger.info("Setting up Docker sandbox...")
-                await self.sandbox.create_isolated_network()
-                if target == "auto":
-                    container = await self.sandbox.spawn_vulnerable_target()
-                    target = container.attrs['NetworkSettings']['Networks'][self.sandbox.network_name]['IPAddress']
-                    logger.info(f"Auto-spawned target at {target}")
-                    mission_report["target"] = target
-
-            elif self.sandbox_mode == "mirage":
-                logger.info("Generating Mirage topology...")
-                await self.sandbox.generate_topology()
-                await self.sandbox.inject_traffic()
-                if target == "auto":
-                    if self.sandbox.active_services:
-                        container = self.sandbox.active_services[0]
-                        container.reload()
-                        target = container.attrs['NetworkSettings']['Networks'][self.sandbox.sandbox.network_name]['IPAddress']
-                        logger.info(f"Selected Mirage target: {target}")
+        with tracer.start_as_current_span("run_mission") as span:
+            span.set_attribute("target", target)
+            span.set_attribute("mode", self.sandbox_mode)
+            
+            logger.info(f"Starting mission for target: {target} (Swarm: {use_swarm})")
+            mission_report = {"target": target, "mode": self.sandbox_mode}
+            
+            # Initialize Attack Graph
+            attack_graph = AttackGraph()
+            
+            try:
+                # --- SANDBOX SETUP ---
+                if self.sandbox_mode == "docker":
+                    logger.info("Setting up Docker sandbox...")
+                    await self.sandbox.create_isolated_network()
+                    if target == "auto":
+                        container = await self.sandbox.spawn_vulnerable_target()
+                        target = container.attrs['NetworkSettings']['Networks'][self.sandbox.network_name]['IPAddress']
+                        logger.info(f"Auto-spawned target at {target}")
                         mission_report["target"] = target
 
-            elif self.sandbox_mode == "external":
-                logger.info("Connecting to external sandbox...")
-                await self.sandbox.connect()
-                if not await self.sandbox.verify_sandbox():
-                    raise SecurityError("External sandbox verification failed!")
-
-            elif self.sandbox_mode == "live":
-                logger.critical("Activating LIVE ATTACK mode...")
-                if not await self.sandbox.verify_airgap():
-                    raise SecurityError("Air-gap verification FAILED! Aborting.")
-                if not await self.sandbox.verify_authorization():
-                    raise SecurityError("Authorization verification FAILED! Aborting.")
-                
-                await self.sandbox.enable_unrestricted_mode()
-                logger.critical("Acting as real adversary - no restrictions")
-                pass 
-
-            # --- AGENT EXECUTION ---
-            
-            # Phase 1: Explorer Agent (Recon & Port Scan)
-            logger.info("Phase 1: Launching Explorer Agent")
-            explorer_results = {}
-            try:
-                # Pass learning system if available (only in live mode)
-                explorer_results = await explorer_agent(target, learning_system=self.learning_system)
-                mission_report["explorer"] = explorer_results
-            except Exception as e:
-                logger.error(f"Explorer agent failed: {e}")
-                mission_report["explorer"] = {"error": str(e)}
-            
-            # Graceful degradation: If Explorer fails, we might not want to proceed with Scanner
-            if "error" in explorer_results:
-                logger.warning("Explorer failed. Proceeding with limited context or stopping based on policy.")
-                
-            # Phase 2: Scanner Agent (Web Vuln Scan)
-            logger.info("Phase 2: Launching Scanner Agent")
-            scanner_results = {}
-            try:
-                scanner_results = await scanner_agent(target)
-                mission_report["scanner"] = scanner_results
-            except Exception as e:
-                logger.error(f"Scanner agent failed: {e}")
-                mission_report["scanner"] = {"error": str(e)}
-
-            # Phase 3: Attack Graph Generation
-            logger.info("Phase 3: Building Attack Graph")
-            try:
-                scan_data = explorer_results.get("scan_results", {})
-                vulns = scanner_results.get("vulnerabilities", [])
-                
-                attack_graph.build(target, scan_data, vulns)
-                mission_report["attack_graph"] = {
-                    "nodes": attack_graph.graph.number_of_nodes(),
-                    "edges": attack_graph.graph.number_of_edges(),
-                    "critical_paths": attack_graph.get_critical_paths()
-                }
-            except Exception as e:
-                logger.error(f"Attack graph generation failed: {e}")
-
-            # Phase 4: Attacker Agent (Exploitation)
-            # Only run if in a safe sandbox mode
-            safe_modes = ["docker", "mirage", "external", "live"]
-            attacker_results = {}
-            
-            if self.sandbox_mode in safe_modes:
-                logger.info(f"Phase 4: Launching Attacker Agent ({self.sandbox_mode} mode)")
-                try:
-                    vulns = scanner_results.get("vulnerabilities", [])
-                    if vulns:
-                        if use_swarm:
-                            logger.info("Activating Adversarial Swarm...")
-                            swarm = AdversarialSwarm(target, vulns)
-                            swarm_results = await swarm.spawn_swarm(count=3)
-                            mission_report["swarm"] = swarm_results
-                            
-                            if swarm_results["success"]:
-                                # Use best agent's result for downstream phases
-                                best_details = swarm_results["best_agent"]["details"]
-                                attacker_results = best_details
-                                # Normalize for report
-                                attacker_results["success"] = True
-                            else:
-                                attacker_results = {"success": False, "status": "failed"}
-                        else:
-                            # Standard single agent
-                            attacker_results = await attacker_agent(
-                                target, 
-                                vulns, 
-                                learning_system=self.learning_system
-                            )
-                            
-                        mission_report["attacker"] = attacker_results
-                    else:
-                        logger.info("Skipping exploitation: No vulnerabilities found")
-                        mission_report["attacker"] = {"status": "skipped", "reason": "no_vulns"}
-                except Exception as e:
-                    logger.error(f"Attacker agent failed: {e}")
-                    mission_report["attacker"] = {"error": str(e)}
-            else:
-                logger.warning(f"Skipping exploitation: Not allowed in '{self.sandbox_mode}' mode")
-                mission_report["attacker"] = {"status": "skipped", "reason": "unsafe_mode"}
-
-            # Phase 4.5: Stealth Agent (Post-Exploitation)
-            if self.sandbox_mode in safe_modes and attacker_results.get("success"):
-                logger.info("Phase 4.5: Launching Stealth Agent")
-                try:
-                    # In a real scenario, we would retrieve the actual session ID from the exploit result
-                    # For this demonstration, we assume session ID 1 if exploitation was successful
-                    session_id = 1 
-                    stealth_results = await stealth_agent(target, session_id=session_id)
-                    mission_report["stealth"] = stealth_results
-                except Exception as e:
-                    logger.error(f"Stealth agent failed: {e}")
-                    mission_report["stealth"] = {"error": str(e)}
-
-            # Phase 5: Remediator Agent
-            logger.info("Phase 5: Launching Remediator Agent")
-            try:
-                # Aggregate findings
-                all_findings = []
-                
-                # From Scanner
-                if "vulnerabilities" in scanner_results:
-                    for v in scanner_results["vulnerabilities"]:
-                        all_findings.append({
-                            "type": "vulnerability",
-                            "id": v.get("cve_id") or v.get("template_id"),
-                            "severity": v.get("severity"),
-                            "description": v.get("description") or v.get("name")
-                        })
-                
-                # From Attacker
-                if attacker_results.get("success"):
-                    all_findings.append({
-                        "type": "exploit",
-                        "id": "confirmed_exploit",
-                        "severity": "critical",
-                        "description": f"Target confirmed exploitable via {attacker_results.get('exploit_plan', {}).get('module')}"
-                    })
-                
-                if all_findings:
-                    remediator_results = await remediator_agent(target, all_findings)
-                    mission_report["remediator"] = remediator_results
-                else:
-                    logger.info("No findings to remediate")
-                    mission_report["remediator"] = {"status": "skipped", "reason": "no_findings"}
-                    
-            except Exception as e:
-                logger.error(f"Remediator agent failed: {e}")
-                mission_report["remediator"] = {"error": str(e)}
-
-            # Phase 6: Quantum Agent (Future Proofing)
-            logger.info("Phase 6: Launching Quantum Agent")
-            try:
-                quantum_results = await quantum_agent(target)
-                mission_report["quantum"] = quantum_results
-            except Exception as e:
-                logger.error(f"Quantum agent failed: {e}")
-                mission_report["quantum"] = {"error": str(e)}
-                
-        except Exception as e:
-            logger.critical(f"Critical Mission Failure: {e}", exc_info=True)
-            mission_report["error"] = str(e)
-            mission_report["status"] = "failed"
-        finally:
-            # --- CLEANUP ---
-            logger.info("Initiating resource cleanup...")
-            try:
-                if self.sandbox_mode == "docker":
-                    await self.sandbox.cleanup()
                 elif self.sandbox_mode == "mirage":
-                    await self.sandbox.sandbox.cleanup() 
-                elif self.sandbox_mode == "external":
-                    await self.sandbox.disconnect()
-            except Exception as cleanup_error:
-                logger.error(f"Cleanup failed: {cleanup_error}")
-            
-        # --- CONTINUOUS LEARNING ---
-        try:
-            self.continuous_learning.train_on_mission(mission_report)
-        except Exception as e:
-            logger.error(f"Continuous learning update failed: {e}")
+                    logger.info("Generating Mirage topology...")
+                    await self.sandbox.generate_topology()
+                    await self.sandbox.inject_traffic()
+                    if target == "auto":
+                        if self.sandbox.active_services:
+                            container = self.sandbox.active_services[0]
+                            container.reload()
+                            target = container.attrs['NetworkSettings']['Networks'][self.sandbox.sandbox.network_name]['IPAddress']
+                            logger.info(f"Selected Mirage target: {target}")
+                            mission_report["target"] = target
 
-        logger.info("Mission complete")
-        return mission_report
+                elif self.sandbox_mode == "external":
+                    logger.info("Connecting to external sandbox...")
+                    await self.sandbox.connect()
+                    if not await self.sandbox.verify_sandbox():
+                        raise SecurityError("External sandbox verification failed!")
+
+                elif self.sandbox_mode == "live":
+                    logger.critical("Activating LIVE ATTACK mode...")
+                    if not await self.sandbox.verify_airgap():
+                        raise SecurityError("Air-gap verification FAILED! Aborting.")
+                    if not await self.sandbox.verify_authorization():
+                        raise SecurityError("Authorization verification FAILED! Aborting.")
+                    
+                    await self.sandbox.enable_unrestricted_mode()
+                    logger.critical("Acting as real adversary - no restrictions")
+                    pass 
+
+                # --- AGENT EXECUTION ---
+                
+                # Phase 1: Explorer Agent (Recon & Port Scan)
+                logger.info("Phase 1: Launching Explorer Agent")
+                explorer_results = {}
+                with tracer.start_as_current_span("explorer_agent"):
+                    with AGENT_DURATION.labels(agent_name="explorer").time():
+                        try:
+                            # Pass learning system if available (only in live mode)
+                            explorer_results = await explorer_agent(target, learning_system=self.learning_system)
+                            mission_report["explorer"] = explorer_results
+                        except Exception as e:
+                            logger.error(f"Explorer agent failed: {e}")
+                            mission_report["explorer"] = {"error": str(e)}
+                
+                # Graceful degradation: If Explorer fails, we might not want to proceed with Scanner
+                if "error" in explorer_results:
+                    logger.warning("Explorer failed. Proceeding with limited context or stopping based on policy.")
+                    
+                # Phase 2: Scanner Agent (Web Vuln Scan)
+                logger.info("Phase 2: Launching Scanner Agent")
+                scanner_results = {}
+                with tracer.start_as_current_span("scanner_agent"):
+                    with AGENT_DURATION.labels(agent_name="scanner").time():
+                        try:
+                            scanner_results = await scanner_agent(target)
+                            mission_report["scanner"] = scanner_results
+                            
+                            # Record metrics
+                            if scanner_results and "vulnerabilities" in scanner_results:
+                                for v in scanner_results["vulnerabilities"]:
+                                    VULN_FOUND.labels(severity=v.get("severity", "unknown")).inc()
+                        except Exception as e:
+                            logger.error(f"Scanner agent failed: {e}")
+                            mission_report["scanner"] = {"error": str(e)}
+
+                # Phase 3: Attack Graph Generation
+                logger.info("Phase 3: Building Attack Graph")
+                try:
+                    scan_data = explorer_results.get("scan_results", {})
+                    vulns = scanner_results.get("vulnerabilities", [])
+                    
+                    attack_graph.build(target, scan_data, vulns)
+                    mission_report["attack_graph"] = {
+                        "nodes": attack_graph.graph.number_of_nodes(),
+                        "edges": attack_graph.graph.number_of_edges(),
+                        "critical_paths": attack_graph.get_critical_paths()
+                    }
+                except Exception as e:
+                    logger.error(f"Attack graph generation failed: {e}")
+
+                # Phase 4: Attacker Agent (Exploitation)
+                # Only run if in a safe sandbox mode
+                safe_modes = ["docker", "mirage", "external", "live"]
+                attacker_results = {}
+                
+                if self.sandbox_mode in safe_modes:
+                    logger.info(f"Phase 4: Launching Attacker Agent ({self.sandbox_mode} mode)")
+                    with tracer.start_as_current_span("attacker_agent"):
+                        with AGENT_DURATION.labels(agent_name="attacker").time():
+                            try:
+                                vulns = scanner_results.get("vulnerabilities", [])
+                                if vulns:
+                                    if use_swarm:
+                                        logger.info("Activating Adversarial Swarm...")
+                                        swarm = AdversarialSwarm(target, vulns)
+                                        swarm_results = await swarm.spawn_swarm(count=3)
+                                        mission_report["swarm"] = swarm_results
+                                        
+                                        if swarm_results["success"]:
+                                            # Use best agent's result for downstream phases
+                                            best_details = swarm_results["best_agent"]["details"]
+                                            attacker_results = best_details
+                                            # Normalize for report
+                                            attacker_results["success"] = True
+                                        else:
+                                            attacker_results = {"success": False, "status": "failed"}
+                                    else:
+                                        # Standard single agent
+                                        attacker_results = await attacker_agent(
+                                            target, 
+                                            vulns, 
+                                            learning_system=self.learning_system
+                                        )
+                                        
+                                    mission_report["attacker"] = attacker_results
+                                else:
+                                    logger.info("Skipping exploitation: No vulnerabilities found")
+                                    mission_report["attacker"] = {"status": "skipped", "reason": "no_vulns"}
+                            except Exception as e:
+                                logger.error(f"Attacker agent failed: {e}")
+                                mission_report["attacker"] = {"error": str(e)}
+                else:
+                    logger.warning(f"Skipping exploitation: Not allowed in '{self.sandbox_mode}' mode")
+                    mission_report["attacker"] = {"status": "skipped", "reason": "unsafe_mode"}
+
+                # Phase 4.5: Stealth Agent (Post-Exploitation)
+                if self.sandbox_mode in safe_modes and attacker_results.get("success"):
+                    logger.info("Phase 4.5: Launching Stealth Agent")
+                    with tracer.start_as_current_span("stealth_agent"):
+                        with AGENT_DURATION.labels(agent_name="stealth").time():
+                            try:
+                                # In a real scenario, we would retrieve the actual session ID from the exploit result
+                                # For this demonstration, we assume session ID 1 if exploitation was successful
+                                session_id = 1 
+                                stealth_results = await stealth_agent(target, session_id=session_id)
+                                mission_report["stealth"] = stealth_results
+                            except Exception as e:
+                                logger.error(f"Stealth agent failed: {e}")
+                                mission_report["stealth"] = {"error": str(e)}
+
+                # Phase 5: Remediator Agent
+                logger.info("Phase 5: Launching Remediator Agent")
+                with tracer.start_as_current_span("remediator_agent"):
+                    with AGENT_DURATION.labels(agent_name="remediator").time():
+                        try:
+                            # Aggregate findings
+                            all_findings = []
+                            
+                            # From Scanner
+                            if "vulnerabilities" in scanner_results:
+                                for v in scanner_results["vulnerabilities"]:
+                                    all_findings.append({
+                                        "type": "vulnerability",
+                                        "id": v.get("cve_id") or v.get("template_id"),
+                                        "severity": v.get("severity"),
+                                        "description": v.get("description") or v.get("name")
+                                    })
+                            
+                            # From Attacker
+                            if attacker_results.get("success"):
+                                all_findings.append({
+                                    "type": "exploit",
+                                    "id": "confirmed_exploit",
+                                    "severity": "critical",
+                                    "description": f"Target confirmed exploitable via {attacker_results.get('exploit_plan', {}).get('module')}"
+                                })
+                            
+                            if all_findings:
+                                remediator_results = await remediator_agent(target, all_findings)
+                                mission_report["remediator"] = remediator_results
+                            else:
+                                logger.info("No findings to remediate")
+                                mission_report["remediator"] = {"status": "skipped", "reason": "no_findings"}
+                                
+                        except Exception as e:
+                            logger.error(f"Remediator agent failed: {e}")
+                            mission_report["remediator"] = {"error": str(e)}
+
+                # Phase 6: Quantum Agent (Future Proofing)
+                logger.info("Phase 6: Launching Quantum Agent")
+                with tracer.start_as_current_span("quantum_agent"):
+                    with AGENT_DURATION.labels(agent_name="quantum").time():
+                        try:
+                            quantum_results = await quantum_agent(target)
+                            mission_report["quantum"] = quantum_results
+                        except Exception as e:
+                            logger.error(f"Quantum agent failed: {e}")
+                            mission_report["quantum"] = {"error": str(e)}
+                
+                MISSION_COUNTER.labels(status="success").inc()
+
+            except Exception as e:
+                span.record_exception(e)
+                MISSION_COUNTER.labels(status="failed").inc()
+                logger.critical(f"Critical Mission Failure: {e}", exc_info=True)
+                mission_report["error"] = str(e)
+                mission_report["status"] = "failed"
+            finally:
+                # --- CLEANUP ---
+                logger.info("Initiating resource cleanup...")
+                try:
+                    if self.sandbox_mode == "docker":
+                        await self.sandbox.cleanup()
+                    elif self.sandbox_mode == "mirage":
+                        await self.sandbox.sandbox.cleanup() 
+                    elif self.sandbox_mode == "external":
+                        await self.sandbox.disconnect()
+                except Exception as cleanup_error:
+                    logger.error(f"Cleanup failed: {cleanup_error}")
+                
+            # --- CONTINUOUS LEARNING ---
+            try:
+                self.continuous_learning.train_on_mission(mission_report)
+            except Exception as e:
+                logger.error(f"Continuous learning update failed: {e}")
+
+            logger.info("Mission complete")
+            return mission_report
