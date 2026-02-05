@@ -496,11 +496,18 @@ def handle_config(args):
         console.print("[bold]Current Configuration:[/bold]")
         # Dump settings and mask secrets
         config_dict = settings.model_dump()
-        for key in config_dict:
-            if any(secret in key.lower() for secret in ['key', 'password', 'token', 'secret']):
-                config_dict[key] = "********"
         
-        console.print_json(data=config_dict)
+        # Helper to serialize SecretStr
+        def serialize(v):
+            if hasattr(v, 'get_secret_value'):
+                return "********" # Manually mask
+            return v
+
+        clean_config = {}
+        for k, v in config_dict.items():
+            clean_config[k] = serialize(v)
+            
+        console.print_json(data=clean_config)
     else:
         console.print("Use --show to display configuration")
 

@@ -53,9 +53,9 @@ class MastermindOrchestrator:
 
     def _get_llm(self):
         if settings.openai_api_key:
-            return ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0)
+            return ChatOpenAI(api_key=settings.openai_api_key.get_secret_value(), model="gpt-4o-mini", temperature=0)
         elif settings.anthropic_api_key:
-            return ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0)
+            return ChatAnthropic(api_key=settings.anthropic_api_key.get_secret_value(), model="claude-3-sonnet-20240229", temperature=0)
         else:
             raise ValueError("No LLM API key configured.")
 
@@ -277,7 +277,7 @@ class Orchestrator:
                 "connection_type": settings.external_connection_type,
                 "host": settings.external_host,
                 "username": settings.external_username,
-                "password": settings.external_password,
+                "password": settings.external_password.get_secret_value() if settings.external_password else None,
                 "key_file": settings.external_key_file,
                 "allowed_networks": settings.external_allowed_networks,
                 "verification_marker": settings.external_verification_marker

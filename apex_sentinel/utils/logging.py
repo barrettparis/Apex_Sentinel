@@ -5,6 +5,27 @@ from pathlib import Path
 from datetime import datetime
 from apex_sentinel.core.config import settings
 
+class SecretRedactionFilter(logging.Filter):
+    """Filter to redact secrets from log messages"""
+    def __init__(self):
+        super().__init__()
+        self.secrets = []
+        # Collect secrets from settings
+        for field_name, field_value in settings:
+            # If it's a SecretStr, get value
+            if hasattr(field_value, 'get_secret_value') and field_value.get_secret_value():
+                 self.secrets.append(field_value.get_secret_value())
+            # Heuristic for other fields
+            elif isinstance(field_value, (str)) and "key" in field_name.lower() and field_value:
+                 self.secrets.append(field_value)
+
+    def filter(self, record):
+        if isinstance(record.msg, str):
+            for secret in self.secrets:
+                if secret and len(secret) > 5 and secret in record.msg: # Avoid redacting short common strings
+                    record.msg = record.msg.replace(secret, "********")
+        return True
+
 class ColoredFormatter(logging.Formatter):
     """Custom formatter for colored console output"""
     grey = "\x1b[38;20m"
@@ -57,15 +78,20 @@ def setup_logging():
     
     # Remove existing handlers to avoid duplicates
     root_logger.handlers = []
+    
+    # Initialize redaction filter
+    redaction_filter = SecretRedactionFilter()
 
     # Console Handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(ColoredFormatter())
+    console_handler.addFilter(redaction_filter)
     root_logger.addHandler(console_handler)
 
     # File Handler
     file_handler = logging.FileHandler(log_file)
     file_handler.setFormatter(JSONFormatter())
+    file_handler.addFilter(redaction_filter)
     root_logger.addHandler(file_handler)
     
     # Suppress noisy libraries
