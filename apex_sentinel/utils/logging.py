@@ -13,17 +13,54 @@ class SecretRedactionFilter(logging.Filter):
         # Collect secrets from settings
         for field_name, field_value in settings:
             # If it's a SecretStr, get value
-            if hasattr(field_value, 'get_secret_value') and field_value.get_secret_value():
-                 self.secrets.append(field_value.get_secret_value())
+            if hasattr(field_value, 'get_secret_value'):
+                secret = field_value.get_secret_value()
+                if secret:
+                    self.secrets.append(secret)
             # Heuristic for other fields
-            elif isinstance(field_value, (str)) and "key" in field_name.lower() and field_value:
+            elif isinstance(field_value, str) and "key" in field_name.lower() and field_value:
                  self.secrets.append(field_value)
 
     def filter(self, record):
+        # Redact from msg
         if isinstance(record.msg, str):
             for secret in self.secrets:
                 if secret and len(secret) > 5 and secret in record.msg: # Avoid redacting short common strings
                     record.msg = record.msg.replace(secret, "********")
+        
+        # Redact from args if they exist
+        if record.args:
+            if isinstance(record.args, (tuple, list)):
+                new_args = []
+                modified = False
+                for arg in record.args:
+                    if isinstance(arg, str):
+                        new_arg = arg
+                        for secret in self.secrets:
+                            if secret and len(secret) > 5 and secret in new_arg:
+                                new_arg = new_arg.replace(secret, "********")
+                                modified = True
+                        new_args.append(new_arg)
+                    else:
+                        new_args.append(arg)
+                if modified:
+                    record.args = tuple(new_args)
+            elif isinstance(record.args, dict):
+                new_args = {}
+                modified = False
+                for k, v in record.args.items():
+                    if isinstance(v, str):
+                        new_v = v
+                        for secret in self.secrets:
+                            if secret and len(secret) > 5 and secret in new_v:
+                                new_v = new_v.replace(secret, "********")
+                                modified = True
+                        new_args[k] = new_v
+                    else:
+                        new_args[k] = v
+                if modified:
+                    record.args = new_args
+
         return True
 
 class ColoredFormatter(logging.Formatter):
