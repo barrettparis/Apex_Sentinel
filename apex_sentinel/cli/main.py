@@ -3,6 +3,7 @@ import sys
 import logging
 import json
 import asyncio
+from typing import Optional
 from pathlib import Path
 
 from apex_sentinel.utils.logging import setup_logging
