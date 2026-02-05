@@ -1,2 +1,102 @@
-class ExplorerAgent:
-    pass
+import logging
+from typing import Optional, Dict, Any
+from pydantic import BaseModel
+
+from langgraph.graph import StateGraph, END
+from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
+
+from apex_sentinel.core.config import settings
+from apex_sentinel.tools.network.nmap import NmapTool
+
+logger = logging.getLogger(__name__)
+
+class ExplorerState(BaseModel):
+    target: str
+    scan_results: Optional[Dict[str, Any]] = None
+    analysis: Optional[str] = None
+    next_action: Optional[str] = None
+    iteration: int = 0
+
+def get_llm():
+    if settings.openai_api_key:
+        return ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0)
+    elif settings.anthropic_api_key:
+        return ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0)
+    else:
+        raise ValueError("No LLM API key configured. Please set OPENAI_API_KEY or ANTHROPIC_API_KEY.")
+
+async def explorer_agent(target: str) -> Dict[str, Any]:
+    """
+    Explorer agent workflow:
+    1. Run nmap scan
+    2. Analyze results with LLM
+    3. Suggest next steps
+    """
+    
+    # Define nodes
+    async def scan_node(state: ExplorerState):
+        logger.info(f"Agent scanning target: {state.target}")
+        tool = NmapTool()
+        try:
+            # Use quick scan for speed in agent mode
+            results = await tool.execute(target=state.target, scan_type="quick")
+            return {"scan_results": results, "iteration": state.iteration + 1}
+        except Exception as e:
+            logger.error(f"Scan failed: {e}")
+            return {"scan_results": {"error": str(e)}, "iteration": state.iteration + 1}
+    
+    async def analyze_node(state: ExplorerState):
+        logger.info("Agent analyzing results...")
+        if not state.scan_results or "error" in state.scan_results:
+            return {"analysis": "Scan failed, cannot analyze.", "next_action": "done"}
+            
+        try:
+            llm = get_llm()
+            
+            prompt = f"""
+            You are a cybersecurity expert. Analyze these Nmap scan results for {state.target}.
+            
+            Scan Results:
+            {state.scan_results}
+            
+            Identify open ports, services, and potential security risks.
+            Be concise.
+            """
+            
+            response = await llm.ainvoke([HumanMessage(content=prompt)])
+            return {"analysis": response.content}
+        except Exception as e:
+            logger.error(f"Analysis failed: {e}")
+            return {"analysis": f"Analysis failed: {str(e)}"}
+    
+    async def decide_node(state: ExplorerState):
+        logger.info("Agent deciding next steps...")
+        # Simple logic: always finish after one scan for now
+        return {"next_action": "done"}
+    
+    # Build graph
+    workflow = StateGraph(ExplorerState)
+    workflow.add_node("scan", scan_node)
+    workflow.add_node("analyze", analyze_node)
+    workflow.add_node("decide", decide_node)
+    
+    workflow.add_edge("scan", "analyze")
+    workflow.add_edge("analyze", "decide")
+    
+    workflow.add_conditional_edges(
+        "decide",
+        lambda x: x.next_action,
+        {
+            "scan_vulnerabilities": "scan",
+            "done": END
+        }
+    )
+    
+    workflow.set_entry_point("scan")
+    app = workflow.compile()
+    
+    # Run
+    final_state = await app.ainvoke({"target": target})
+    return final_state
