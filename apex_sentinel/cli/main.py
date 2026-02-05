@@ -16,6 +16,7 @@ from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
 from apex_sentinel.agents.attacker import attacker_agent
 from apex_sentinel.agents.stealth import stealth_agent
+from apex_sentinel.agents.remediator import remediator_agent
 
 async def scan_command(target: str, ports: str, output: str):
     # Register tools
@@ -246,6 +247,69 @@ async def agent_stealth_command(target: str, session_id: Optional[int] = None):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
+async def agent_remediator_command(target: str):
+    try:
+        # Validate target
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting Remediator Agent on {target}")
+        
+        # Dummy findings for CLI test
+        dummy_findings = [
+            {
+                "type": "vulnerability",
+                "id": "CVE-2017-0144",
+                "severity": "critical",
+                "description": "EternalBlue SMB Remote Code Execution"
+            },
+            {
+                "type": "vulnerability",
+                "id": "CVE-2021-44228",
+                "severity": "critical",
+                "description": "Log4Shell Remote Code Execution"
+            }
+        ]
+        
+        print("Note: Using dummy findings for CLI agent test.")
+        result = await remediator_agent(target, dummy_findings)
+        
+        print("\n" + "="*60)
+        print(f"REMEDIATOR AGENT REPORT FOR {target}")
+        print("="*60)
+        
+        if result.get("prioritized_risks"):
+            print(f"\n[PRIORITIZED RISKS]")
+            for risk in result["prioritized_risks"]:
+                print(f"- [{risk.get('risk_level')}] {risk.get('id')}: {risk.get('justification')}")
+                
+        if result.get("remediation_plan"):
+            print(f"\n[REMEDIATION PLAN]")
+            for item in result["remediation_plan"]:
+                print(f"\nRisk: {item.get('risk_id')}")
+                print(f"Title: {item.get('title')}")
+                print("Steps:")
+                for step in item.get('steps', []):
+                    print(f"  - {step}")
+                if item.get('code_snippet'):
+                    print(f"Code:\n{item.get('code_snippet')}")
+        
+        if result.get("executive_report"):
+            print(f"\n[EXECUTIVE REPORT]")
+            print(result["executive_report"])
+            
+        print("\n" + "="*60)
+
+    except Exception as e:
+        logging.error(f"Agent execution failed: {e}")
+        sys.exit(1)
+
 async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
     try:
         # Validate target (allow "auto" for sandbox modes)
@@ -329,7 +393,21 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
                     print("Logs:")
                     for log in attacker["log"]:
                         print(f"  - {log}")
-            
+        
+        # Remediator Summary
+        remediator = report.get("remediator", {})
+        if remediator:
+            print(f"\n[REMEDIATION PHASE]")
+            if remediator.get("status") == "skipped":
+                print(f"Status: Skipped ({remediator.get('reason')})")
+            else:
+                if remediator.get("prioritized_risks"):
+                    print(f"Risks Identified: {len(remediator['prioritized_risks'])}")
+                if remediator.get("executive_report"):
+                    print("\n--- Executive Summary ---")
+                    # Print first 500 chars of report
+                    print(remediator["executive_report"][:500] + "...\n(See full report in output file)")
+
         # Live Mode Results
         if "live_results" in report:
             print(f"\n[LIVE ATTACK RESULTS]")
@@ -360,8 +438,10 @@ def handle_agent(args):
         asyncio.run(agent_attacker_command(args.target))
     elif args.agent_type == "stealth":
         asyncio.run(agent_stealth_command(args.target, args.session))
+    elif args.agent_type == "remediator":
+        asyncio.run(agent_remediator_command(args.target))
     else:
-        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker, stealth)")
+        logging.error("Please specify an agent type (e.g., explorer, scanner, attacker, stealth, remediator)")
 
 def handle_mission(args):
     asyncio.run(mission_command(args.target, args.output, args.mode))
@@ -414,6 +494,10 @@ def main():
     stealth_parser = agent_subparsers.add_parser("stealth", help="Run stealth agent")
     stealth_parser.add_argument("target", help="Target IP or domain")
     stealth_parser.add_argument("--session", type=int, help="Active session ID")
+    
+    # Remediator agent
+    remediator_parser = agent_subparsers.add_parser("remediator", help="Run remediator agent")
+    remediator_parser.add_argument("target", help="Target IP or domain")
     
     # Mission command
     mission_parser = subparsers.add_parser("mission", help="Run full mission")

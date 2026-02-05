@@ -4,6 +4,7 @@ from typing import Dict, Any, Optional
 from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
 from apex_sentinel.agents.attacker import attacker_agent
+from apex_sentinel.agents.remediator import remediator_agent
 from apex_sentinel.core.config import settings
 from apex_sentinel.core.attack_graph import AttackGraph
 from apex_sentinel.sandbox.docker_manager import DockerSandboxManager
@@ -162,6 +163,7 @@ class Orchestrator:
             # Phase 4: Attacker Agent (Exploitation)
             # Only run if in a safe sandbox mode
             safe_modes = ["docker", "mirage", "external", "live"]
+            attacker_results = {}
             
             if self.sandbox_mode in safe_modes:
                 logger.info(f"Phase 4: Launching Attacker Agent ({self.sandbox_mode} mode)")
@@ -183,6 +185,42 @@ class Orchestrator:
             else:
                 logger.warning(f"Skipping exploitation: Not allowed in '{self.sandbox_mode}' mode")
                 mission_report["attacker"] = {"status": "skipped", "reason": "unsafe_mode"}
+
+            # Phase 5: Remediator Agent
+            logger.info("Phase 5: Launching Remediator Agent")
+            try:
+                # Aggregate findings
+                all_findings = []
+                
+                # From Scanner
+                if "vulnerabilities" in scanner_results:
+                    for v in scanner_results["vulnerabilities"]:
+                        all_findings.append({
+                            "type": "vulnerability",
+                            "id": v.get("cve_id") or v.get("template_id"),
+                            "severity": v.get("severity"),
+                            "description": v.get("description") or v.get("name")
+                        })
+                
+                # From Attacker
+                if attacker_results.get("success"):
+                    all_findings.append({
+                        "type": "exploit",
+                        "id": "confirmed_exploit",
+                        "severity": "critical",
+                        "description": f"Target confirmed exploitable via {attacker_results.get('exploit_plan', {}).get('module')}"
+                    })
+                
+                if all_findings:
+                    remediator_results = await remediator_agent(target, all_findings)
+                    mission_report["remediator"] = remediator_results
+                else:
+                    logger.info("No findings to remediate")
+                    mission_report["remediator"] = {"status": "skipped", "reason": "no_findings"}
+                    
+            except Exception as e:
+                logger.error(f"Remediator agent failed: {e}")
+                mission_report["remediator"] = {"error": str(e)}
                 
         except Exception as e:
             logger.error(f"Mission execution failed: {e}")
