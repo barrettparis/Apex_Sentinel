@@ -345,9 +345,9 @@ async def agent_quantum_command(target: str):
         console.print(f"[bold red]Agent execution failed:[/bold red] {e}")
         sys.exit(1)
 
-async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None):
+async def mission_command(target: str, output: Optional[str], mode: Optional[str] = None, swarm: bool = False):
     try:
-        console.print(Panel(f"[bold white]Initializing Mission for {target}[/bold white]\nMode: {mode or 'default'}", style="blue"))
+        console.print(Panel(f"[bold white]Initializing Mission for {target}[/bold white]\nMode: {mode or 'default'}\nSwarm: {swarm}", style="blue"))
         
         orchestrator = Orchestrator(sandbox_mode=mode)
         
@@ -357,7 +357,7 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
             transient=True,
         ) as progress:
             progress.add_task(description="Executing Mission...", total=None)
-            report = await orchestrator.run_mission(target)
+            report = await orchestrator.run_mission(target, use_swarm=swarm)
         
         console.print(Panel(f"[bold green]MISSION ACCOMPLISHED! REPORT FOR: {target}[/bold green]", style="green"))
         
@@ -390,6 +390,19 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
             console.print(f"Nodes: {graph.get('nodes', 0)}")
             console.print(f"Edges: {graph.get('edges', 0)}")
             console.print(f"Critical Targets: {len(graph.get('critical_paths', []))}")
+
+        # Swarm Summary
+        swarm_res = report.get("swarm", {})
+        if swarm_res:
+            console.print("\n[bold red]Adversarial Swarm Results[/bold red]")
+            if swarm_res.get("success"):
+                best = swarm_res["best_agent"]
+                console.print(f"[green]Swarm Success![/green] Best Agent: {best['agent_id']} ({best['strategy']})")
+                console.print(f"Score: {best['score']:.2f}")
+            else:
+                console.print("[red]Swarm Failed to Compromise Target[/red]")
+            
+            console.print(f"Total Agents: {len(swarm_res.get('all_results', []))}")
 
         # Attacker Summary
         attacker = report.get("attacker", {})
@@ -514,7 +527,7 @@ def handle_agent(args):
         console.print("[bold red]Error:[/bold red] Please specify an agent type (e.g., explorer, scanner, attacker, stealth, remediator, quantum)")
 
 def handle_mission(args):
-    asyncio.run(mission_command(args.target, args.output, args.mode))
+    asyncio.run(mission_command(args.target, args.output, args.mode, args.swarm))
 
 def main():
     setup_logging()
@@ -562,6 +575,7 @@ def main():
     mission_parser.add_argument("target", help="Target IP, domain, or 'auto' for sandbox")
     mission_parser.add_argument("--output", help="Output file path")
     mission_parser.add_argument("--mode", help="Sandbox mode (docker, mirage, external, live, local)")
+    mission_parser.add_argument("--swarm", action="store_true", help="Enable adversarial swarm mode")
     
     # Config command
     config_parser = subparsers.add_parser("config", help="Configuration management")

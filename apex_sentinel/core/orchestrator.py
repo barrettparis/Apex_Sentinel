@@ -24,6 +24,7 @@ from apex_sentinel.sandbox.external_manager import ExternalSandboxManager
 from apex_sentinel.sandbox.live_attack_manager import LiveAttackManager, SecurityError
 from apex_sentinel.core.adversarial_learning import AdversarialLearningSystem
 from apex_sentinel.core.human_approval import HumanApprovalNode
+from apex_sentinel.core.swarm import AdversarialSwarm
 
 logger = logging.getLogger(__name__)
 
@@ -308,8 +309,8 @@ class Orchestrator:
         else:
             raise ValueError(f"Invalid sandbox mode: {self.sandbox_mode}")
 
-    async def run_mission(self, target: str) -> Dict[str, Any]:
-        logger.info(f"Starting mission for target: {target}")
+    async def run_mission(self, target: str, use_swarm: bool = False) -> Dict[str, Any]:
+        logger.info(f"Starting mission for target: {target} (Swarm: {use_swarm})")
         mission_report = {"target": target, "mode": self.sandbox_mode}
         
         # Initialize Attack Graph
@@ -403,11 +404,28 @@ class Orchestrator:
                 try:
                     vulns = scanner_results.get("vulnerabilities", [])
                     if vulns:
-                        attacker_results = await attacker_agent(
-                            target, 
-                            vulns, 
-                            learning_system=self.learning_system
-                        )
+                        if use_swarm:
+                            logger.info("Activating Adversarial Swarm...")
+                            swarm = AdversarialSwarm(target, vulns)
+                            swarm_results = await swarm.spawn_swarm(count=3)
+                            mission_report["swarm"] = swarm_results
+                            
+                            if swarm_results["success"]:
+                                # Use best agent's result for downstream phases
+                                best_details = swarm_results["best_agent"]["details"]
+                                attacker_results = best_details
+                                # Normalize for report
+                                attacker_results["success"] = True
+                            else:
+                                attacker_results = {"success": False, "status": "failed"}
+                        else:
+                            # Standard single agent
+                            attacker_results = await attacker_agent(
+                                target, 
+                                vulns, 
+                                learning_system=self.learning_system
+                            )
+                            
                         mission_report["attacker"] = attacker_results
                     else:
                         logger.info("Skipping exploitation: No vulnerabilities found")
