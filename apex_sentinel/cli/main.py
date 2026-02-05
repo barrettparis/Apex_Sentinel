@@ -250,6 +250,37 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
         
         if "analysis" in scan:
             print(f"\nAnalysis:\n{scan['analysis']}")
+
+        # Attack Graph Summary
+        graph = report.get("attack_graph", {})
+        if graph:
+            print(f"\n[ATTACK GRAPH]")
+            print(f"Nodes: {graph.get('nodes', 0)}")
+            print(f"Edges: {graph.get('edges', 0)}")
+            print(f"Critical Targets: {len(graph.get('critical_paths', []))}")
+
+        # Attacker Summary
+        attacker = report.get("attacker", {})
+        if attacker:
+            print(f"\n[EXPLOITATION PHASE]")
+            if attacker.get("status") == "skipped":
+                print(f"Status: Skipped ({attacker.get('reason')})")
+            else:
+                plan = attacker.get("exploit_plan", {})
+                if plan:
+                    print(f"Target Vuln: {plan.get('cve_id', 'Unknown')}")
+                    print(f"Module: {plan.get('module', 'None')}")
+                
+                result = attacker.get("exploit_result", {})
+                if result.get("job_id"):
+                    print(f"Exploit Launched! Job ID: {result['job_id']}")
+                elif "error" in result:
+                    print(f"Exploit Failed: {result['error']}")
+                
+                if attacker.get("log"):
+                    print("Logs:")
+                    for log in attacker["log"]:
+                        print(f"  - {log}")
             
         # Live Mode Results
         if "live_results" in report:

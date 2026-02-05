@@ -3,7 +3,9 @@ import os
 from typing import Dict, Any, Optional
 from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
+from apex_sentinel.agents.attacker import attacker_agent
 from apex_sentinel.core.config import settings
+from apex_sentinel.core.attack_graph import AttackGraph
 from apex_sentinel.sandbox.docker_manager import DockerSandboxManager
 from apex_sentinel.sandbox.mirage_generator import MirageGenerator
 from apex_sentinel.sandbox.external_manager import ExternalSandboxManager
@@ -76,6 +78,9 @@ class Orchestrator:
         logger.info(f"Starting mission for target: {target}")
         mission_report = {"target": target, "mode": self.sandbox_mode}
         
+        # Initialize Attack Graph
+        attack_graph = AttackGraph()
+        
         try:
             # --- SANDBOX SETUP ---
             if self.sandbox_mode == "docker":
@@ -114,18 +119,13 @@ class Orchestrator:
                 
                 await self.sandbox.enable_unrestricted_mode()
                 logger.critical("Acting as real adversary - no restrictions")
-                
-                # In live mode, we might run the agents with the learning system
-                # instead of just calling execute_unrestricted on the manager
-                # But for now, we'll stick to the manager's execution flow if defined,
-                # OR we can run the agents below passing the learning system.
-                # Let's run the agents below to utilize the new integration.
                 pass 
 
             # --- AGENT EXECUTION ---
             
             # Phase 1: Explorer Agent (Recon & Port Scan)
             logger.info("Phase 1: Launching Explorer Agent")
+            explorer_results = {}
             try:
                 # Pass learning system if available (only in live mode)
                 explorer_results = await explorer_agent(target, learning_system=self.learning_system)
@@ -136,14 +136,53 @@ class Orchestrator:
                 
             # Phase 2: Scanner Agent (Web Vuln Scan)
             logger.info("Phase 2: Launching Scanner Agent")
+            scanner_results = {}
             try:
-                # Scanner agent doesn't support learning system yet in this iteration, 
-                # but we would update it similarly to explorer agent
                 scanner_results = await scanner_agent(target)
                 mission_report["scanner"] = scanner_results
             except Exception as e:
                 logger.error(f"Scanner agent failed: {e}")
                 mission_report["scanner"] = {"error": str(e)}
+
+            # Phase 3: Attack Graph Generation
+            logger.info("Phase 3: Building Attack Graph")
+            try:
+                scan_data = explorer_results.get("scan_results", {})
+                vulns = scanner_results.get("vulnerabilities", [])
+                
+                attack_graph.build(target, scan_data, vulns)
+                mission_report["attack_graph"] = {
+                    "nodes": attack_graph.graph.number_of_nodes(),
+                    "edges": attack_graph.graph.number_of_edges(),
+                    "critical_paths": attack_graph.get_critical_paths()
+                }
+            except Exception as e:
+                logger.error(f"Attack graph generation failed: {e}")
+
+            # Phase 4: Attacker Agent (Exploitation)
+            # Only run if in a safe sandbox mode
+            safe_modes = ["docker", "mirage", "external", "live"]
+            
+            if self.sandbox_mode in safe_modes:
+                logger.info(f"Phase 4: Launching Attacker Agent ({self.sandbox_mode} mode)")
+                try:
+                    vulns = scanner_results.get("vulnerabilities", [])
+                    if vulns:
+                        attacker_results = await attacker_agent(
+                            target, 
+                            vulns, 
+                            learning_system=self.learning_system
+                        )
+                        mission_report["attacker"] = attacker_results
+                    else:
+                        logger.info("Skipping exploitation: No vulnerabilities found")
+                        mission_report["attacker"] = {"status": "skipped", "reason": "no_vulns"}
+                except Exception as e:
+                    logger.error(f"Attacker agent failed: {e}")
+                    mission_report["attacker"] = {"error": str(e)}
+            else:
+                logger.warning(f"Skipping exploitation: Not allowed in '{self.sandbox_mode}' mode")
+                mission_report["attacker"] = {"status": "skipped", "reason": "unsafe_mode"}
                 
         except Exception as e:
             logger.error(f"Mission execution failed: {e}")
