@@ -2,31 +2,67 @@ import argparse
 import sys
 import logging
 import json
+import asyncio
+from pathlib import Path
+
 from apex_sentinel.utils.logging import setup_logging
 from apex_sentinel.core.config import settings
 from apex_sentinel.models.core import Target
+from apex_sentinel.tools.registry import registry
+from apex_sentinel.tools.network.nmap import NmapTool
 
-def handle_scan(args):
-    logging.info(f"Initializing scan command")
-    logging.info(f"Raw target: {args.target}")
-    logging.info(f"Port range: {args.ports}")
+async def scan_command(target: str, ports: str, output: str):
+    # Register tools
+    registry.register(NmapTool())
+    tool = registry.get("nmap")
     
-    try:
-        # Attempt to validate target
-        # Try as IP first, then domain
-        try:
-            target = Target(ip=args.target, port_range=args.ports)
-        except ValueError:
-            target = Target(domain=args.target, port_range=args.ports)
-            
-        logging.info(f"Target model created successfully: {target}")
+    if not tool:
+        logging.error("Nmap tool not available")
+        sys.exit(1)
         
-        if args.output:
-            logging.info(f"Output file specified: {args.output}")
+    try:
+        # Validate target input via model
+        try:
+            Target(ip=target, port_range=ports)
+        except ValueError:
+            try:
+                Target(domain=target, port_range=ports)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting scan on {target}")
+        result = await tool.execute(target=target, ports=ports)
+        
+        # Print results
+        print("\n" + "="*60)
+        print(f"SCAN RESULTS FOR {target}")
+        print("="*60)
+        
+        ports_list = result.get("ports", [])
+        if ports_list:
+            print(f"{'PORT':<10} {'STATE':<10} {'SERVICE':<20} {'VERSION'}")
+            print("-" * 60)
+            for p in ports_list:
+                version = p.get('version') or ''
+                print(f"{p['number']:<10} {p['state']:<10} {p['service']:<20} {version}")
+        else:
+            print("No open ports found")
+        print("="*60 + "\n")
+        
+        if output:
+            out_path = Path(output)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(out_path, 'w') as f:
+                json.dump(result, f, indent=2, default=str)
+            logging.info(f"Results saved to {out_path}")
             
     except Exception as e:
-        logging.error(f"Target validation failed: {str(e)}")
+        logging.error(f"Scan failed: {e}")
         sys.exit(1)
+
+def handle_scan(args):
+    asyncio.run(scan_command(args.target, args.ports, args.output))
 
 def handle_config(args):
     if args.show:
