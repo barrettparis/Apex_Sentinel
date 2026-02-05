@@ -445,6 +445,23 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
                     for log in attacker["log"]:
                         print(f"  - {log}")
         
+        # Stealth Summary
+        stealth = report.get("stealth", {})
+        if stealth:
+            print(f"\n[POST-EXPLOITATION / STEALTH]")
+            if "error" in stealth:
+                print(f"Error: {stealth['error']}")
+            else:
+                plan = stealth.get("persistence_plan", {})
+                if plan:
+                    print(f"Persistence: {plan.get('method')} ({plan.get('module')})")
+                
+                results = stealth.get("results", [])
+                if results:
+                    print("Actions Executed:")
+                    for res in results:
+                        print(f"  - {res.get('type', 'unknown').upper()}: {res.get('data', {}).get('status')}")
+
         # Remediator Summary
         remediator = report.get("remediator", {})
         if remediator:
@@ -458,6 +475,23 @@ async def mission_command(target: str, output: Optional[str], mode: Optional[str
                     print("\n--- Executive Summary ---")
                     # Print first 500 chars of report
                     print(remediator["executive_report"][:500] + "...\n(See full report in output file)")
+
+        # Quantum Summary
+        quantum = report.get("quantum", {})
+        if quantum:
+            print(f"\n[QUANTUM SECURITY ASSESSMENT]")
+            if "error" in quantum:
+                print(f"Error: {quantum['error']}")
+            else:
+                vulns = quantum.get("vulnerabilities", [])
+                if vulns:
+                    print(f"Quantum Vulnerabilities: {len(vulns)}")
+                    for v in vulns:
+                        print(f"  - {v.get('algorithm')}: {v.get('threat')}")
+                
+                sim = quantum.get("simulation_result", {})
+                if sim and "message" in sim:
+                    print(f"Simulation: {sim['message']}")
 
         # Live Mode Results
         if "live_results" in report:

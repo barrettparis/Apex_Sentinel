@@ -5,6 +5,8 @@ from apex_sentinel.agents.explorer import explorer_agent
 from apex_sentinel.agents.scanner import scanner_agent
 from apex_sentinel.agents.attacker import attacker_agent
 from apex_sentinel.agents.remediator import remediator_agent
+from apex_sentinel.agents.stealth import stealth_agent
+from apex_sentinel.agents.quantum import quantum_agent
 from apex_sentinel.core.config import settings
 from apex_sentinel.core.attack_graph import AttackGraph
 from apex_sentinel.sandbox.docker_manager import DockerSandboxManager
@@ -186,6 +188,19 @@ class Orchestrator:
                 logger.warning(f"Skipping exploitation: Not allowed in '{self.sandbox_mode}' mode")
                 mission_report["attacker"] = {"status": "skipped", "reason": "unsafe_mode"}
 
+            # Phase 4.5: Stealth Agent (Post-Exploitation)
+            if self.sandbox_mode in safe_modes and attacker_results.get("success"):
+                logger.info("Phase 4.5: Launching Stealth Agent")
+                try:
+                    # In a real scenario, we would retrieve the actual session ID from the exploit result
+                    # For this demonstration, we assume session ID 1 if exploitation was successful
+                    session_id = 1 
+                    stealth_results = await stealth_agent(target, session_id=session_id)
+                    mission_report["stealth"] = stealth_results
+                except Exception as e:
+                    logger.error(f"Stealth agent failed: {e}")
+                    mission_report["stealth"] = {"error": str(e)}
+
             # Phase 5: Remediator Agent
             logger.info("Phase 5: Launching Remediator Agent")
             try:
@@ -221,6 +236,15 @@ class Orchestrator:
             except Exception as e:
                 logger.error(f"Remediator agent failed: {e}")
                 mission_report["remediator"] = {"error": str(e)}
+
+            # Phase 6: Quantum Agent (Future Proofing)
+            logger.info("Phase 6: Launching Quantum Agent")
+            try:
+                quantum_results = await quantum_agent(target)
+                mission_report["quantum"] = quantum_results
+            except Exception as e:
+                logger.error(f"Quantum agent failed: {e}")
+                mission_report["quantum"] = {"error": str(e)}
                 
         except Exception as e:
             logger.error(f"Mission execution failed: {e}")
