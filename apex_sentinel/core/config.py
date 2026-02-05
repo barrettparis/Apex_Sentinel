@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     # Tool paths
     nmap_path: str = "nmap"
     nuclei_path: str = "nuclei"
+    subfinder_path: str = "subfinder"
+    httpx_path: str = "httpx"
     
     # Sandbox settings
     sandbox_mode: str = "docker"  # docker, local, mirage, external, live, none

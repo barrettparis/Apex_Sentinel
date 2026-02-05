@@ -9,11 +9,15 @@ from langchain_anthropic import ChatAnthropic
 
 from apex_sentinel.core.config import settings
 from apex_sentinel.tools.web.nuclei import NucleiTool
+from apex_sentinel.tools.web.subfinder import SubfinderTool
+from apex_sentinel.tools.web.httpx import HttpxTool
 
 logger = logging.getLogger(__name__)
 
 class ScannerState(BaseModel):
     target: str
+    subdomains: List[str] = []
+    live_urls: List[str] = []
     scan_results: Optional[Dict[str, Any]] = None
     vulnerabilities: List[Dict[str, Any]] = []
     analysis: Optional[str] = None
@@ -30,22 +34,48 @@ def get_llm():
 async def scanner_agent(target: str) -> Dict[str, Any]:
     """
     Scanner agent workflow:
-    1. Run nuclei scan
-    2. Analyze vulnerabilities with LLM
-    3. Prioritize and report
+    1. Subdomain Enumeration (Subfinder)
+    2. Live Host Detection (HTTPX)
+    3. Vulnerability Scan (Nuclei)
+    4. Analysis (LLM)
     """
     
+    async def recon_node(state: ScannerState):
+        logger.info(f"Starting reconnaissance on {state.target}")
+        
+        # 1. Subdomain Enumeration
+        subfinder = SubfinderTool()
+        subdomains = await subfinder.execute(domain=state.target)
+        logger.info(f"Found {len(subdomains)} subdomains")
+        
+        # 2. Live Host Detection
+        httpx = HttpxTool()
+        live_urls = await httpx.execute(targets=subdomains)
+        logger.info(f"Found {len(live_urls)} live URLs")
+        
+        return {"subdomains": subdomains, "live_urls": live_urls}
+
     async def scan_node(state: ScannerState):
-        logger.info(f"Scanner agent scanning target: {state.target}")
+        logger.info(f"Scanner agent scanning {len(state.live_urls)} targets")
         tool = NucleiTool()
-        try:
-            # Run nuclei with default cves templates
-            results = await tool.execute(target=state.target, templates="cves")
-            vulns = results.get("vulnerabilities", [])
-            return {"scan_results": results, "vulnerabilities": vulns}
-        except Exception as e:
-            logger.error(f"Nuclei scan failed: {e}")
-            return {"scan_results": {"error": str(e)}}
+        all_vulns = []
+        
+        # Scan live URLs if available, otherwise fallback to target
+        targets_to_scan = state.live_urls if state.live_urls else [state.target]
+        
+        # For large lists, we might want to batch this or pass list to nuclei file
+        # For now, we'll scan the first 10 to avoid timeouts in this demo phase
+        targets_to_scan = targets_to_scan[:10]
+        
+        for t in targets_to_scan:
+            try:
+                results = await tool.execute(target=t, templates="cves")
+                if results.get("vulnerabilities"):
+                    all_vulns.extend(results["vulnerabilities"])
+            except Exception as e:
+                logger.error(f"Scan failed for {t}: {e}")
+
+        return {"vulnerabilities": all_vulns}
 
     async def analyze_node(state: ScannerState):
         logger.info("Scanner agent analyzing vulnerabilities...")
@@ -87,10 +117,12 @@ async def scanner_agent(target: str) -> Dict[str, Any]:
 
     # Build graph
     workflow = StateGraph(ScannerState)
+    workflow.add_node("recon", recon_node)
     workflow.add_node("scan", scan_node)
     workflow.add_node("analyze", analyze_node)
     workflow.add_node("decide", decide_node)
     
+    workflow.add_edge("recon", "scan")
     workflow.add_edge("scan", "analyze")
     workflow.add_edge("analyze", "decide")
     
@@ -102,7 +134,7 @@ async def scanner_agent(target: str) -> Dict[str, Any]:
         }
     )
     
-    workflow.set_entry_point("scan")
+    workflow.set_entry_point("recon")
     app = workflow.compile()
     
     final_state = await app.ainvoke({"target": target})
