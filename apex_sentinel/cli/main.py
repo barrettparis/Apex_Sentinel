@@ -12,6 +12,7 @@ from apex_sentinel.models.core import Target
 from apex_sentinel.tools.registry import registry
 from apex_sentinel.tools.network.nmap import NmapTool
 from apex_sentinel.agents.explorer import explorer_agent
+from apex_sentinel.agents.scanner import scanner_agent
 
 async def scan_command(target: str, ports: str, output: str):
     # Register tools
@@ -102,14 +103,57 @@ async def agent_explorer_command(target: str):
         logging.error(f"Agent execution failed: {e}")
         sys.exit(1)
 
+async def agent_scanner_command(target: str):
+    try:
+        # Validate target input via model
+        try:
+            Target(ip=target)
+        except ValueError:
+            try:
+                Target(domain=target)
+            except ValueError:
+                logging.error("Invalid target specified")
+                sys.exit(1)
+
+        logging.info(f"Starting Scanner Agent on {target}")
+        result = await scanner_agent(target)
+        
+        print("\n" + "="*60)
+        print(f"SCANNER AGENT REPORT FOR {target}")
+        print("="*60)
+        
+        vulns = result.get("vulnerabilities", [])
+        if vulns:
+            print(f"\n[VULNERABILITIES FOUND: {len(vulns)}]")
+            for v in vulns:
+                severity = v.get('severity', 'unknown').upper()
+                cve = v.get('cve_id') or v.get('template_id') or 'Unknown'
+                print(f"- [{severity}] {cve}: {v.get('name', 'No name')}")
+        elif result.get("scan_results", {}).get("error"):
+             print(f"Scan Error: {result['scan_results']['error']}")
+        else:
+            print("\nNo vulnerabilities found.")
+        
+        if result.get("analysis"):
+            print("\n[AI ANALYSIS]")
+            print(result["analysis"])
+            
+        print("\n" + "="*60)
+
+    except Exception as e:
+        logging.error(f"Agent execution failed: {e}")
+        sys.exit(1)
+
 def handle_scan(args):
     asyncio.run(scan_command(args.target, args.ports, args.output))
 
 def handle_agent(args):
     if args.agent_type == "explorer":
         asyncio.run(agent_explorer_command(args.target))
+    elif args.agent_type == "scanner":
+        asyncio.run(agent_scanner_command(args.target))
     else:
-        logging.error("Please specify an agent type (e.g., explorer)")
+        logging.error("Please specify an agent type (e.g., explorer, scanner)")
 
 def handle_config(args):
     if args.show:
@@ -146,6 +190,10 @@ def main():
     # Explorer agent
     explorer_parser = agent_subparsers.add_parser("explorer", help="Run explorer agent")
     explorer_parser.add_argument("target", help="Target IP or domain")
+    
+    # Scanner agent
+    scanner_parser = agent_subparsers.add_parser("scanner", help="Run scanner agent")
+    scanner_parser.add_argument("target", help="Target IP or domain")
     
     # Config command
     config_parser = subparsers.add_parser("config", help="Configuration management")
