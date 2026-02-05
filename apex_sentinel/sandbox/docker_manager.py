@@ -134,7 +134,14 @@ class DockerSandboxManager:
         for container in self.containers:
             try:
                 logger.info(f"Removing container {container.name}")
-                container.stop()
+                # Check if container exists/is running before stopping
+                try:
+                    container.reload()
+                    if container.status == 'running':
+                        container.stop(timeout=5)
+                except docker.errors.NotFound:
+                    pass # Already gone
+                
                 container.remove(force=True)
             except Exception as e:
                 logger.warning(f"Error removing container {container.name}: {e}")
@@ -142,6 +149,7 @@ class DockerSandboxManager:
         self.containers = []
         
         try:
+            # Prune networks
             network = self.client.networks.list(names=[self.network_name])
             if network:
                 logger.info(f"Removing network {self.network_name}")

@@ -5,6 +5,7 @@ import shutil
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.core.config import settings
+from apex_sentinel.utils.retry import retry_with_backoff
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ class NucleiTool(BaseTool):
     def validate_input(self, **kwargs) -> bool:
         return "target" in kwargs
 
+    @retry_with_backoff(retries=2, backoff_in_seconds=5.0, exceptions=(TimeoutError, RuntimeError))
     async def execute(self, **kwargs) -> Dict[str, Any]:
         target = kwargs.get("target")
         templates = kwargs.get("templates", "cves")
@@ -46,16 +48,27 @@ class NucleiTool(BaseTool):
             stderr=asyncio.subprocess.PIPE
         )
         
-        stdout, stderr = await process.communicate()
+        # 10 minute timeout
+        try:
+            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=600)
+        except asyncio.TimeoutError:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+            raise TimeoutError("Nuclei scan timed out")
+        
+        # SANITIZATION START
+        stdout_str = self._sanitize_output(stdout.decode())
+        stderr_str = self._sanitize_output(stderr.decode())
+        # SANITIZATION END
         
         if process.returncode != 0:
-            error_msg = stderr.decode()
-            logger.error(f"Nuclei failed: {error_msg}")
-            raise RuntimeError(f"Nuclei scan failed: {error_msg}")
+            logger.error(f"Nuclei failed: {stderr_str}")
+            raise RuntimeError(f"Nuclei scan failed: {stderr_str}")
 
         results = []
-        output = stdout.decode()
-        for line in output.splitlines():
+        for line in stdout_str.splitlines():
             if line.strip():
                 try:
                     data = json.loads(line)

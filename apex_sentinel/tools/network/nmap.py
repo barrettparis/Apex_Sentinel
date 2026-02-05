@@ -9,6 +9,7 @@ from typing import Optional
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.models.core import ScanResult, Target, Port, Service
 from apex_sentinel.core.config import settings
+from apex_sentinel.utils.retry import retry_with_backoff
 
 class NmapTool(BaseTool):
     name = "nmap"
@@ -21,6 +22,7 @@ class NmapTool(BaseTool):
     def validate_input(self, **kwargs) -> bool:
         return "target" in kwargs
 
+    @retry_with_backoff(retries=2, backoff_in_seconds=2.0, exceptions=(TimeoutError, RuntimeError))
     async def execute(self, target: str, ports: str = "1-1000", scan_type: str = "syn", **kwargs) -> dict:
         """
         Run actual nmap scan using subprocess
@@ -62,12 +64,17 @@ class NmapTool(BaseTool):
                     pass
                 raise TimeoutError("Nmap scan timed out after 5 minutes")
 
-            if process.returncode != 0:
-                error_msg = stderr.decode()
-                logging.error(f"Nmap failed: {error_msg}")
-                raise RuntimeError(f"Nmap execution failed: {error_msg}")
+            # SANITIZATION START
+            # Decode and sanitize output before processing
+            stdout_str = self._sanitize_output(stdout.decode())
+            stderr_str = self._sanitize_output(stderr.decode())
+            # SANITIZATION END
 
-            return self._parse_output(stdout.decode(), target, ports, scan_type)
+            if process.returncode != 0:
+                logging.error(f"Nmap failed: {stderr_str}")
+                raise RuntimeError(f"Nmap execution failed: {stderr_str}")
+
+            return self._parse_output(stdout_str, target, ports, scan_type)
 
         except Exception as e:
             logging.error(f"Error executing nmap: {str(e)}")

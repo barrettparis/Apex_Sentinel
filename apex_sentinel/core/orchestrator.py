@@ -372,6 +372,10 @@ class Orchestrator:
             except Exception as e:
                 logger.error(f"Explorer agent failed: {e}")
                 mission_report["explorer"] = {"error": str(e)}
+            
+            # Graceful degradation: If Explorer fails, we might not want to proceed with Scanner
+            if "error" in explorer_results:
+                logger.warning("Explorer failed. Proceeding with limited context or stopping based on policy.")
                 
             # Phase 2: Scanner Agent (Web Vuln Scan)
             logger.info("Phase 2: Launching Scanner Agent")
@@ -500,16 +504,21 @@ class Orchestrator:
                 mission_report["quantum"] = {"error": str(e)}
                 
         except Exception as e:
-            logger.error(f"Mission execution failed: {e}")
+            logger.critical(f"Critical Mission Failure: {e}", exc_info=True)
             mission_report["error"] = str(e)
+            mission_report["status"] = "failed"
         finally:
             # --- CLEANUP ---
-            if self.sandbox_mode == "docker":
-                await self.sandbox.cleanup()
-            elif self.sandbox_mode == "mirage":
-                await self.sandbox.sandbox.cleanup() 
-            elif self.sandbox_mode == "external":
-                await self.sandbox.disconnect()
+            logger.info("Initiating resource cleanup...")
+            try:
+                if self.sandbox_mode == "docker":
+                    await self.sandbox.cleanup()
+                elif self.sandbox_mode == "mirage":
+                    await self.sandbox.sandbox.cleanup() 
+                elif self.sandbox_mode == "external":
+                    await self.sandbox.disconnect()
+            except Exception as cleanup_error:
+                logger.error(f"Cleanup failed: {cleanup_error}")
             
         # --- CONTINUOUS LEARNING ---
         try:
