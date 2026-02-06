@@ -4,13 +4,16 @@ import logging
 import shutil
 from typing import Dict, Any, AsyncGenerator
 from pathlib import Path
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles  # <--- Added import
 from pydantic import BaseModel, field_validator
 
 from apex_sentinel.core.orchestrator import Orchestrator
 from apex_sentinel.utils.telemetry import setup_telemetry
 from apex_sentinel.core.config import settings
+from apex_sentinel.core.dream_engine import AdversarialDreamEngine
 
 # Setup logging
 logger = logging.getLogger("api")
@@ -18,10 +21,30 @@ logger = logging.getLogger("api")
 # Initialize telemetry on startup
 setup_telemetry("apex-api")
 
-app = FastAPI(title="Apex Sentinel API")
+# --- LIFESPAN MANAGER ---
+dream_engine = AdversarialDreamEngine()
 
-# Template directory
-TEMPLATE_DIR = Path(__file__).parent / "templates"
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    await dream_engine.start_dreaming()
+    yield
+    # Shutdown
+    await dream_engine.stop_dreaming()
+# ------------------------
+
+app = FastAPI(title="Apex Sentinel API", lifespan=lifespan)
+
+# --- STATIC & TEMPLATE SETUP ---
+# Ensure directories exist
+static_dir = Path(__file__).parent / "static"
+static_dir.mkdir(exist_ok=True)
+template_dir = Path(__file__).parent / "templates"
+template_dir.mkdir(exist_ok=True)
+
+# Mount static files
+app.mount("/static", StaticFiles(directory=static_dir), name="static")
+# -------------------------------
 
 # In-memory mission store
 mission_store: Dict[str, Any] = {}
@@ -106,7 +129,7 @@ manager = MissionManager()
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
     """Serve the Apex Sentinel Dashboard"""
-    dashboard_path = TEMPLATE_DIR / "dashboard.html"
+    dashboard_path = template_dir / "dashboard.html"
     if dashboard_path.exists():
         return dashboard_path.read_text(encoding="utf-8")
     return "<h1>Dashboard template not found</h1>"
