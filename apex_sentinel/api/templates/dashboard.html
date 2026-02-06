@@ -3,182 +3,565 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Apex Sentinel // Command Center</title>
+    <title>APEX SENTINEL // COMMAND CENTER</title>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
+        /* CSS Reset & Variables */
         :root {
-            --bg-color: #050b14;
-            --panel-bg: rgba(15, 23, 42, 0.8);
-            --text-primary: #e2e8f0;
-            --accent-cyan: #0ea5e9;
-            --accent-green: #22c55e;
-            --accent-red: #ef4444;
-            --border-color: rgba(14, 165, 233, 0.3);
+            --bg-dark: #050b14;
+            --panel-bg: rgba(13, 17, 23, 0.85);
+            --panel-border: rgba(0, 243, 255, 0.2);
+            --text-main: #e6edf3;
+            --text-muted: #8b949e;
+            --accent-cyan: #00f3ff;
+            --accent-purple: #bc13fe;
+            --accent-green: #00ff9d;
+            --accent-red: #ff0055;
+            --glass: blur(12px);
+            --transition: all 0.3s ease;
         }
+        
+        * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--accent-cyan) var(--bg-dark); }
+        
         body {
-            background-color: var(--bg-color);
-            color: var(--text-primary);
-            font-family: 'Courier New', monospace;
             margin: 0;
-            padding: 20px;
             height: 100vh;
-            box-sizing: border-box;
-            overflow: hidden;
+            background-color: var(--bg-dark);
             background-image: 
-                linear-gradient(rgba(14, 165, 233, 0.05) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(14, 165, 233, 0.05) 1px, transparent 1px);
-            background-size: 20px 20px;
-        }
-        .grid-container {
+                radial-gradient(circle at 50% 50%, rgba(188, 19, 254, 0.05) 0%, transparent 50%),
+                linear-gradient(0deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
             display: grid;
-            grid-template-columns: 300px 1fr 300px;
-            grid-template-rows: 60px 1fr 200px;
-            gap: 20px;
-            height: 100%;
+            grid-template-rows: 60px 1fr 30px;
+            grid-template-areas: 
+                "header"
+                "main"
+                "footer";
         }
-        .header {
-            grid-column: 1 / -1;
+
+        /* Typography */
+        h1, h2, h3 { margin: 0; text-transform: uppercase; letter-spacing: 1px; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        /* Header */
+        header {
+            grid-area: header;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--panel-border);
+            backdrop-filter: var(--glass);
+            z-index: 100;
+            gap: 20px;
+        }
+        
+        .logo { 
+            font-size: 24px; 
+            font-weight: 700; 
+            color: var(--accent-cyan); 
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .mission-controls {
+            display: flex;
+            gap: 10px;
+            flex-grow: 1;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* Inputs & Buttons */
+        select, input {
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--panel-border);
+            color: var(--accent-cyan);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            outline: none;
+        }
+        
+        select:focus, input:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
+        }
+        
+        .btn {
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            padding: 8px 20px;
+            cursor: pointer;
+            font-weight: 600;
+            text-transform: uppercase;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+        
+        .btn:hover {
+            background: var(--accent-cyan);
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+        }
+        
+        .btn-danger {
+            border-color: var(--accent-red);
+            color: var(--accent-red);
+            background: rgba(255, 0, 85, 0.1);
+        }
+        
+        .btn-danger:hover {
+            background: var(--accent-red);
+            color: #fff;
+            box-shadow: 0 0 20px rgba(255, 0, 85, 0.4);
+        }
+
+        /* Main Layout */
+        .workspace {
+            grid-area: main;
+            display: grid;
+            grid-template-columns: 280px 1fr 300px;
+            gap: 2px;
+            overflow: hidden;
+        }
+        
+        /* Sidebars */
+        .sidebar {
+            background: rgba(5, 11, 20, 0.6);
+            border-right: 1px solid var(--panel-border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .sidebar-right {
+            border-left: 1px solid var(--panel-border);
+            border-right: none;
+        }
+        
+        .panel-header {
+            padding: 15px;
+            background: rgba(0, 243, 255, 0.05);
+            border-bottom: 1px solid var(--panel-border);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .scroll-content {
+            overflow-y: auto;
+            flex-grow: 1;
+            padding: 10px;
+        }
+        
+        /* Tool Accordion */
+        .tool-category {
+            margin-bottom: 5px;
+        }
+        
+        .category-header {
+            padding: 10px;
+            background: rgba(255,255,255,0.03);
+            cursor: pointer;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1px solid var(--accent-cyan);
-            padding-bottom: 10px;
-            background: var(--panel-bg);
+            border: 1px solid transparent;
         }
-        .panel {
-            background: var(--panel-bg);
-            border: 1px solid var(--border-color);
-            padding: 15px;
+        
+        .category-header:hover {
+            border-color: var(--panel-border);
+            color: var(--accent-cyan);
+        }
+        
+        .tool-list {
+            display: none;
+            padding: 5px 0 5px 15px;
+        }
+        
+        .tool-list.active { display: block; }
+        
+        .tool-item {
+            display: flex;
+            align-items: center;
+            padding: 5px;
+            font-size: 13px;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        
+        .tool-item:hover { color: var(--text-main); }
+        .tool-item input { margin-right: 8px; }
+
+        /* Center Content */
+        .center-panel {
             display: flex;
             flex-direction: column;
-            box-shadow: 0 0 10px rgba(14, 165, 233, 0.1);
-            backdrop-filter: blur(4px);
+            background: rgba(0,0,0,0.2);
+            position: relative;
         }
-        h1 { margin: 0; color: var(--accent-cyan); letter-spacing: 2px; text-shadow: 0 0 10px var(--accent-cyan); }
-        h2 { margin-top: 0; font-size: 14px; color: var(--accent-cyan); border-bottom: 1px solid var(--border-color); padding-bottom: 5px; }
         
-        /* Controls */
-        .control-group { margin-bottom: 15px; }
-        label { display: block; font-size: 10px; color: #64748b; margin-bottom: 5px; }
-        input, select {
-            width: 100%;
-            background: #0f172a;
-            border: 1px solid var(--border-color);
-            color: var(--accent-cyan);
-            padding: 8px;
-            box-sizing: border-box;
+        .tabs {
+            display: flex;
+            background: rgba(0,0,0,0.3);
+            border-bottom: 1px solid var(--panel-border);
         }
-        button {
-            width: 100%;
-            padding: 12px;
-            background: rgba(14, 165, 233, 0.1);
-            border: 1px solid var(--accent-cyan);
-            color: var(--accent-cyan);
+        
+        .tab {
+            padding: 12px 20px;
             cursor: pointer;
-            font-weight: bold;
-            transition: all 0.3s;
+            color: var(--text-muted);
+            border-right: 1px solid rgba(255,255,255,0.05);
+            transition: var(--transition);
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
         }
-        button:hover { background: var(--accent-cyan); color: #000; box-shadow: 0 0 15px var(--accent-cyan); }
-        button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        /* Logs */
-        #logs {
+        
+        .tab:hover { color: var(--accent-cyan); background: rgba(0, 243, 255, 0.05); }
+        .tab.active { 
+            color: var(--accent-cyan); 
+            background: rgba(0, 243, 255, 0.1); 
+            border-bottom: 2px solid var(--accent-cyan);
+        }
+        
+        .tab-content {
             flex-grow: 1;
+            padding: 20px;
             overflow-y: auto;
-            font-size: 12px;
-            white-space: pre-wrap;
-            font-family: monospace;
+            display: none;
         }
-        .log-entry { margin-bottom: 4px; border-bottom: 1px solid #1e293b; padding-bottom: 2px; }
-        .log-time { color: #64748b; margin-right: 10px; }
+        
+        .tab-content.active { display: block; }
+
+        /* Dashboard Widgets */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .widget {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .widget::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 2px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+        }
+
+        /* Logs Terminal */
+        #terminal {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #e6edf3;
+        }
+        
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .log-time { color: var(--text-muted); margin-right: 10px; }
         .log-info { color: var(--accent-cyan); }
+        .log-warn { color: #e3b341; }
         .log-error { color: var(--accent-red); }
         .log-success { color: var(--accent-green); }
 
-        /* Status */
-        .status-indicator {
-            font-size: 24px;
-            font-weight: bold;
-            text-align: center;
-            margin: 20px 0;
+        /* Footer */
+        footer {
+            grid-area: footer;
+            background: var(--panel-bg);
+            border-top: 1px solid var(--panel-border);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 12px;
+            justify-content: space-between;
+            color: var(--text-muted);
         }
-        .blink { animation: blinker 1s linear infinite; }
-        @keyframes blinker { 50% { opacity: 0; } }
+        
+        .status-item { display: flex; align-items: center; gap: 8px; margin-right: 20px; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+        .status-dot.active { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+        
+        /* Animations */
+        @keyframes scan {
+            0% { top: 0; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+        
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 10px var(--accent-cyan);
+            animation: scan 2s linear infinite;
+            pointer-events: none;
+            z-index: 50;
+            display: none;
+        }
+        
+        .scanning .scan-line { display: block; }
+
     </style>
 </head>
 <body>
-    <div class="grid-container">
-        <!-- Header -->
-        <div class="header">
-            <div>
-                <h1>APEX SENTINEL</h1>
-                <small style="color: #64748b">AUTONOMOUS CYBER WARFARE PLATFORM</small>
+
+    <!-- Header -->
+    <header>
+        <div class="logo">
+            <i class="fa-solid fa-shield-halved"></i> APEX SENTINEL
+        </div>
+        
+        <div class="mission-controls">
+            <select id="modeSelect">
+                <option value="docker">Docker Isolation</option>
+                <option value="local">Local Network</option>
+                <option value="mirage">Mirage Simulation</option>
+                <option value="live">Live Attack (Auth Req)</option>
+            </select>
+            
+            <input type="text" id="targetInput" placeholder="ENTER TARGET (IP/DOMAIN)" style="width: 300px;">
+            
+            <button class="btn" id="startBtn" onclick="toggleMission()">
+                <i class="fa-solid fa-play"></i> ENGAGE
+            </button>
+            
+            <button class="btn btn-danger" id="stopBtn" onclick="stopMission()" disabled>
+                <i class="fa-solid fa-stop"></i> ABORT
+            </button>
+        </div>
+        
+        <div class="user-menu">
+            <i class="fa-solid fa-bell" style="margin-right: 15px; cursor: pointer;"></i>
+            <i class="fa-solid fa-gear" style="margin-right: 15px; cursor: pointer;"></i>
+            <i class="fa-solid fa-user-astronaut" style="cursor: pointer;"></i>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+        
+        <!-- Left Sidebar: Tools -->
+        <div class="sidebar">
+            <div class="panel-header">
+                <span><i class="fa-solid fa-toolbox"></i> ARSENAL</span>
+                <i class="fa-solid fa-filter" style="cursor: pointer;"></i>
             </div>
-            <div style="text-align: right;">
-                <div style="font-size: 10px; color: #64748b">SYSTEM STATUS</div>
-                <div id="systemStatus" style="color: var(--accent-green)">ONLINE</div>
+            <div class="scroll-content" id="toolList">
+                <!-- Populated by JS -->
             </div>
         </div>
 
-        <!-- Sidebar Controls -->
-        <div class="panel" style="grid-row: 2 / 4;">
-            <h2>MISSION PARAMETERS</h2>
-            <div class="control-group">
-                <label>TARGET IDENTIFIER</label>
-                <input type="text" id="targetInput" value="127.0.0.1">
+        <!-- Center: Tabs & Content -->
+        <div class="center-panel" id="mainPanel">
+            <div class="scan-line"></div>
+            
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('dashboard')"><i class="fa-solid fa-chart-line"></i> DASHBOARD</div>
+                <div class="tab" onclick="switchTab('logs')"><i class="fa-solid fa-terminal"></i> LIVE LOGS</div>
+                <div class="tab" onclick="switchTab('vulns')"><i class="fa-solid fa-bug"></i> VULNERABILITIES</div>
+                <div class="tab" onclick="switchTab('network')"><i class="fa-solid fa-network-wired"></i> TOPOLOGY</div>
+                <div class="tab" onclick="switchTab('ai')"><i class="fa-solid fa-brain"></i> AI ADVISOR</div>
             </div>
-            <div class="control-group">
-                <label>SANDBOX MODE</label>
-                <select id="modeSelect">
-                    <option value="docker">Docker Isolation</option>
-                    <option value="local">Local Network</option>
-                    <option value="mirage">Mirage (Simulation)</option>
-                    <option value="none">No Sandbox (Dry Run)</option>
-                </select>
+
+            <!-- Tab: Dashboard -->
+            <div id="dashboard" class="tab-content active">
+                <div class="dashboard-grid">
+                    <div class="widget">
+                        <h3>Threat Level</h3>
+                        <div style="font-size: 48px; color: var(--accent-red); font-weight: bold; text-align: center; margin: 20px 0;">CRITICAL</div>
+                        <div style="text-align: center; color: var(--text-muted);">Score: 9.8/10</div>
+                    </div>
+                    <div class="widget">
+                        <h3>Scan Progress</h3>
+                        <div style="margin: 30px 0; background: #333; height: 10px; border-radius: 5px; overflow: hidden;">
+                            <div id="progressBar" style="width: 0%; height: 100%; background: var(--accent-cyan); transition: width 0.5s;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Phase: <span id="scanPhase">IDLE</span></span>
+                            <span id="scanPercent">0%</span>
+                        </div>
+                    </div>
+                    <div class="widget">
+                        <h3>Vulnerabilities Found</h3>
+                        <div style="display: flex; justify-content: space-around; margin-top: 20px;">
+                            <div style="text-align: center;"><span style="color: var(--accent-red); font-size: 24px; display: block;">0</span>Critical</div>
+                            <div style="text-align: center;"><span style="color: orange; font-size: 24px; display: block;">0</span>High</div>
+                            <div style="text-align: center;"><span style="color: yellow; font-size: 24px; display: block;">0</span>Med</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Logs -->
+            <div id="logs" class="tab-content">
+                <div id="terminal">
+                    <div class="log-entry"><span class="log-time">[SYSTEM]</span> Ready for mission input...</div>
+                </div>
+            </div>
+
+            <!-- Tab: Vulns -->
+            <div id="vulns" class="tab-content">
+                <div style="text-align: center; color: var(--text-muted); margin-top: 50px;">
+                    <i class="fa-solid fa-magnifying-glass" style="font-size: 48px; margin-bottom: 20px;"></i>
+                    <p>No vulnerabilities detected yet.</p>
+                </div>
             </div>
             
-            <div class="status-indicator">
-                <span id="missionStatus" style="color: #64748b">IDLE</span>
+            <!-- Tab: Network -->
+            <div id="network" class="tab-content">
+                <div style="height: 100%; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--panel-border);">
+                    <p>Network Topology Visualization (Waiting for scan data...)</p>
+                </div>
             </div>
 
-            <button id="launchBtn" onclick="startMission()">INITIATE SEQUENCE</button>
+            <!-- Tab: AI -->
+            <div id="ai" class="tab-content">
+                <div style="display: flex; flex-direction: column; height: 100%;">
+                    <div style="flex-grow: 1; border: 1px solid var(--panel-border); padding: 10px; margin-bottom: 10px; background: rgba(0,0,0,0.3);">
+                        <div class="log-entry"><span class="log-info">AI:</span> I am ready to assist with attack strategy.</div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" placeholder="Ask AI Advisor..." style="flex-grow: 1;">
+                        <button class="btn">SEND</button>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <!-- Main Logs Area -->
-        <div class="panel" style="grid-column: 2 / 4; grid-row: 2 / 4;">
-            <h2>/var/log/apex_mission.log</h2>
-            <div id="logs">
-                <div class="log-entry"><span class="log-time">[SYSTEM]</span> Ready for mission input...</div>
+        <!-- Right Sidebar: Intel -->
+        <div class="sidebar sidebar-right">
+            <div class="panel-header">
+                <span><i class="fa-solid fa-crosshairs"></i> INTEL</span>
+            </div>
+            <div class="scroll-content">
+                <div style="margin-bottom: 20px;">
+                    <h4 style="color: var(--accent-cyan); border-bottom: 1px solid var(--panel-border); padding-bottom: 5px;">TARGET INFO</h4>
+                    <div style="font-size: 12px; margin-top: 10px;">
+                        <div>IP: <span id="targetIp" style="color: #fff;">---</span></div>
+                        <div>OS: <span style="color: #fff;">Unknown</span></div>
+                        <div>Ports: <span style="color: #fff;">0 Open</span></div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h4 style="color: var(--accent-purple); border-bottom: 1px solid var(--panel-border); padding-bottom: 5px;">AI RECOMMENDATIONS</h4>
+                    <div style="font-size: 12px; margin-top: 10px; color: var(--text-muted);">
+                        Waiting for recon data...
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <script>
-        let ws = null;
-        const logsDiv = document.getElementById('logs');
-        const statusDisplay = document.getElementById('missionStatus');
-        const launchBtn = document.getElementById('launchBtn');
+    <!-- Footer -->
+    <footer>
+        <div class="status-item">
+            <div class="status-dot" id="connStatus"></div>
+            <span id="connText">DISCONNECTED</span>
+        </div>
+        
+        <div class="status-item">
+            <i class="fa-solid fa-microchip"></i> CPU: 12%
+        </div>
+        
+        <div class="status-item">
+            <i class="fa-solid fa-memory"></i> RAM: 2.4GB
+        </div>
+        
+        <div class="status-item">
+            <i class="fa-solid fa-bolt"></i> 0 REQ/S
+        </div>
+    </footer>
 
-        function log(msg, type = 'info') {
-            const div = document.createElement('div');
-            div.className = 'log-entry';
-            const time = new Date().toLocaleTimeString();
-            div.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-${type}">${msg}</span>`;
-            logsDiv.appendChild(div);
-            logsDiv.scrollTop = logsDiv.scrollHeight;
+    <script>
+        // --- Tool Definitions ---
+        const tools = {
+            "Reconnaissance": ["Nmap Port Scan", "Subfinder", "HTTPX Probe", "Whois Lookup", "Tech Detect"],
+            "Vulnerability": ["Nuclei Scan", "CVE Search", "Misconfig Check"],
+            "Exploitation": ["Metasploit", "SQLMap", "Hydra Brute Force"],
+            "Post-Exploitation": ["Privilege Escalation", "Persistence", "Data Exfiltration"]
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderTools();
+            checkHealth();
+        });
+
+        function renderTools() {
+            const container = document.getElementById('toolList');
+            for (const [category, items] of Object.entries(tools)) {
+                const catDiv = document.createElement('div');
+                catDiv.className = 'tool-category';
+                catDiv.innerHTML = `
+                    <div class="category-header" onclick="this.nextElementSibling.classList.toggle('active')">
+                        <span>${category}</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="tool-list active">
+                        ${items.map(tool => `
+                            <div class="tool-item">
+                                <input type="checkbox" checked> ${tool}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(catDiv);
+            }
         }
 
-        async function startMission() {
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            event.currentTarget.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // --- Mission Logic ---
+        let isRunning = false;
+        let ws = null;
+
+        async function toggleMission() {
+            if (isRunning) return; // Use stop button
+            
             const target = document.getElementById('targetInput').value;
             const mode = document.getElementById('modeSelect').value;
-
-            if (!target) return alert("Target required");
-
-            launchBtn.disabled = true;
-            statusDisplay.innerText = "INITIALIZING";
-            statusDisplay.className = "blink";
-            statusDisplay.style.color = "var(--accent-cyan)";
             
-            log(`Initializing mission against ${target} [Mode: ${mode}]...`, 'info');
+            if (!target) {
+                alert("TARGET REQUIRED");
+                return;
+            }
+
+            setRunningState(true);
+            log(`Initiating mission against ${target} [Mode: ${mode}]...`, 'info');
+            document.getElementById('targetIp').innerText = target;
 
             try {
                 const res = await fetch('/missions/', {
@@ -190,12 +573,37 @@
                 
                 if (data.mission_id) {
                     connectWs(data.mission_id);
-                } else {
-                    throw new Error("No mission ID returned");
                 }
             } catch (e) {
-                log(`Failed to start mission: ${e.message}`, 'error');
-                resetUI();
+                log(`Error: ${e.message}`, 'error');
+                setRunningState(false);
+            }
+        }
+
+        function stopMission() {
+            if (ws) ws.close();
+            log("Mission aborted by user.", 'error');
+            setRunningState(false);
+        }
+
+        function setRunningState(running) {
+            isRunning = running;
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const mainPanel = document.getElementById('mainPanel');
+            
+            if (running) {
+                startBtn.disabled = true;
+                startBtn.style.opacity = 0.5;
+                stopBtn.disabled = false;
+                mainPanel.classList.add('scanning');
+                document.getElementById('scanPhase').innerText = "RECONNAISSANCE";
+            } else {
+                startBtn.disabled = false;
+                startBtn.style.opacity = 1;
+                stopBtn.disabled = true;
+                mainPanel.classList.remove('scanning');
+                document.getElementById('scanPhase').innerText = "IDLE";
             }
         }
 
@@ -204,45 +612,61 @@
             ws = new WebSocket(`${protocol}//${window.location.host}/ws/missions/${id}`);
 
             ws.onopen = () => {
-                log("Uplink established. Receiving telemetry...", 'success');
-                statusDisplay.innerText = "ACTIVE";
+                document.getElementById('connStatus').classList.add('active');
+                document.getElementById('connText').innerText = "CONNECTED";
+                document.getElementById('connText').style.color = "var(--accent-green)";
             };
 
             ws.onmessage = (event) => {
                 const data = JSON.parse(event.data);
                 
                 if (data.status) {
-                    if (data.status !== statusDisplay.innerText) {
-                        log(`Status changed to: ${data.status.toUpperCase()}`, 'info');
-                    }
-                    statusDisplay.innerText = data.status.toUpperCase();
-                    
                     if (data.status === 'completed') {
-                        statusDisplay.style.color = "var(--accent-green)";
-                        statusDisplay.classList.remove('blink');
-                        if (data.result) {
-                            log("Mission Result:\n" + JSON.stringify(data.result, null, 2), 'success');
-                        }
-                        resetUI();
+                        log("Mission completed successfully.", 'success');
+                        document.getElementById('progressBar').style.width = "100%";
+                        document.getElementById('scanPercent').innerText = "100%";
+                        setRunningState(false);
                     } else if (data.status === 'failed') {
-                        statusDisplay.style.color = "var(--accent-red)";
-                        statusDisplay.classList.remove('blink');
-                        resetUI();
+                        log("Mission failed.", 'error');
+                        setRunningState(false);
+                    } else {
+                        // Simulate progress
+                        const phases = ['starting', 'running', 'analyzing', 'completed'];
+                        const idx = phases.indexOf(data.status);
+                        if (idx > -1) {
+                            const pct = ((idx + 1) / phases.length) * 100;
+                            document.getElementById('progressBar').style.width = `${pct}%`;
+                            document.getElementById('scanPercent').innerText = `${Math.round(pct)}%`;
+                        }
                     }
                 }
             };
 
-            ws.onerror = (e) => {
-                log("WebSocket error occurred", 'error');
-            };
-
             ws.onclose = () => {
-                log("Uplink terminated.", 'info');
+                document.getElementById('connStatus').classList.remove('active');
+                document.getElementById('connText').innerText = "DISCONNECTED";
+                document.getElementById('connText').style.color = "var(--text-muted)";
             };
         }
 
-        function resetUI() {
-            launchBtn.disabled = false;
+        function log(msg, type = 'info') {
+            const term = document.getElementById('terminal');
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            const time = new Date().toLocaleTimeString();
+            div.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-${type}">${msg}</span>`;
+            term.appendChild(div);
+            term.scrollTop = term.scrollHeight;
+        }
+
+        async function checkHealth() {
+            try {
+                await fetch('/health');
+                document.getElementById('connStatus').classList.add('active');
+                document.getElementById('connText').innerText = "SYSTEM READY";
+            } catch (e) {
+                console.error("Health check failed");
+            }
         }
     </script>
 </body>
