@@ -2,12 +2,13 @@ import asyncio
 import uuid
 import logging
 import shutil
+from datetime import datetime
 from typing import Dict, Any, AsyncGenerator
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, HTTPException
+from fastapi import FastAPI, WebSocket, HTTPException, Body
 from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles  # <--- Added import
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from apex_sentinel.core.orchestrator import Orchestrator
@@ -46,8 +47,27 @@ template_dir.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
 # -------------------------------
 
-# In-memory mission store
-mission_store: Dict[str, Any] = {}
+# --- LOG HANDLER ---
+class LogQueueHandler(logging.Handler):
+    def __init__(self, queue: asyncio.Queue):
+        super().__init__()
+        self.queue = queue
+
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            # Fire and forget put
+            try:
+                self.queue.put_nowait({
+                    "type": "log",
+                    "level": record.levelname,
+                    "message": msg,
+                    "time": datetime.now().isoformat()
+                })
+            except asyncio.QueueFull:
+                pass
+        except Exception:
+            self.handleError(record)
 
 class MissionRequest(BaseModel):
     target: str
@@ -64,65 +84,101 @@ class MissionRequest(BaseModel):
 class MissionManager:
     """Manages async execution of missions"""
     
+    def __init__(self):
+        self.active_missions: Dict[str, Any] = {}
+        self.queues: Dict[str, asyncio.Queue] = {}
+        self.tasks: Dict[str, asyncio.Task] = {}
+
     async def start_mission(self, target: str, mode: str) -> str:
         mission_id = str(uuid.uuid4())
-        mission_store[mission_id] = {
+        queue = asyncio.Queue(maxsize=1000)
+        self.queues[mission_id] = queue
+        
+        mission_data = {
             "id": mission_id,
             "target": target,
             "mode": mode,
             "status": "starting",
-            "result": None
+            "result": None,
+            "start_time": datetime.now().isoformat()
         }
+        self.active_missions[mission_id] = mission_data
         
         # Run in background
-        asyncio.create_task(self._run_mission_task(mission_id, target, mode))
+        task = asyncio.create_task(self._run_mission_task(mission_id, target, mode, queue))
+        self.tasks[mission_id] = task
         return mission_id
 
-    async def _run_mission_task(self, mission_id: str, target: str, mode: str):
-        mission_store[mission_id]["status"] = "running"
+    async def stop_mission(self, mission_id: str):
+        if mission_id in self.tasks:
+            self.tasks[mission_id].cancel()
+            if mission_id in self.active_missions:
+                self.active_missions[mission_id]["status"] = "aborted"
+                if mission_id in self.queues:
+                    await self.queues[mission_id].put({"type": "status", "status": "aborted"})
+            return True
+        return False
+
+    async def _run_mission_task(self, mission_id: str, target: str, mode: str, queue: asyncio.Queue):
+        # Setup log capture
+        handler = LogQueueHandler(queue)
+        formatter = logging.Formatter('%(message)s')
+        handler.setFormatter(formatter)
+        root_logger = logging.getLogger()
+        root_logger.addHandler(handler)
+
         try:
+            self.active_missions[mission_id]["status"] = "running"
+            await queue.put({"type": "status", "status": "running"})
+            
             # Instantiate a new orchestrator for this mission
             orch = Orchestrator(sandbox_mode=mode)
+            
+            # Mocking progress updates for functionality demonstration if Orchestrator is silent
+            await queue.put({"type": "progress", "phase": "Reconnaissance", "percent": 10})
+            
             result = await orch.run_mission(target)
             
-            mission_store[mission_id]["status"] = "completed"
-            mission_store[mission_id]["result"] = result
+            self.active_missions[mission_id]["status"] = "completed"
+            self.active_missions[mission_id]["result"] = result
+            await queue.put({"type": "status", "status": "completed", "result": result})
+            await queue.put({"type": "progress", "phase": "Complete", "percent": 100})
+            
+        except asyncio.CancelledError:
+            logger.info(f"Mission {mission_id} cancelled")
         except Exception as e:
-            mission_store[mission_id]["status"] = "failed"
-            mission_store[mission_id]["error"] = str(e)
+            logger.error(f"Mission failed: {e}")
+            self.active_missions[mission_id]["status"] = "failed"
+            self.active_missions[mission_id]["error"] = str(e)
+            await queue.put({"type": "status", "status": "failed", "error": str(e)})
+        finally:
+            root_logger.removeHandler(handler)
 
     def get_mission_status(self, mission_id: str) -> Dict[str, Any]:
-        if mission_id not in mission_store:
+        if mission_id not in self.active_missions:
             raise HTTPException(status_code=404, detail="Mission not found")
-        return mission_store[mission_id]
+        return self.active_missions[mission_id]
 
     async def stream_mission(self, mission_id: str) -> AsyncGenerator[Dict[str, Any], None]:
-        if mission_id not in mission_store:
-            yield {"error": "Mission not found"}
+        if mission_id not in self.queues:
+            yield {"type": "error", "message": "Mission not found"}
             return
 
-        last_status = None
+        queue = self.queues[mission_id]
         
         while True:
-            current_data = mission_store.get(mission_id)
-            if not current_data:
-                break
+            try:
+                # Wait for event
+                event = await queue.get()
+                yield event
                 
-            current_status = current_data["status"]
-            
-            # Poll for status change
-            if current_status != last_status:
-                yield {
-                    "mission_id": mission_id,
-                    "status": current_status,
-                    "result": current_data.get("result") if current_status == "completed" else None
-                }
-                last_status = current_status
-            
-            if current_status in ["completed", "failed"]:
+                if event.get("type") == "status" and event.get("status") in ["completed", "failed", "aborted"]:
+                    break
+            except asyncio.CancelledError:
                 break
-                
-            await asyncio.sleep(1)
+            except Exception as e:
+                logger.error(f"Stream error: {e}")
+                break
 
 manager = MissionManager()
 
@@ -134,11 +190,29 @@ async def read_root():
         return dashboard_path.read_text(encoding="utf-8")
     return "<h1>Dashboard template not found</h1>"
 
+@app.get("/tools")
+async def get_tools():
+    """Return available tools"""
+    # In a real scenario, query ToolRegistry
+    return {
+        "Reconnaissance": ["Nmap Port Scan", "Subfinder", "HTTPX Probe", "Whois Lookup", "Tech Detect"],
+        "Vulnerability": ["Nuclei Scan", "CVE Search", "Misconfig Check"],
+        "Exploitation": ["Metasploit", "SQLMap", "Hydra Brute Force"],
+        "Post-Exploitation": ["Privilege Escalation", "Persistence", "Data Exfiltration"]
+    }
+
 @app.post("/missions/")
 async def create_mission(request: MissionRequest):
     """Start a new penetration test mission"""
     mission_id = await manager.start_mission(request.target, request.mode)
     return {"mission_id": mission_id}
+
+@app.post("/missions/{mission_id}/stop")
+async def stop_mission_endpoint(mission_id: str):
+    success = await manager.stop_mission(mission_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Mission not found or not running")
+    return {"status": "stopped"}
 
 @app.get("/missions/{mission_id}")
 async def get_mission_status(mission_id: str):
@@ -155,7 +229,23 @@ async def mission_stream(websocket: WebSocket, mission_id: str):
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
     finally:
-        await websocket.close()
+        try:
+            await websocket.close()
+        except:
+            pass
+
+@app.post("/ai/chat")
+async def ai_chat(prompt: str = Body(..., embed=True)):
+    """Simple AI Chat endpoint"""
+    # Mock response for functionality
+    responses = [
+        "Based on the open ports, I recommend running a targeted NSE script.",
+        "The web server appears to be vulnerable to CVE-2023-XXXX.",
+        "Scanning complete. No critical paths found yet.",
+        "I suggest pivoting to the internal network via the exposed database."
+    ]
+    import random
+    return {"response": random.choice(responses)}
 
 @app.get("/health")
 async def health_check():

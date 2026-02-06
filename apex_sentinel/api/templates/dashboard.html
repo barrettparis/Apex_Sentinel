@@ -8,6 +8,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
     <style>
         /* CSS Reset & Variables */
         :root {
@@ -327,6 +330,16 @@
         
         .scanning .scan-line { display: block; }
 
+        /* Add specific styles for graph and charts */
+        #networkGraph { width: 100%; height: 100%; background: #000; }
+        canvas { max-height: 200px; }
+        .vuln-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .vuln-table th { text-align: left; border-bottom: 1px solid var(--accent-cyan); color: var(--accent-cyan); padding: 5px; }
+        .vuln-table td { border-bottom: 1px solid rgba(255,255,255,0.1); padding: 5px; color: var(--text-main); }
+        .severity-critical { color: var(--accent-red); font-weight: bold; }
+        .severity-high { color: orange; }
+        .severity-medium { color: yellow; }
+
     </style>
 </head>
 <body>
@@ -393,27 +406,25 @@
             <div id="dashboard" class="tab-content active">
                 <div class="dashboard-grid">
                     <div class="widget">
-                        <h3>Threat Level</h3>
-                        <div style="font-size: 48px; color: var(--accent-red); font-weight: bold; text-align: center; margin: 20px 0;">CRITICAL</div>
-                        <div style="text-align: center; color: var(--text-muted);">Score: 9.8/10</div>
+                        <h3>Threat Distribution</h3>
+                        <canvas id="threatChart"></canvas>
                     </div>
                     <div class="widget">
                         <h3>Scan Progress</h3>
-                        <div style="margin: 30px 0; background: #333; height: 10px; border-radius: 5px; overflow: hidden;">
+                        <div style="margin: 20px 0; background: #333; height: 10px; border-radius: 5px; overflow: hidden;">
                             <div id="progressBar" style="width: 0%; height: 100%; background: var(--accent-cyan); transition: width 0.5s;"></div>
                         </div>
-                        <div style="display: flex; justify-content: space-between;">
+                        <div style="display: flex; justify-content: space-between; font-size: 12px;">
                             <span>Phase: <span id="scanPhase">IDLE</span></span>
                             <span id="scanPercent">0%</span>
                         </div>
+                        <div style="margin-top: 15px; font-size: 12px; color: var(--text-muted);">
+                            Active Task: <span id="activeTask">None</span>
+                        </div>
                     </div>
                     <div class="widget">
-                        <h3>Vulnerabilities Found</h3>
-                        <div style="display: flex; justify-content: space-around; margin-top: 20px;">
-                            <div style="text-align: center;"><span style="color: var(--accent-red); font-size: 24px; display: block;">0</span>Critical</div>
-                            <div style="text-align: center;"><span style="color: orange; font-size: 24px; display: block;">0</span>High</div>
-                            <div style="text-align: center;"><span style="color: yellow; font-size: 24px; display: block;">0</span>Med</div>
-                        </div>
+                        <h3>Findings Timeline</h3>
+                        <canvas id="timelineChart"></canvas>
                     </div>
                 </div>
             </div>
@@ -427,28 +438,35 @@
 
             <!-- Tab: Vulns -->
             <div id="vulns" class="tab-content">
-                <div style="text-align: center; color: var(--text-muted); margin-top: 50px;">
-                    <i class="fa-solid fa-magnifying-glass" style="font-size: 48px; margin-bottom: 20px;"></i>
-                    <p>No vulnerabilities detected yet.</p>
-                </div>
+                <table class="vuln-table">
+                    <thead>
+                        <tr>
+                            <th>SEVERITY</th>
+                            <th>VULNERABILITY</th>
+                            <th>LOCATION</th>
+                            <th>STATUS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vulnList">
+                        <!-- Populated via JS -->
+                    </tbody>
+                </table>
             </div>
             
             <!-- Tab: Network -->
-            <div id="network" class="tab-content">
-                <div style="height: 100%; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--panel-border);">
-                    <p>Network Topology Visualization (Waiting for scan data...)</p>
-                </div>
+            <div id="network" class="tab-content" style="padding: 0;">
+                <div id="networkGraph"></div>
             </div>
 
             <!-- Tab: AI -->
             <div id="ai" class="tab-content">
                 <div style="display: flex; flex-direction: column; height: 100%;">
-                    <div style="flex-grow: 1; border: 1px solid var(--panel-border); padding: 10px; margin-bottom: 10px; background: rgba(0,0,0,0.3);">
+                    <div id="aiChatBox" style="flex-grow: 1; border: 1px solid var(--panel-border); padding: 10px; margin-bottom: 10px; background: rgba(0,0,0,0.3); overflow-y: auto;">
                         <div class="log-entry"><span class="log-info">AI:</span> I am ready to assist with attack strategy.</div>
                     </div>
                     <div style="display: flex; gap: 10px;">
-                        <input type="text" placeholder="Ask AI Advisor..." style="flex-grow: 1;">
-                        <button class="btn">SEND</button>
+                        <input type="text" id="aiInput" placeholder="Ask AI Advisor..." style="flex-grow: 1;" onkeypress="if(event.key==='Enter') sendAIChat()">
+                        <button class="btn" onclick="sendAIChat()">SEND</button>
                     </div>
                 </div>
             </div>
@@ -500,41 +518,19 @@
     </footer>
 
     <script>
-        // --- Tool Definitions ---
-        const tools = {
-            "Reconnaissance": ["Nmap Port Scan", "Subfinder", "HTTPX Probe", "Whois Lookup", "Tech Detect"],
-            "Vulnerability": ["Nuclei Scan", "CVE Search", "Misconfig Check"],
-            "Exploitation": ["Metasploit", "SQLMap", "Hydra Brute Force"],
-            "Post-Exploitation": ["Privilege Escalation", "Persistence", "Data Exfiltration"]
-        };
+        // --- Globals ---
+        let threatChart, timelineChart, networkGraph;
+        let networkNodes, networkEdges;
+        let isRunning = false;
+        let ws = null;
+        let missionId = null;
 
-        // --- Initialization ---
         document.addEventListener('DOMContentLoaded', () => {
-            renderTools();
+            loadTools();
+            initCharts();
+            initNetwork();
             checkHealth();
         });
-
-        function renderTools() {
-            const container = document.getElementById('toolList');
-            for (const [category, items] of Object.entries(tools)) {
-                const catDiv = document.createElement('div');
-                catDiv.className = 'tool-category';
-                catDiv.innerHTML = `
-                    <div class="category-header" onclick="this.nextElementSibling.classList.toggle('active')">
-                        <span>${category}</span>
-                        <i class="fa-solid fa-chevron-down"></i>
-                    </div>
-                    <div class="tool-list active">
-                        ${items.map(tool => `
-                            <div class="tool-item">
-                                <input type="checkbox" checked> ${tool}
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
-                container.appendChild(catDiv);
-            }
-        }
 
         function switchTab(tabId) {
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -544,23 +540,105 @@
             document.getElementById(tabId).classList.add('active');
         }
 
-        // --- Mission Logic ---
-        let isRunning = false;
-        let ws = null;
+        async function loadTools() {
+            try {
+                const res = await fetch('/tools');
+                const tools = await res.json();
+                const container = document.getElementById('toolList');
+                container.innerHTML = '';
+                
+                for (const [category, items] of Object.entries(tools)) {
+                    const catDiv = document.createElement('div');
+                    catDiv.className = 'tool-category';
+                    catDiv.innerHTML = `
+                        <div class="category-header" onclick="this.nextElementSibling.classList.toggle('active')">
+                            <span>${category}</span>
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </div>
+                        <div class="tool-list active">
+                            ${items.map(tool => `
+                                <div class="tool-item">
+                                    <input type="checkbox" checked> ${tool}
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                    container.appendChild(catDiv);
+                }
+            } catch (e) {
+                console.error("Failed to load tools", e);
+            }
+        }
+
+        function initCharts() {
+            // Threat Chart
+            const ctx1 = document.getElementById('threatChart').getContext('2d');
+            threatChart = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical', 'High', 'Medium', 'Low'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: ['#ff0055', '#ffa500', '#ffff00', '#00f3ff'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, plugins: { legend: { position: 'right', labels: { color: '#fff' } } } }
+            });
+
+            // Timeline Chart
+            const ctx2 = document.getElementById('timelineChart').getContext('2d');
+            timelineChart = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Vulns Found',
+                        data: [],
+                        borderColor: '#00ff9d',
+                        tension: 0.4
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    scales: { 
+                        y: { grid: { color: '#333' }, ticks: { color: '#888' } },
+                        x: { display: false }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function initNetwork() {
+            networkNodes = new vis.DataSet([
+                { id: 1, label: 'Attacker', color: '#00ff9d', shape: 'box' },
+                { id: 2, label: 'Target', color: '#ff0055', shape: 'dot' }
+            ]);
+            networkEdges = new vis.DataSet([
+                { from: 1, to: 2, dashes: true }
+            ]);
+
+            const container = document.getElementById('networkGraph');
+            const data = { nodes: networkNodes, edges: networkEdges };
+            const options = {
+                nodes: { font: { color: '#fff' } },
+                physics: { stabilization: false },
+                layout: { randomSeed: 2 }
+            };
+            networkGraph = new vis.Network(container, data, options);
+        }
 
         async function toggleMission() {
-            if (isRunning) return; // Use stop button
+            if (isRunning) return;
             
             const target = document.getElementById('targetInput').value;
             const mode = document.getElementById('modeSelect').value;
             
-            if (!target) {
-                alert("TARGET REQUIRED");
-                return;
-            }
+            if (!target) return alert("TARGET REQUIRED");
 
             setRunningState(true);
-            log(`Initiating mission against ${target} [Mode: ${mode}]...`, 'info');
+            log(`Initiating mission against ${target}...`, 'info');
             document.getElementById('targetIp').innerText = target;
 
             try {
@@ -570,40 +648,21 @@
                     body: JSON.stringify({ target, mode })
                 });
                 const data = await res.json();
-                
-                if (data.mission_id) {
-                    connectWs(data.mission_id);
-                }
+                missionId = data.mission_id;
+                connectWs(missionId);
             } catch (e) {
                 log(`Error: ${e.message}`, 'error');
                 setRunningState(false);
             }
         }
 
-        function stopMission() {
-            if (ws) ws.close();
-            log("Mission aborted by user.", 'error');
-            setRunningState(false);
-        }
-
-        function setRunningState(running) {
-            isRunning = running;
-            const startBtn = document.getElementById('startBtn');
-            const stopBtn = document.getElementById('stopBtn');
-            const mainPanel = document.getElementById('mainPanel');
-            
-            if (running) {
-                startBtn.disabled = true;
-                startBtn.style.opacity = 0.5;
-                stopBtn.disabled = false;
-                mainPanel.classList.add('scanning');
-                document.getElementById('scanPhase').innerText = "RECONNAISSANCE";
-            } else {
-                startBtn.disabled = false;
-                startBtn.style.opacity = 1;
-                stopBtn.disabled = true;
-                mainPanel.classList.remove('scanning');
-                document.getElementById('scanPhase').innerText = "IDLE";
+        async function stopMission() {
+            if (!missionId) return;
+            try {
+                await fetch(`/missions/${missionId}/stop`, { method: 'POST' });
+                log("Stop command sent.", 'warn');
+            } catch (e) {
+                log("Failed to stop mission.", 'error');
             }
         }
 
@@ -620,33 +679,95 @@
             ws.onmessage = (event) => {
                 const data = JSON.parse(event.data);
                 
-                if (data.status) {
-                    if (data.status === 'completed') {
-                        log("Mission completed successfully.", 'success');
-                        document.getElementById('progressBar').style.width = "100%";
-                        document.getElementById('scanPercent').innerText = "100%";
-                        setRunningState(false);
-                    } else if (data.status === 'failed') {
-                        log("Mission failed.", 'error');
-                        setRunningState(false);
-                    } else {
-                        // Simulate progress
-                        const phases = ['starting', 'running', 'analyzing', 'completed'];
-                        const idx = phases.indexOf(data.status);
-                        if (idx > -1) {
-                            const pct = ((idx + 1) / phases.length) * 100;
-                            document.getElementById('progressBar').style.width = `${pct}%`;
-                            document.getElementById('scanPercent').innerText = `${Math.round(pct)}%`;
+                // Handle different event types
+                switch(data.type) {
+                    case 'log':
+                        log(data.message, data.level === 'ERROR' ? 'error' : 'info');
+                        break;
+                    case 'progress':
+                        document.getElementById('scanPhase').innerText = data.phase.toUpperCase();
+                        document.getElementById('scanPercent').innerText = data.percent + "%";
+                        document.getElementById('progressBar').style.width = data.percent + "%";
+                        break;
+                    case 'status':
+                        if (data.status === 'completed' || data.status === 'failed' || data.status === 'aborted') {
+                            setRunningState(false);
+                            log(`Mission ${data.status}.`, data.status === 'completed' ? 'success' : 'error');
                         }
-                    }
+                        break;
+                    case 'vuln':
+                        addVuln(data.vuln);
+                        break;
                 }
             };
-
+            
             ws.onclose = () => {
                 document.getElementById('connStatus').classList.remove('active');
                 document.getElementById('connText').innerText = "DISCONNECTED";
                 document.getElementById('connText').style.color = "var(--text-muted)";
             };
+        }
+
+        function addVuln(vuln) {
+            // Add to table
+            const tbody = document.getElementById('vulnList');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="severity-${vuln.severity.toLowerCase()}">${vuln.severity}</td>
+                <td>${vuln.name}</td>
+                <td>${vuln.location}</td>
+                <td>OPEN</td>
+            `;
+            tbody.prepend(tr);
+            
+            // Update Chart
+            const dataset = threatChart.data.datasets[0].data;
+            if (vuln.severity === 'Critical') dataset[0]++;
+            else if (vuln.severity === 'High') dataset[1]++;
+            else if (vuln.severity === 'Medium') dataset[2]++;
+            else dataset[3]++;
+            threatChart.update();
+            
+            // Update Timeline
+            timelineChart.data.labels.push(new Date().toLocaleTimeString());
+            const currentTotal = timelineChart.data.datasets[0].data.length > 0 ? 
+                timelineChart.data.datasets[0].data[timelineChart.data.datasets[0].data.length - 1] + 1 : 1;
+            timelineChart.data.datasets[0].data.push(currentTotal);
+            timelineChart.update();
+        }
+
+        async function sendAIChat() {
+            const input = document.getElementById('aiInput');
+            const text = input.value;
+            if (!text) return;
+            
+            const box = document.getElementById('aiChatBox');
+            box.innerHTML += `<div class="log-entry"><span style="color: #fff">YOU:</span> ${text}</div>`;
+            input.value = '';
+            
+            try {
+                const res = await fetch('/ai/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ prompt: text })
+                });
+                const data = await res.json();
+                box.innerHTML += `<div class="log-entry"><span class="log-info">AI:</span> ${data.response}</div>`;
+                box.scrollTop = box.scrollHeight;
+            } catch (e) {
+                box.innerHTML += `<div class="log-entry"><span class="log-error">AI:</span> Connection failed.</div>`;
+            }
+        }
+
+        function setRunningState(running) {
+            isRunning = running;
+            document.getElementById('startBtn').disabled = running;
+            document.getElementById('stopBtn').disabled = !running;
+            if (running) {
+                document.getElementById('mainPanel').classList.add('scanning');
+            } else {
+                document.getElementById('mainPanel').classList.remove('scanning');
+            }
         }
 
         function log(msg, type = 'info') {
@@ -658,15 +779,13 @@
             term.appendChild(div);
             term.scrollTop = term.scrollHeight;
         }
-
+        
         async function checkHealth() {
             try {
                 await fetch('/health');
                 document.getElementById('connStatus').classList.add('active');
                 document.getElementById('connText').innerText = "SYSTEM READY";
-            } catch (e) {
-                console.error("Health check failed");
-            }
+            } catch (e) { console.error(e); }
         }
     </script>
 </body>
