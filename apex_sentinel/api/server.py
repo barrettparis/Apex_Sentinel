@@ -3,7 +3,9 @@ import uuid
 import logging
 import shutil
 from typing import Dict, Any, AsyncGenerator
+from pathlib import Path
 from fastapi import FastAPI, WebSocket, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, field_validator
 
 from apex_sentinel.core.orchestrator import Orchestrator
@@ -17,6 +19,9 @@ logger = logging.getLogger("api")
 setup_telemetry("apex-api")
 
 app = FastAPI(title="Apex Sentinel API")
+
+# Template directory
+TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 # In-memory mission store
 mission_store: Dict[str, Any] = {}
@@ -97,6 +102,14 @@ class MissionManager:
             await asyncio.sleep(1)
 
 manager = MissionManager()
+
+@app.get("/", response_class=HTMLResponse)
+async def read_root():
+    """Serve the Apex Sentinel Dashboard"""
+    dashboard_path = TEMPLATE_DIR / "dashboard.html"
+    if dashboard_path.exists():
+        return dashboard_path.read_text(encoding="utf-8")
+    return "<h1>Dashboard template not found</h1>"
 
 @app.post("/missions/")
 async def create_mission(request: MissionRequest):

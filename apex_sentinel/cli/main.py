@@ -2,6 +2,8 @@ import argparse
 import sys
 import json
 import asyncio
+import uvicorn
+import webbrowser
 from typing import Optional, Dict, Any, List
 from pathlib import Path
 
@@ -770,6 +772,28 @@ def handle_mission(args: argparse.Namespace) -> None:
     )
 
 
+def handle_gui(args: argparse.Namespace) -> None:
+    """Launch the Web GUI"""
+    host = "127.0.0.1"
+    port = 8000
+    url = f"http://{host}:{port}"
+    
+    console.print(Panel(
+        f"[bold cyan]INITIALIZING GRAPHICAL INTERFACE[/bold cyan]\n"
+        f"Access Point: [underline]{url}[/underline]",
+        style="blue"
+    ))
+    
+    # Open browser automatically
+    try:
+        webbrowser.open(url)
+    except Exception:
+        pass
+    
+    # Run the API server
+    uvicorn.run("apex_sentinel.api.server:app", host=host, port=port, reload=False)
+
+
 def main() -> None:
     setup_logging()
 
@@ -879,6 +903,9 @@ def main() -> None:
     # Version command
     subparsers.add_parser("version", help="Show version information")
 
+    # GUI command
+    gui_parser = subparsers.add_parser("gui", help="Launch the visual dashboard")
+
     args = parser.parse_args()
 
     if args.command == "scan":
@@ -891,6 +918,8 @@ def main() -> None:
         handle_config(args)
     elif args.command == "version":
         handle_version(args)
+    elif args.command == "gui":
+        handle_gui(args)
     else:
         parser.print_help()
 
