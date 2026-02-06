@@ -340,6 +340,97 @@
         .severity-high { color: orange; }
         .severity-medium { color: yellow; }
 
+        /* Toggle Switch */
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 20px;
+            margin-right: 10px;
+        }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #333;
+            transition: .4s;
+            border: 1px solid var(--panel-border);
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 14px;
+            width: 14px;
+            left: 2px;
+            bottom: 2px;
+            background-color: var(--text-muted);
+            transition: .4s;
+        }
+        input:checked + .slider { background-color: rgba(255, 0, 85, 0.2); border-color: var(--accent-red); }
+        input:checked + .slider:before { transform: translateX(20px); background-color: var(--accent-red); }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-window {
+            background: var(--bg-dark);
+            border: 1px solid var(--accent-cyan);
+            width: 600px;
+            max-width: 90%;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            padding: 15px;
+            background: rgba(0, 243, 255, 0.1);
+            border-bottom: 1px solid var(--panel-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-body { padding: 20px; }
+        .modal-footer {
+            padding: 15px;
+            border-top: 1px solid var(--panel-border);
+            text-align: right;
+        }
+        
+        /* Form Groups */
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; color: var(--text-muted); margin-bottom: 5px; font-size: 12px; }
+        .form-group input[type="text"], .form-group input[type="number"], .form-group input[type="password"] {
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+        }
+
+        /* Dropdowns */
+        .dropdown-menu {
+            position: absolute;
+            top: 50px; right: 20px;
+            background: var(--bg-dark);
+            border: 1px solid var(--panel-border);
+            width: 250px;
+            display: none;
+            z-index: 200;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        .dropdown-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .dropdown-item:hover { background: rgba(0, 243, 255, 0.1); color: var(--accent-cyan); }
+
     </style>
 </head>
 <body>
@@ -351,6 +442,15 @@
         </div>
         
         <div class="mission-controls">
+            <!-- Air Gap Toggle -->
+            <div style="display: flex; align-items: center; margin-right: 15px; border-right: 1px solid var(--panel-border); padding-right: 15px;">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="airGapBypass">
+                    <span class="slider"></span>
+                </label>
+                <span style="font-size: 10px; color: var(--accent-red); font-weight: bold;">DEV: BYPASS AIR-GAP</span>
+            </div>
+
             <select id="modeSelect">
                 <option value="docker">Docker Isolation</option>
                 <option value="local">Local Network</option>
@@ -369,10 +469,24 @@
             </button>
         </div>
         
-        <div class="user-menu">
-            <i class="fa-solid fa-bell" style="margin-right: 15px; cursor: pointer;"></i>
-            <i class="fa-solid fa-gear" style="margin-right: 15px; cursor: pointer;"></i>
-            <i class="fa-solid fa-user-astronaut" style="cursor: pointer;"></i>
+        <div class="user-menu" style="position: relative;">
+            <i class="fa-solid fa-bell" style="margin-right: 15px; cursor: pointer;" onclick="toggleDropdown('notifDropdown')"></i>
+            <i class="fa-solid fa-gear" style="margin-right: 15px; cursor: pointer;" onclick="openSettings()"></i>
+            <i class="fa-solid fa-user-astronaut" style="cursor: pointer;" onclick="toggleDropdown('userDropdown')"></i>
+            
+            <!-- Notifications Dropdown -->
+            <div id="notifDropdown" class="dropdown-menu">
+                <div class="dropdown-item" style="color: var(--accent-green)"><i class="fa-solid fa-check-circle"></i> System Online</div>
+                <div class="dropdown-item"><i class="fa-solid fa-info-circle"></i> Database Updated</div>
+                <div class="dropdown-item" style="color: var(--accent-cyan)"><i class="fa-solid fa-network-wired"></i> Docker Connected</div>
+            </div>
+
+            <!-- User Dropdown -->
+            <div id="userDropdown" class="dropdown-menu" style="width: 150px; right: 0;">
+                <div class="dropdown-item">Profile</div>
+                <div class="dropdown-item">Audit Logs</div>
+                <div class="dropdown-item" style="color: var(--accent-red)" onclick="location.reload()">Logout</div>
+            </div>
         </div>
     </header>
 
@@ -383,7 +497,10 @@
         <div class="sidebar">
             <div class="panel-header">
                 <span><i class="fa-solid fa-toolbox"></i> ARSENAL</span>
-                <i class="fa-solid fa-filter" style="cursor: pointer;"></i>
+                <i class="fa-solid fa-filter" style="cursor: pointer;" onclick="toggleToolFilter()"></i>
+            </div>
+            <div id="toolFilterContainer" style="padding: 10px; display: none; border-bottom: 1px solid var(--panel-border);">
+                <input type="text" id="toolFilterInput" placeholder="Filter tools..." onkeyup="filterTools()">
             </div>
             <div class="scroll-content" id="toolList">
                 <!-- Populated by JS -->
@@ -517,6 +634,47 @@
         </div>
     </footer>
 
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal-overlay">
+        <div class="modal-window">
+            <div class="modal-header">
+                <span>SYSTEM CONFIGURATION</span>
+                <i class="fa-solid fa-xmark" style="cursor: pointer;" onclick="closeSettings()"></i>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>OPENAI API KEY</label>
+                    <input type="password" id="set_openai" placeholder="sk-...">
+                </div>
+                <div class="form-group">
+                    <label>SHODAN API KEY</label>
+                    <input type="password" id="set_shodan" placeholder="...">
+                </div>
+                <div style="display: flex; gap: 20px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label>MAX THREADS</label>
+                        <input type="number" id="set_threads" value="10">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>TIMEOUT (SEC)</label>
+                        <input type="number" id="set_timeout" value="300">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="toggle-switch" style="width: 30px; height: 15px;">
+                        <input type="checkbox" id="set_notif" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <span style="font-size: 12px; color: var(--text-muted);">ENABLE DESKTOP NOTIFICATIONS</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="border-color: var(--text-muted); color: var(--text-muted); margin-right: 10px;" onclick="closeSettings()">CANCEL</button>
+                <button class="btn" onclick="saveSettings()">SAVE CONFIGURATION</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // --- Globals ---
         let threatChart, timelineChart, networkGraph;
@@ -629,23 +787,104 @@
             networkGraph = new vis.Network(container, data, options);
         }
 
+        // --- UI Interaction Functions ---
+        function toggleDropdown(id) {
+            const el = document.getElementById(id);
+            const isVisible = el.style.display === 'block';
+            // Close all others
+            document.querySelectorAll('.dropdown-menu').forEach(d => d.style.display = 'none');
+            el.style.display = isVisible ? 'none' : 'block';
+        }
+
+        // Close dropdowns when clicking outside
+        window.onclick = function(event) {
+            if (!event.target.matches('.fa-bell') && !event.target.matches('.fa-user-astronaut')) {
+                document.querySelectorAll('.dropdown-menu').forEach(d => d.style.display = 'none');
+            }
+        }
+
+        function toggleToolFilter() {
+            const el = document.getElementById('toolFilterContainer');
+            el.style.display = el.style.display === 'none' ? 'block' : 'none';
+            if (el.style.display === 'block') document.getElementById('toolFilterInput').focus();
+        }
+
+        function filterTools() {
+            const filter = document.getElementById('toolFilterInput').value.toLowerCase();
+            const items = document.querySelectorAll('.tool-item');
+            items.forEach(item => {
+                const text = item.innerText.toLowerCase();
+                item.style.display = text.includes(filter) ? 'flex' : 'none';
+            });
+        }
+
+        // --- Settings Logic ---
+        async function openSettings() {
+            document.getElementById('settingsModal').style.display = 'flex';
+            try {
+                const res = await fetch('/settings');
+                const data = await res.json();
+                document.getElementById('set_openai').value = data.openai_api_key;
+                document.getElementById('set_shodan').value = data.shodan_api_key;
+                document.getElementById('set_threads').value = data.max_threads;
+                document.getElementById('set_timeout').value = data.timeout_seconds;
+                document.getElementById('set_notif').checked = data.notifications_enabled;
+            } catch (e) {
+                console.error("Failed to load settings");
+            }
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').style.display = 'none';
+        }
+
+        async function saveSettings() {
+            const settings = {
+                openai_api_key: document.getElementById('set_openai').value,
+                shodan_api_key: document.getElementById('set_shodan').value,
+                max_threads: parseInt(document.getElementById('set_threads').value),
+                timeout_seconds: parseInt(document.getElementById('set_timeout').value),
+                notifications_enabled: document.getElementById('set_notif').checked
+            };
+
+            try {
+                await fetch('/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(settings)
+                });
+                closeSettings();
+                log("System configuration updated.", "success");
+            } catch (e) {
+                log("Failed to save settings.", "error");
+            }
+        }
+
+        // --- Updated Mission Logic ---
         async function toggleMission() {
             if (isRunning) return;
             
             const target = document.getElementById('targetInput').value;
             const mode = document.getElementById('modeSelect').value;
+            const bypass = document.getElementById('airGapBypass').checked; // Get toggle state
             
             if (!target) return alert("TARGET REQUIRED");
 
             setRunningState(true);
             log(`Initiating mission against ${target}...`, 'info');
+            if (bypass) log("WARNING: Air-Gap Bypass Active", 'warn');
+            
             document.getElementById('targetIp').innerText = target;
 
             try {
                 const res = await fetch('/missions/', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ target, mode })
+                    body: JSON.stringify({ 
+                        target, 
+                        mode,
+                        bypass_airgap: bypass // Send to backend
+                    })
                 });
                 const data = await res.json();
                 missionId = data.mission_id;

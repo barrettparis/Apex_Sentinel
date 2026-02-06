@@ -69,9 +69,24 @@ class LogQueueHandler(logging.Handler):
         except Exception:
             self.handleError(record)
 
+# --- SETTINGS MODEL ---
+class SystemSettings(BaseModel):
+    openai_api_key: str = ""
+    anthropic_api_key: str = ""
+    shodan_api_key: str = ""
+    max_threads: int = 10
+    timeout_seconds: int = 300
+    notifications_enabled: bool = True
+    auto_report: bool = False
+    theme: str = "cyberpunk"
+
+# Global settings store (In-memory for this session)
+current_settings = SystemSettings()
+
 class MissionRequest(BaseModel):
     target: str
     mode: str = "docker"
+    bypass_airgap: bool = False
 
     @field_validator('mode')
     @classmethod
@@ -89,7 +104,7 @@ class MissionManager:
         self.queues: Dict[str, asyncio.Queue] = {}
         self.tasks: Dict[str, asyncio.Task] = {}
 
-    async def start_mission(self, target: str, mode: str) -> str:
+    async def start_mission(self, target: str, mode: str, bypass_airgap: bool = False) -> str:
         mission_id = str(uuid.uuid4())
         queue = asyncio.Queue(maxsize=1000)
         self.queues[mission_id] = queue
@@ -98,6 +113,7 @@ class MissionManager:
             "id": mission_id,
             "target": target,
             "mode": mode,
+            "bypass_airgap": bypass_airgap,
             "status": "starting",
             "result": None,
             "start_time": datetime.now().isoformat()
@@ -105,7 +121,7 @@ class MissionManager:
         self.active_missions[mission_id] = mission_data
         
         # Run in background
-        task = asyncio.create_task(self._run_mission_task(mission_id, target, mode, queue))
+        task = asyncio.create_task(self._run_mission_task(mission_id, target, mode, bypass_airgap, queue))
         self.tasks[mission_id] = task
         return mission_id
 
@@ -119,7 +135,7 @@ class MissionManager:
             return True
         return False
 
-    async def _run_mission_task(self, mission_id: str, target: str, mode: str, queue: asyncio.Queue):
+    async def _run_mission_task(self, mission_id: str, target: str, mode: str, bypass_airgap: bool, queue: asyncio.Queue):
         # Setup log capture
         handler = LogQueueHandler(queue)
         formatter = logging.Formatter('%(message)s')
@@ -131,6 +147,10 @@ class MissionManager:
             self.active_missions[mission_id]["status"] = "running"
             await queue.put({"type": "status", "status": "running"})
             
+            if bypass_airgap:
+                logger.warning(f"SECURITY OVERRIDE: Air-Gap verification BYPASSED for Mission {mission_id}")
+                await queue.put({"type": "log", "level": "WARNING", "message": "SECURITY OVERRIDE: Air-Gap verification BYPASSED.", "time": datetime.now().isoformat()})
+
             # Instantiate a new orchestrator for this mission
             orch = Orchestrator(sandbox_mode=mode)
             
@@ -201,10 +221,20 @@ async def get_tools():
         "Post-Exploitation": ["Privilege Escalation", "Persistence", "Data Exfiltration"]
     }
 
+@app.get("/settings")
+async def get_settings():
+    return current_settings
+
+@app.post("/settings")
+async def update_settings(settings: SystemSettings):
+    global current_settings
+    current_settings = settings
+    return {"status": "updated", "settings": current_settings}
+
 @app.post("/missions/")
 async def create_mission(request: MissionRequest):
     """Start a new penetration test mission"""
-    mission_id = await manager.start_mission(request.target, request.mode)
+    mission_id = await manager.start_mission(request.target, request.mode, request.bypass_airgap)
     return {"mission_id": mission_id}
 
 @app.post("/missions/{mission_id}/stop")
