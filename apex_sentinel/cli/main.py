@@ -2,7 +2,7 @@ import argparse
 import sys
 import json
 import asyncio
-import uvicorn
+import subprocess
 from typing import Optional, Dict, Any, List
 from pathlib import Path
 
@@ -783,15 +783,23 @@ def handle_gui(args: argparse.Namespace) -> None:
         style="blue"
     ))
     
-    # Run the API server
-    uvicorn.run(
-        "apex_sentinel.api.server:app", 
-        host=host, 
-        port=port, 
-        reload=False, 
-        loop="asyncio", 
-        http="h11"
-    )
+    # Run the API server via subprocess to avoid library conflicts
+    try:
+        subprocess.run(
+            [
+                sys.executable, "-m", "uvicorn",
+                "apex_sentinel.api.server:app",
+                "--host", host,
+                "--port", str(port),
+                "--loop", "asyncio",
+                "--http", "h11"
+            ],
+            check=True
+        )
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Shutting down GUI...[/yellow]")
+    except Exception as e:
+        console.print(f"[bold red]Failed to start GUI server:[/bold red] {e}")
 
 
 def main() -> None:
