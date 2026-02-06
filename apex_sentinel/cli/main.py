@@ -3,7 +3,6 @@ import sys
 import json
 import asyncio
 import uvicorn
-import webbrowser
 from typing import Optional, Dict, Any, List
 from pathlib import Path
 
@@ -783,12 +782,6 @@ def handle_gui(args: argparse.Namespace) -> None:
         f"Access Point: [underline]{url}[/underline]",
         style="blue"
     ))
-    
-    # Open browser automatically
-    try:
-        webbrowser.open(url)
-    except Exception:
-        pass
     
     # Run the API server
     uvicorn.run("apex_sentinel.api.server:app", host=host, port=port, reload=False)
