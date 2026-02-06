@@ -784,7 +784,14 @@ def handle_gui(args: argparse.Namespace) -> None:
     ))
     
     # Run the API server
-    uvicorn.run("apex_sentinel.api.server:app", host=host, port=port, reload=False)
+    uvicorn.run(
+        "apex_sentinel.api.server:app", 
+        host=host, 
+        port=port, 
+        reload=False, 
+        loop="asyncio", 
+        http="h11"
+    )
 
 
 def main() -> None:
