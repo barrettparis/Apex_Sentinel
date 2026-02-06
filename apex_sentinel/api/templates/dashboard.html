@@ -692,6 +692,23 @@
         </div>
     </div>
 
+    <!-- Tool Config Modal -->
+    <div id="toolConfigModal" class="modal-overlay">
+        <div class="modal-window">
+            <div class="modal-header">
+                <span id="configModalTitle">CONFIGURE TOOL</span>
+                <i class="fa-solid fa-xmark" style="cursor: pointer;" onclick="closeToolConfig()"></i>
+            </div>
+            <div class="modal-body" id="toolConfigBody">
+                <!-- Dynamic Content -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn" style="border-color: var(--text-muted); color: var(--text-muted); margin-right: 10px;" onclick="closeToolConfig()">CANCEL</button>
+                <button class="btn" onclick="saveToolConfig()">APPLY SETTINGS</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // --- Globals ---
         let threatChart, timelineChart, networkGraph;
@@ -699,6 +716,9 @@
         let isRunning = false;
         let ws = null;
         let missionId = null;
+        let toolRegistry = {}; // Store the full registry
+        let toolConfigs = {};  // Store user customizations
+        let currentConfigToolId = null;
 
         document.addEventListener('DOMContentLoaded', () => {
             loadTools();
@@ -718,24 +738,33 @@
         async function loadTools() {
             try {
                 const res = await fetch('/tools');
-                const tools = await res.json();
+                toolRegistry = await res.json(); // Store full registry
                 const container = document.getElementById('toolList');
                 container.innerHTML = '';
                 
-                for (const [category, items] of Object.entries(tools)) {
+                for (const [category, items] of Object.entries(toolRegistry)) {
                     const catDiv = document.createElement('div');
                     catDiv.className = 'tool-category';
+                    
+                    // Generate Tool Items with Gear Icon
+                    const toolsHtml = items.map(tool => `
+                        <div class="tool-item" style="justify-content: space-between;">
+                            <div style="display: flex; align-items: center;">
+                                <input type="checkbox" id="cb_${tool.id}" checked> 
+                                <span title="${tool.description}">${tool.name}</span>
+                            </div>
+                            <i class="fa-solid fa-gear" style="color: var(--text-muted); cursor: pointer; font-size: 10px;" 
+                               onclick="openToolConfig('${tool.id}')" title="Configure Arguments"></i>
+                        </div>
+                    `).join('');
+
                     catDiv.innerHTML = `
                         <div class="category-header" onclick="this.nextElementSibling.classList.toggle('active')">
                             <span>${category}</span>
                             <i class="fa-solid fa-chevron-down"></i>
                         </div>
                         <div class="tool-list active">
-                            ${items.map(tool => `
-                                <div class="tool-item">
-                                    <input type="checkbox" checked> ${tool}
-                                </div>
-                            `).join('')}
+                            ${toolsHtml}
                         </div>
                     `;
                     container.appendChild(catDiv);
@@ -743,6 +772,100 @@
             } catch (e) {
                 console.error("Failed to load tools", e);
             }
+        }
+
+        // --- Tool Configuration Logic ---
+        function openToolConfig(toolId) {
+            // Find tool definition
+            let toolDef = null;
+            for (const cat in toolRegistry) {
+                const found = toolRegistry[cat].find(t => t.id === toolId);
+                if (found) { toolDef = found; break; }
+            }
+            if (!toolDef) return;
+
+            currentConfigToolId = toolId;
+            document.getElementById('configModalTitle').innerText = `CONFIGURE: ${toolDef.name.toUpperCase()}`;
+            const body = document.getElementById('toolConfigBody');
+            body.innerHTML = '';
+
+            // Get current values or defaults
+            const currentVals = toolConfigs[toolId] || {};
+
+            // Generate Inputs
+            toolDef.args.forEach(arg => {
+                const val = currentVals[arg.name] !== undefined ? currentVals[arg.name] : arg.default;
+                
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                
+                const label = document.createElement('label');
+                label.innerHTML = `${arg.name.toUpperCase()} <span style="color: #666; font-weight: normal;">- ${arg.desc}</span>`;
+                group.appendChild(label);
+
+                let input;
+                if (arg.type === 'select') {
+                    input = document.createElement('select');
+                    input.style.width = '100%';
+                    arg.options.forEach(opt => {
+                        const option = document.createElement('option');
+                        option.value = opt;
+                        option.innerText = opt;
+                        if (opt === val) option.selected = true;
+                        input.appendChild(option);
+                    });
+                } else if (arg.type === 'bool') {
+                    input = document.createElement('div');
+                    input.innerHTML = `
+                        <label class="toggle-switch" style="width: 30px; height: 15px;">
+                            <input type="checkbox" ${val ? 'checked' : ''}>
+                            <span class="slider"></span>
+                        </label>
+                    `;
+                } else {
+                    input = document.createElement('input');
+                    input.type = arg.type === 'password' ? 'password' : 'text';
+                    input.value = val;
+                    input.style.width = '100%';
+                }
+                
+                input.dataset.argName = arg.name;
+                input.dataset.argType = arg.type;
+                group.appendChild(input);
+                body.appendChild(group);
+            });
+
+            document.getElementById('toolConfigModal').style.display = 'flex';
+        }
+
+        function closeToolConfig() {
+            document.getElementById('toolConfigModal').style.display = 'none';
+            currentConfigToolId = null;
+        }
+
+        function saveToolConfig() {
+            if (!currentConfigToolId) return;
+            
+            const body = document.getElementById('toolConfigBody');
+            const inputs = body.querySelectorAll('[data-arg-name]');
+            const config = {};
+
+            inputs.forEach(el => {
+                const name = el.dataset.argName;
+                const type = el.dataset.argType;
+                
+                if (type === 'bool') {
+                    config[name] = el.querySelector('input').checked;
+                } else if (type === 'number') {
+                    config[name] = parseInt(el.value);
+                } else {
+                    config[name] = el.value;
+                }
+            });
+
+            toolConfigs[currentConfigToolId] = config;
+            log(`Configuration saved for ${currentConfigToolId}`, 'success');
+            closeToolConfig();
         }
 
         function initCharts() {
@@ -953,9 +1076,29 @@
             
             if (!target) return alert("TARGET REQUIRED");
 
+            // Gather active tools and their configs
+            const activeToolsParams = {};
+            
+            // If mode is AI Auto, we might skip manual selection, but let's send what's checked
+            document.querySelectorAll('input[id^="cb_"]').forEach(cb => {
+                if (cb.checked) {
+                    const toolId = cb.id.replace('cb_', '');
+                    // Use custom config or defaults (backend handles defaults if missing, but we send custom if exists)
+                    if (toolConfigs[toolId]) {
+                        activeToolsParams[toolId] = toolConfigs[toolId];
+                    } else {
+                        // Send empty dict to indicate enabled but default
+                        activeToolsParams[toolId] = {}; 
+                    }
+                }
+            });
+
             setRunningState(true);
             log(`Initiating mission against ${target}...`, 'info');
             if (bypass) log("WARNING: Air-Gap Bypass Active", 'warn');
+            if (Object.keys(activeToolsParams).length > 0) {
+                log(`Tools engaged: ${Object.keys(activeToolsParams).join(', ')}`, 'info');
+            }
             
             document.getElementById('targetIp').innerText = target;
 
@@ -966,7 +1109,8 @@
                     body: JSON.stringify({ 
                         target, 
                         mode,
-                        bypass_airgap: bypass // Send to backend
+                        bypass_airgap: bypass,
+                        tool_params: activeToolsParams
                     })
                 });
                 const data = await res.json();

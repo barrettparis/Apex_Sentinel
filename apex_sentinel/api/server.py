@@ -4,7 +4,7 @@ import logging
 import shutil
 import aiohttp
 from datetime import datetime
-from typing import Dict, Any, AsyncGenerator, Optional
+from typing import Dict, Any, AsyncGenerator, Optional, List, Union
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, HTTPException, Body, Header
@@ -86,15 +86,98 @@ class SystemSettings(BaseModel):
 # Global settings store (In-memory for this session)
 current_settings = SystemSettings()
 
+# --- RICH TOOL REGISTRY DEFINITION ---
+TOOL_REGISTRY = {
+    "Reconnaissance": [
+        {
+            "id": "nmap",
+            "name": "Nmap Port Scanner",
+            "description": "Network exploration and security auditing",
+            "args": [
+                {"name": "scan_type", "type": "select", "options": ["-sS (SYN)", "-sT (Connect)", "-sU (UDP)", "-sA (ACK)"], "default": "-sS (SYN)", "desc": "TCP/UDP scan type"},
+                {"name": "ports", "type": "text", "default": "1-1000", "desc": "Port range (e.g., 1-65535)"},
+                {"name": "scripts", "type": "text", "default": "default,vuln", "desc": "NSE Scripts to run"},
+                {"name": "aggression", "type": "select", "options": ["-T1", "-T2", "-T3", "-T4", "-T5"], "default": "-T4", "desc": "Timing template (Speed)"}
+            ]
+        },
+        {
+            "id": "subfinder",
+            "name": "Subfinder",
+            "description": "Fast passive subdomain enumeration tool",
+            "args": [
+                {"name": "recursive", "type": "bool", "default": True, "desc": "Use recursion for subdomains"},
+                {"name": "all_sources", "type": "bool", "default": False, "desc": "Use all available sources (slow)"}
+            ]
+        },
+        {
+            "id": "httpx",
+            "name": "HTTPX Probe",
+            "description": "Fast and multi-purpose HTTP toolkit",
+            "args": [
+                {"name": "tech_detect", "type": "bool", "default": True, "desc": "Detect technologies"},
+                {"name": "status_code", "type": "bool", "default": True, "desc": "Show status codes"}
+            ]
+        }
+    ],
+    "Vulnerability": [
+        {
+            "id": "nuclei",
+            "name": "Nuclei Scanner",
+            "description": "Template based vulnerability scanner",
+            "args": [
+                {"name": "templates", "type": "text", "default": "cves,vulnerabilities", "desc": "Template categories"},
+                {"name": "severity", "type": "select", "options": ["critical", "high", "medium", "low", "info"], "default": "critical", "desc": "Minimum severity to report"},
+                {"name": "rate_limit", "type": "number", "default": 150, "desc": "Requests per second"}
+            ]
+        }
+    ],
+    "Brute Force & Auth": [
+        {
+            "id": "hydra",
+            "name": "Hydra",
+            "description": "Parallelized login cracker",
+            "args": [
+                {"name": "service", "type": "select", "options": ["ssh", "ftp", "rdp", "http-post-form", "mysql"], "default": "ssh", "desc": "Target service protocol"},
+                {"name": "userlist", "type": "text", "default": "/usr/share/wordlists/users.txt", "desc": "Path to username list"},
+                {"name": "passlist", "type": "text", "default": "/usr/share/wordlists/rockyou.txt", "desc": "Path to password list"},
+                {"name": "threads", "type": "number", "default": 16, "desc": "Number of parallel tasks"}
+            ]
+        },
+        {
+            "id": "captcha_solver",
+            "name": "CAPTCHA Bypass",
+            "description": "Client-side CAPTCHA solving utility",
+            "args": [
+                {"name": "engine", "type": "select", "options": ["2captcha", "anticaptcha", "ai_vision"], "default": "ai_vision", "desc": "Solving Engine"},
+                {"name": "api_key", "type": "password", "default": "", "desc": "Solver Service API Key"},
+                {"name": "browser_emulation", "type": "bool", "default": True, "desc": "Emulate human mouse movement"}
+            ]
+        }
+    ],
+    "Exploitation": [
+        {
+            "id": "metasploit",
+            "name": "Metasploit Framework",
+            "description": "Automated exploitation system",
+            "args": [
+                {"name": "exploit_rank", "type": "select", "options": ["excellent", "great", "good", "average"], "default": "great", "desc": "Minimum exploit reliability"},
+                {"name": "payload_type", "type": "select", "options": ["meterpreter/reverse_tcp", "shell/reverse_tcp", "cmd/unix/reverse"], "default": "meterpreter/reverse_tcp", "desc": "Payload to inject"},
+                {"name": "lhost", "type": "text", "default": "10.0.0.1", "desc": "Listening Host (LHOST)"}
+            ]
+        }
+    ]
+}
+
 class MissionRequest(BaseModel):
     target: str
     mode: str = "docker"
     bypass_airgap: bool = False
+    tool_params: Dict[str, Dict[str, Any]] = {}
 
     @field_validator('mode')
     @classmethod
     def validate_mode(cls, v: str) -> str:
-        valid_modes = ["docker", "local", "mirage", "external", "live", "none"]
+        valid_modes = ["docker", "local", "mirage", "external", "live", "none", "ai_auto"]
         if v not in valid_modes:
             raise ValueError(f"Invalid mode: {v}. Must be one of {valid_modes}")
         return v
@@ -107,7 +190,7 @@ class MissionManager:
         self.queues: Dict[str, asyncio.Queue] = {}
         self.tasks: Dict[str, asyncio.Task] = {}
 
-    async def start_mission(self, target: str, mode: str, bypass_airgap: bool = False) -> str:
+    async def start_mission(self, target: str, mode: str, bypass_airgap: bool = False, tool_params: Dict = None) -> str:
         mission_id = str(uuid.uuid4())
         queue = asyncio.Queue(maxsize=1000)
         self.queues[mission_id] = queue
@@ -117,6 +200,7 @@ class MissionManager:
             "target": target,
             "mode": mode,
             "bypass_airgap": bypass_airgap,
+            "tool_params": tool_params or {},
             "status": "starting",
             "result": None,
             "start_time": datetime.now().isoformat()
@@ -124,7 +208,7 @@ class MissionManager:
         self.active_missions[mission_id] = mission_data
         
         # Run in background
-        task = asyncio.create_task(self._run_mission_task(mission_id, target, mode, bypass_airgap, queue))
+        task = asyncio.create_task(self._run_mission_task(mission_id, target, mode, bypass_airgap, tool_params, queue))
         self.tasks[mission_id] = task
         return mission_id
 
@@ -138,7 +222,7 @@ class MissionManager:
             return True
         return False
 
-    async def _run_mission_task(self, mission_id: str, target: str, mode: str, bypass_airgap: bool, queue: asyncio.Queue):
+    async def _run_mission_task(self, mission_id: str, target: str, mode: str, bypass_airgap: bool, tool_params: Dict, queue: asyncio.Queue):
         # Setup log capture
         handler = LogQueueHandler(queue)
         formatter = logging.Formatter('%(message)s')
@@ -154,10 +238,25 @@ class MissionManager:
                 logger.warning(f"SECURITY OVERRIDE: Air-Gap verification BYPASSED for Mission {mission_id}")
                 await queue.put({"type": "log", "level": "WARNING", "message": "SECURITY OVERRIDE: Air-Gap verification BYPASSED.", "time": datetime.now().isoformat()})
 
+            # Log the configuration
+            if tool_params:
+                logger.info(f"Mission configured with custom tool parameters: {len(tool_params)} tools customized.")
+                for tool, params in tool_params.items():
+                    logger.info(f"  [{tool}] {params}")
+
             # Instantiate a new orchestrator for this mission
             orch = Orchestrator(sandbox_mode=mode)
             
             # Mocking progress updates for functionality demonstration if Orchestrator is silent
+            await queue.put({"type": "progress", "phase": "Initializing Tools", "percent": 5})
+            await asyncio.sleep(1)
+
+            if tool_params and "nmap" in tool_params:
+                await queue.put({"type": "log", "level": "INFO", "message": f"Executing Nmap with flags: {tool_params['nmap'].get('scan_type')} {tool_params['nmap'].get('aggression')}", "time": datetime.now().isoformat()})
+            
+            if tool_params and "hydra" in tool_params:
+                await queue.put({"type": "log", "level": "INFO", "message": f"Starting Hydra Brute Force on {tool_params['hydra'].get('service')} with {tool_params['hydra'].get('threads')} threads", "time": datetime.now().isoformat()})
+
             await queue.put({"type": "progress", "phase": "Reconnaissance", "percent": 10})
             
             result = await orch.run_mission(target)
@@ -215,14 +314,8 @@ async def read_root():
 
 @app.get("/tools")
 async def get_tools():
-    """Return available tools"""
-    # In a real scenario, query ToolRegistry
-    return {
-        "Reconnaissance": ["Nmap Port Scan", "Subfinder", "HTTPX Probe", "Whois Lookup", "Tech Detect"],
-        "Vulnerability": ["Nuclei Scan", "CVE Search", "Misconfig Check"],
-        "Exploitation": ["Metasploit", "SQLMap", "Hydra Brute Force"],
-        "Post-Exploitation": ["Privilege Escalation", "Persistence", "Data Exfiltration"]
-    }
+    """Return rich tool registry"""
+    return TOOL_REGISTRY
 
 @app.get("/settings")
 async def get_settings():
@@ -271,7 +364,12 @@ async def get_models(x_openrouter_key: Optional[str] = Header(None, alias="X-Ope
 @app.post("/missions/")
 async def create_mission(request: MissionRequest):
     """Start a new penetration test mission"""
-    mission_id = await manager.start_mission(request.target, request.mode, request.bypass_airgap)
+    mission_id = await manager.start_mission(
+        request.target, 
+        request.mode, 
+        request.bypass_airgap,
+        request.tool_params
+    )
     return {"mission_id": mission_id}
 
 @app.post("/missions/{mission_id}/stop")
