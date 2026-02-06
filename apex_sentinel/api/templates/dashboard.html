@@ -646,6 +646,23 @@
                     <label>OPENAI API KEY</label>
                     <input type="password" id="set_openai" placeholder="sk-...">
                 </div>
+                
+                <div class="form-group">
+                    <label>OPENROUTER API KEY</label>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="password" id="set_openrouter" placeholder="sk-or-..." style="flex-grow: 1;">
+                        <button class="btn" onclick="refreshModels()" style="padding: 5px 10px; font-size: 10px; white-space: nowrap;">
+                            <i class="fa-solid fa-sync"></i> SCAN API
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>AI MODEL SELECTION</label>
+                    <select id="set_model" style="width: 100%;">
+                        <option value="" disabled selected>Enter API Key and Scan...</option>
+                    </select>
+                </div>
+
                 <div class="form-group">
                     <label>SHODAN API KEY</label>
                     <input type="password" id="set_shodan" placeholder="...">
@@ -822,15 +839,79 @@
         async function openSettings() {
             document.getElementById('settingsModal').style.display = 'flex';
             try {
+                // Fetch Settings
                 const res = await fetch('/settings');
-                const data = await res.json();
-                document.getElementById('set_openai').value = data.openai_api_key;
-                document.getElementById('set_shodan').value = data.shodan_api_key;
-                document.getElementById('set_threads').value = data.max_threads;
-                document.getElementById('set_timeout').value = data.timeout_seconds;
-                document.getElementById('set_notif').checked = data.notifications_enabled;
+                const settings = await res.json();
+                
+                // Set Values
+                document.getElementById('set_openai').value = settings.openai_api_key;
+                document.getElementById('set_openrouter').value = settings.openrouter_api_key || '';
+                document.getElementById('set_shodan').value = settings.shodan_api_key;
+                document.getElementById('set_threads').value = settings.max_threads;
+                document.getElementById('set_timeout').value = settings.timeout_seconds;
+                document.getElementById('set_notif').checked = settings.notifications_enabled;
+
+                // If we have a key and a selected model, try to populate the list
+                if (settings.openrouter_api_key) {
+                    await refreshModels(false); // false = don't alert on success
+                    if (settings.selected_model) {
+                        document.getElementById('set_model').value = settings.selected_model;
+                    }
+                }
             } catch (e) {
-                console.error("Failed to load settings");
+                console.error("Failed to load settings", e);
+            }
+        }
+
+        async function refreshModels(showAlert = true) {
+            const apiKey = document.getElementById('set_openrouter').value;
+            const select = document.getElementById('set_model');
+            
+            if (!apiKey) {
+                if (showAlert) alert("Please enter an OpenRouter API Key first.");
+                return;
+            }
+            
+            // Visual feedback
+            const originalText = select.options[0] ? select.options[0].text : "Loading...";
+            select.innerHTML = '<option>Scanning OpenRouter API...</option>';
+            select.disabled = true;
+
+            try {
+                // Pass key in header to allow scanning before saving
+                const res = await fetch('/api/models', {
+                    headers: { 'X-OpenRouter-Key': apiKey }
+                });
+                const data = await res.json();
+                
+                select.innerHTML = ''; // Clear
+                
+                if (data.error) {
+                    const opt = document.createElement('option');
+                    opt.text = "Error: " + data.error;
+                    select.appendChild(opt);
+                    if (showAlert) alert("Scan Failed: " + data.error);
+                } else {
+                    // Populate
+                    if (data.models.length === 0) {
+                        const opt = document.createElement('option');
+                        opt.text = "No models found";
+                        select.appendChild(opt);
+                    } else {
+                        data.models.forEach(m => {
+                            const opt = document.createElement('option');
+                            opt.value = m.id;
+                            opt.innerText = m.name;
+                            select.appendChild(opt);
+                        });
+                        if (showAlert) alert(`Successfully scanned ${data.models.length} models.`);
+                    }
+                }
+            } catch (e) {
+                console.error(e);
+                select.innerHTML = '<option>Connection Failed</option>';
+            } finally {
+                select.disabled = false;
             }
         }
 
@@ -841,6 +922,8 @@
         async function saveSettings() {
             const settings = {
                 openai_api_key: document.getElementById('set_openai').value,
+                openrouter_api_key: document.getElementById('set_openrouter').value,
+                selected_model: document.getElementById('set_model').value,
                 shodan_api_key: document.getElementById('set_shodan').value,
                 max_threads: parseInt(document.getElementById('set_threads').value),
                 timeout_seconds: parseInt(document.getElementById('set_timeout').value),

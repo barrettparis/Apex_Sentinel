@@ -2,11 +2,12 @@ import asyncio
 import uuid
 import logging
 import shutil
+import aiohttp
 from datetime import datetime
-from typing import Dict, Any, AsyncGenerator
+from typing import Dict, Any, AsyncGenerator, Optional
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, HTTPException, Body
+from fastapi import FastAPI, WebSocket, HTTPException, Body, Header
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
@@ -73,6 +74,8 @@ class LogQueueHandler(logging.Handler):
 class SystemSettings(BaseModel):
     openai_api_key: str = ""
     anthropic_api_key: str = ""
+    openrouter_api_key: str = ""
+    selected_model: str = ""
     shodan_api_key: str = ""
     max_threads: int = 10
     timeout_seconds: int = 300
@@ -230,6 +233,40 @@ async def update_settings(settings: SystemSettings):
     global current_settings
     current_settings = settings
     return {"status": "updated", "settings": current_settings}
+
+@app.get("/api/models")
+async def get_models(x_openrouter_key: Optional[str] = Header(None, alias="X-OpenRouter-Key")):
+    """Fetch available models directly from OpenRouter API"""
+    # Use provided header key or fall back to stored setting
+    api_key = x_openrouter_key or current_settings.openrouter_api_key
+    
+    if not api_key:
+        return {"models": [], "error": "OpenRouter API Key not configured"}
+    
+    url = "https://openrouter.ai/api/v1/models"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "HTTP-Referer": "https://apex-sentinel.local",
+        "X-Title": "Apex Sentinel"
+    }
+    
+    async with aiohttp.ClientSession() as session:
+        try:
+            async with session.get(url, headers=headers) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    # OpenRouter returns {'data': [{'id': '...', 'name': '...'}, ...]}
+                    models = [{"id": m["id"], "name": m.get("name", m["id"])} for m in data.get("data", [])]
+                    # Sort alphabetically
+                    models.sort(key=lambda x: x["name"])
+                    return {"models": models}
+                else:
+                    error_text = await response.text()
+                    logger.error(f"OpenRouter API Error: {response.status} - {error_text}")
+                    return {"models": [], "error": f"API Error: {response.status}"}
+        except Exception as e:
+            logger.error(f"Failed to fetch models: {e}")
+            return {"models": [], "error": str(e)}
 
 @app.post("/missions/")
 async def create_mission(request: MissionRequest):
