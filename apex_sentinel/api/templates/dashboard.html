@@ -4156,7 +4156,7 @@ except Exception as e:
             ["14:32:23.234", "SUCCESS", "xss_scanner", "No XSS vulnerabilities found in /search"],
             ["14:32:23.567", "INFO", "xss_scanner", "Testing comment form"],
             ["14:32:23.890", "ERROR", "xss_scanner", "Reflected XSS found in /comments endpoint"],
-            ["14:32:24.123", "ERROR", "xss_scanner", "Payload: <script>alert(1)</script> executed"],
+            ["14:32:24.123", "ERROR", "xss_scanner", "Payload: &lt;script&gt;alert(1)&lt;/script&gt; executed"],
             ["14:32:24.456", "INFO", "auth_bypass", "Testing authentication bypass techniques"],
             ["14:32:24.789", "INFO", "auth_bypass", "Attempting direct URL access to /admin"],
             ["14:32:25.234", "ERROR", "auth_bypass", "Admin panel accessible without authentication!"],
