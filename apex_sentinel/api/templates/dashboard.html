@@ -6,6 +6,7 @@
     <title>Apex Sentinel</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -2904,14 +2905,14 @@
         <!-- Target Input -->
         <div class="target-section input-group">
             <span class="input-label">Target</span>
-            <input type="text" class="target-input" placeholder="https://example.com or 192.168.1.1">
+            <input type="text" id="target-input" class="target-input" placeholder="https://example.com or 192.168.1.1">
         </div>
 
         <!-- Action Buttons -->
         <div class="actions-section">
-            <button class="btn btn-start">Start Scan</button>
-            <button class="btn btn-pause" disabled>Pause</button>
-            <button class="btn btn-stop" disabled>Stop</button>
+            <button id="btn-start" class="btn btn-start" onclick="startScan()">Start Scan</button>
+            <button id="btn-pause" class="btn btn-pause" disabled>Pause</button>
+            <button id="btn-stop" class="btn btn-stop" disabled onclick="stopScan()">Stop</button>
             
             <!-- ShadowHawk Toggle -->
             <div class="shadowhawk-toggle-wrapper" style="margin-left: 20px; display: flex; align-items: center; gap: 10px;">
@@ -3432,14 +3433,10 @@
                         <div class="panel-header">
                             <span class="panel-title">Severity Distribution</span>
                         </div>
-                        <div class="donut-chart-container">
-                            <div class="donut-ring"></div>
-                            <div class="donut-center">
-                                <span class="donut-number">47</span>
-                                <span class="donut-label">Total Findings</span>
-                            </div>
+                        <div class="donut-chart-container" style="position: relative; height: 200px; width: 100%;">
+                            <canvas id="severityChart"></canvas>
                         </div>
-                        <div class="legend-list">
+                        <div class="legend-list" id="severity-legend">
                             <div class="legend-item">
                                 <div class="legend-left">
                                     <div class="legend-dot" style="background-color: #ef4444;"></div>
@@ -4320,8 +4317,8 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                             <button class="attach-btn">
                                 <i data-lucide="paperclip" width="18" height="18"></i>
                             </button>
-                            <textarea class="chat-textarea" placeholder="Ask about vulnerabilities, get remediation advice, request reports..."></textarea>
-                            <button class="send-btn">
+                            <textarea id="chat-input" class="chat-textarea" placeholder="Ask about vulnerabilities, get remediation advice, request reports..."></textarea>
+                            <button id="chat-send-btn" class="send-btn" onclick="sendChatMessage()">
                                 <i data-lucide="send" width="20" height="20"></i>
                             </button>
                         </div>
@@ -4758,8 +4755,231 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             }
         }
 
-        // Live Logs Logic
+        // --- GLOBAL STATE ---
+        let currentMissionId = null;
+        let missionSocket = null;
         let autoScrollEnabled = true;
+        let severityChart = null;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', function() {
+            initChart();
+        });
+
+        function initChart() {
+            const ctx = document.getElementById('severityChart').getContext('2d');
+            severityChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Critical', 'High', 'Medium', 'Low'],
+                    datasets: [{
+                        data: [0, 0, 0, 0],
+                        backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#10b981'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        // --- MISSION CONTROL ---
+        async function startScan() {
+            const target = document.getElementById('target-input').value;
+            if (!target) {
+                alert("Please enter a target.");
+                return;
+            }
+
+            const mode = document.getElementById('selected-mode').innerText;
+            const btnStart = document.getElementById('btn-start');
+            const btnStop = document.getElementById('btn-stop');
+
+            btnStart.disabled = true;
+            btnStart.innerText = "Starting...";
+
+            try {
+                const response = await fetch('/missions/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        target: target,
+                        mode: "docker", // Defaulting for now
+                        tool_params: {}
+                    })
+                });
+                
+                const data = await response.json();
+                currentMissionId = data.mission_id;
+                
+                btnStart.innerText = "Scanning...";
+                btnStop.disabled = false;
+                
+                connectWebSocket(currentMissionId);
+                
+                // Switch to Live Logs
+                switchTab('live-logs');
+                
+            } catch (error) {
+                console.error("Start scan failed:", error);
+                alert("Failed to start scan.");
+                btnStart.disabled = false;
+                btnStart.innerText = "Start Scan";
+            }
+        }
+
+        async function stopScan() {
+            if (!currentMissionId) return;
+            
+            try {
+                await fetch(`/missions/${currentMissionId}/stop`, { method: 'POST' });
+                document.getElementById('btn-start').disabled = false;
+                document.getElementById('btn-start').innerText = "Start Scan";
+                document.getElementById('btn-stop').disabled = true;
+                
+                if (missionSocket) {
+                    missionSocket.close();
+                }
+                
+                addLogEntry(new Date().toLocaleTimeString(), "INFO", "system", "Mission stopped by user.");
+                
+            } catch (error) {
+                console.error("Stop scan failed:", error);
+            }
+        }
+
+        // --- WEBSOCKET ---
+        function connectWebSocket(missionId) {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/missions/${missionId}`;
+            
+            missionSocket = new WebSocket(wsUrl);
+            
+            missionSocket.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                handleMissionEvent(data);
+            };
+            
+            missionSocket.onclose = function() {
+                console.log("WebSocket closed");
+            };
+        }
+
+        function handleMissionEvent(data) {
+            const time = new Date().toLocaleTimeString();
+            
+            if (data.type === 'log') {
+                addLogEntry(data.time || time, data.level, "mission", data.message);
+            } else if (data.type === 'progress') {
+                updateProgress(data.phase, data.percent);
+            } else if (data.type === 'status') {
+                if (data.status === 'completed') {
+                    document.getElementById('btn-start').disabled = false;
+                    document.getElementById('btn-start').innerText = "Start Scan";
+                    document.getElementById('btn-stop').disabled = true;
+                }
+            } else if (data.type === 'finding') {
+                addFinding(data.data);
+            }
+        }
+
+        function updateProgress(phase, percent) {
+            // Update status bar
+            const phaseText = document.querySelector('.status-text');
+            const progLabel = document.querySelector('.progress-label span:first-child');
+            const progPercent = document.querySelector('.progress-label span:last-child');
+            const progBar = document.querySelector('.progress-bar-fill');
+            
+            if (phaseText) phaseText.innerText = phase;
+            if (progLabel) progLabel.innerText = phase;
+            if (progPercent) progPercent.innerText = percent + "%";
+            if (progBar) progBar.style.width = percent + "%";
+        }
+
+        function addFinding(finding) {
+            // Add to Critical Findings Sidebar
+            const list = document.querySelector('.findings-list');
+            const item = document.createElement('div');
+            item.className = 'finding-card';
+            item.innerHTML = `
+                <div class="finding-title">${finding.title}</div>
+                <div class="finding-meta">
+                    <span class="cvss-mini-badge">${finding.cvss}</span>
+                    <span class="finding-location">${finding.location}</span>
+                </div>
+            `;
+            list.prepend(item);
+            
+            // Update Chart (Mock update for demo)
+            if (severityChart) {
+                const sev = finding.severity.toLowerCase();
+                const idx = ['critical', 'high', 'medium', 'low'].indexOf(sev);
+                if (idx !== -1) {
+                    severityChart.data.datasets[0].data[idx]++;
+                    severityChart.update();
+                }
+            }
+        }
+
+        // --- AI CHAT ---
+        async function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message) return;
+            
+            // Add User Message
+            appendChatMessage('user', message);
+            input.value = '';
+            
+            try {
+                const response = await fetch('/ai/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: message })
+                });
+                
+                const data = await response.json();
+                appendChatMessage('ai', data.response);
+                
+            } catch (error) {
+                appendChatMessage('ai', "Error: Could not connect to AI service.");
+            }
+        }
+
+        function appendChatMessage(role, text) {
+            const container = document.querySelector('.messages-container');
+            const wrapper = document.createElement('div');
+            wrapper.className = `message-wrapper ${role}`;
+            
+            let contentHtml = '';
+            if (role === 'ai') {
+                contentHtml = `
+                    <div class="ai-msg-avatar"><i data-lucide="brain" width="18" height="18"></i></div>
+                    <div class="ai-msg-content">
+                        <div class="msg-bubble">${text.replace(/\n/g, '<br>')}</div>
+                        <span class="msg-timestamp">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                    </div>
+                `;
+            } else {
+                contentHtml = `
+                    <div class="msg-bubble">${text}</div>
+                    <span class="msg-timestamp">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                `;
+            }
+            
+            wrapper.innerHTML = contentHtml;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+            lucide.createIcons();
+        }
+
+        // --- LOGS ---
         const logsContent = document.getElementById('logs-content');
         const terminalContainer = document.getElementById('terminal-container');
 
@@ -4781,7 +5001,6 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
         }
 
         function filterLogs(level) {
-            // Update buttons
             document.querySelectorAll('.filter-btn').forEach(btn => {
                 btn.classList.remove('active');
                 if (btn.dataset.level === level) {
@@ -4789,7 +5008,6 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                 }
             });
             
-            // Filter logic would go here (hiding/showing log entries based on class)
             const entries = document.querySelectorAll('.log-entry');
             entries.forEach(entry => {
                 if (level === 'all') {
@@ -4818,7 +5036,6 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             if (level === 'ERROR') levelClass = 'level-error';
             if (level === 'SUCCESS') levelClass = 'level-success';
 
-            // Basic syntax highlighting for message
             let formattedMessage = message
                 .replace(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/g, '<span class="hl-ip">$1</span>')
                 .replace(/(Port \d+)/g, '<span class="hl-port">$1</span>')
@@ -4836,80 +5053,6 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             logsContent.appendChild(entry);
             scrollToBottom();
         }
-
-        // Populate initial logs
-        const initialLogs = [
-            ["14:32:15.234", "INFO", "port_scanner", "Starting port scan on target 192.168.1.100"],
-            ["14:32:15.456", "INFO", "port_scanner", "Scanning ports 1-65535 with 100 threads"],
-            ["14:32:15.789", "SUCCESS", "port_scanner", "Port 22 OPEN - SSH (OpenSSH 7.4)"],
-            ["14:32:15.890", "SUCCESS", "port_scanner", "Port 80 OPEN - HTTP (Apache/2.4.41)"],
-            ["14:32:16.123", "SUCCESS", "port_scanner", "Port 443 OPEN - HTTPS (Apache/2.4.41)"],
-            ["14:32:16.456", "WARNING", "port_scanner", "Port 3306 OPEN - MySQL (potential security risk)"],
-            ["14:32:17.234", "INFO", "port_scanner", "Port scan complete. Found 12 open ports"],
-            ["14:32:17.567", "INFO", "vuln_scanner", "Initializing vulnerability scanner"],
-            ["14:32:17.890", "INFO", "vuln_scanner", "Loading CVE database (47,523 entries)"],
-            ["14:32:18.123", "SUCCESS", "vuln_scanner", "CVE database loaded successfully"],
-            ["14:32:18.456", "INFO", "vuln_scanner", "Scanning for known vulnerabilities..."],
-            ["14:32:19.234", "ERROR", "vuln_scanner", "CVE-2023-44487 detected on port 443 (CVSS: 7.5)"],
-            ["14:32:19.567", "ERROR", "vuln_scanner", "CVE-2024-3094 detected in xz-utils (CVSS: 10.0)"],
-            ["14:32:19.890", "WARNING", "vuln_scanner", "Outdated Apache version detected (2.4.41)"],
-            ["14:32:20.123", "INFO", "sql_injection", "Starting SQL injection tests"],
-            ["14:32:20.456", "INFO", "sql_injection", "Testing /api/login endpoint"],
-            ["14:32:20.789", "INFO", "sql_injection", "Payload: ' OR '1'='1"],
-            ["14:32:21.234", "ERROR", "sql_injection", "SQL injection vulnerability detected!"],
-            ["14:32:21.567", "ERROR", "sql_injection", "Endpoint vulnerable to boolean-based blind SQLi"],
-            ["14:32:21.890", "WARNING", "sql_injection", "Database: MySQL 5.7.38"],
-            ["14:32:22.123", "WARNING", "sql_injection", "Current user: root@localhost (HIGH RISK)"],
-            ["14:32:22.456", "INFO", "xss_scanner", "Starting XSS vulnerability tests"],
-            ["14:32:22.789", "INFO", "xss_scanner", "Testing search functionality"],
-            ["14:32:23.234", "SUCCESS", "xss_scanner", "No XSS vulnerabilities found in /search"],
-            ["14:32:23.567", "INFO", "xss_scanner", "Testing comment form"],
-            ["14:32:23.890", "ERROR", "xss_scanner", "Reflected XSS found in /comments endpoint"],
-            ["14:32:24.123", "ERROR", "xss_scanner", "Payload: &lt;script&gt;alert(1)&lt;/script&gt; executed"],
-            ["14:32:24.456", "INFO", "auth_bypass", "Testing authentication bypass techniques"],
-            ["14:32:24.789", "INFO", "auth_bypass", "Attempting direct URL access to /admin"],
-            ["14:32:25.234", "ERROR", "auth_bypass", "Admin panel accessible without authentication!"],
-            ["14:32:25.567", "ERROR", "auth_bypass", "Critical: Authorization checks missing"],
-            ["14:32:25.890", "INFO", "csrf_tester", "Testing CSRF protection"],
-            ["14:32:26.123", "WARNING", "csrf_tester", "No CSRF token found in /api/transfer"],
-            ["14:32:26.456", "WARNING", "csrf_tester", "SameSite cookie attribute not set"],
-            ["14:32:26.789", "ERROR", "csrf_tester", "CSRF vulnerability confirmed"],
-            ["14:32:27.234", "INFO", "ssl_analyzer", "Analyzing SSL/TLS configuration"],
-            ["14:32:27.567", "SUCCESS", "ssl_analyzer", "Certificate valid until 2025-12-31"],
-            ["14:32:27.890", "WARNING", "ssl_analyzer", "TLS 1.0 and 1.1 still enabled (deprecated)"],
-            ["14:32:28.123", "WARNING", "ssl_analyzer", "Weak cipher suites detected"],
-            ["14:32:28.456", "INFO", "header_analyzer", "Analyzing HTTP security headers"],
-            ["14:32:28.789", "WARNING", "header_analyzer", "X-Frame-Options header missing"],
-            ["14:32:29.123", "WARNING", "header_analyzer", "Content-Security-Policy header missing"],
-            ["14:32:29.456", "WARNING", "header_analyzer", "Strict-Transport-Security header missing"],
-            ["14:32:29.789", "SUCCESS", "header_analyzer", "X-Content-Type-Options header present"],
-            ["14:32:30.123", "INFO", "ai_planner", "AI analyzing scan results..."],
-            ["14:32:31.234", "SUCCESS", "ai_planner", "Attack plan generated"],
-            ["14:32:31.567", "INFO", "ai_planner", "Recommended: Exploit SQLi → Dump database → Escalate privileges"],
-            ["14:32:31.890", "INFO", "ai_planner", "Risk score calculated: 9.2/10 (CRITICAL)"],
-            ["14:32:32.123", "SUCCESS", "scan_complete", "Penetration test completed successfully"],
-            ["14:32:32.456", "INFO", "scan_complete", "Total vulnerabilities found: 47"],
-            ["14:32:32.789", "ERROR", "scan_complete", "Critical issues: 8 (immediate action required)"],
-            ["14:32:33.123", "WARNING", "scan_complete", "High severity: 15"],
-            ["14:32:33.456", "WARNING", "scan_complete", "Medium severity: 18"],
-            ["14:32:33.789", "INFO", "scan_complete", "Low severity: 6"],
-            ["14:32:34.123", "SUCCESS", "report_gen", "Report generated: apex_report_20240207.pdf"]
-        ];
-
-        // Simulate streaming logs
-        let logIndex = 0;
-        function streamLogs() {
-            if (logIndex < initialLogs.length) {
-                const log = initialLogs[logIndex];
-                addLogEntry(log[0], log[1], log[2], log[3]);
-                logIndex++;
-                setTimeout(streamLogs, 50); // Fast stream for demo
-            }
-        }
-        
-        // Start streaming when tab is active (or just start now for demo)
-        streamLogs();
-
     </script>
 </body>
 </html>
