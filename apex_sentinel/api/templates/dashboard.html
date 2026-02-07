@@ -1575,6 +1575,230 @@
             font-weight: 600;
         }
 
+        /* Live Logs Tab Styles */
+        .logs-controls-bar {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .logs-controls-left {
+            display: flex;
+            gap: 12px;
+        }
+
+        .auto-scroll-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .toggle-switch {
+            width: 44px;
+            height: 24px;
+            background-color: #475569;
+            border-radius: 12px;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .toggle-switch.active {
+            background-color: #00f0ff;
+        }
+
+        .toggle-knob {
+            width: 20px;
+            height: 20px;
+            background-color: white;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: all 0.2s;
+        }
+
+        .toggle-switch.active .toggle-knob {
+            left: 22px;
+        }
+
+        .toggle-label {
+            font-size: 13px;
+            color: white;
+            font-weight: 500;
+        }
+
+        .log-level-filter {
+            display: flex;
+            gap: 4px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 4px;
+        }
+
+        .filter-btn {
+            padding: 6px 14px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            color: #9ca3af;
+        }
+
+        .filter-btn.active {
+            border-color: currentColor;
+            background-color: rgba(255, 255, 255, 0.05); 
+        }
+        
+        .filter-btn[data-level="all"].active { color: #00f0ff; background-color: rgba(0, 240, 255, 0.15); border-color: rgba(0, 240, 255, 0.3); }
+        .filter-btn[data-level="info"].active { color: #00f0ff; background-color: rgba(0, 240, 255, 0.15); border-color: rgba(0, 240, 255, 0.3); }
+        .filter-btn[data-level="warning"].active { color: #eab308; background-color: rgba(234, 179, 8, 0.15); border-color: rgba(234, 179, 8, 0.3); }
+        .filter-btn[data-level="error"].active { color: #ef4444; background-color: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3); }
+        .filter-btn[data-level="success"].active { color: #10b981; background-color: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); }
+
+        .logs-actions-right {
+            display: flex;
+            gap: 12px;
+        }
+
+        .clear-logs-btn {
+            height: 40px;
+            padding: 0 16px;
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 8px;
+            color: #ef4444;
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .clear-logs-btn:hover {
+            background-color: rgba(239, 68, 68, 0.15);
+        }
+
+        .terminal-container {
+            background-color: #000000;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            height: calc(100vh - 340px);
+            overflow-y: auto;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            flex-shrink: 0;
+        }
+
+        .traffic-light {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .terminal-title {
+            font-size: 13px;
+            color: #6b7280;
+            margin-left: 12px;
+            font-weight: 500;
+        }
+
+        .logs-content {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+        }
+
+        .log-entry {
+            display: flex;
+            gap: 12px;
+            padding: 6px 0;
+            font-size: 13px;
+            line-height: 1.5;
+            border-left: 2px solid transparent;
+            padding-left: 8px;
+            transition: all 0.15s;
+            animation: fadeIn 0.15s ease-out;
+        }
+
+        .log-entry:hover {
+            background-color: rgba(255, 255, 255, 0.02);
+            border-left-color: #00f0ff;
+        }
+
+        .log-timestamp {
+            color: #6b7280;
+            font-size: 12px;
+            min-width: 90px;
+            flex-shrink: 0;
+            font-family: monospace;
+        }
+
+        .log-level {
+            min-width: 70px;
+            flex-shrink: 0;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 4px;
+            text-align: center;
+            display: inline-block;
+        }
+
+        .level-info { color: #00f0ff; background-color: rgba(0, 240, 255, 0.1); }
+        .level-warning { color: #eab308; background-color: rgba(234, 179, 8, 0.1); }
+        .level-error { color: #ef4444; background-color: rgba(239, 68, 68, 0.1); }
+        .level-success { color: #10b981; background-color: rgba(16, 185, 129, 0.1); }
+
+        .log-module {
+            color: #a855f7;
+            font-size: 12px;
+            min-width: 120px;
+            flex-shrink: 0;
+            font-family: monospace;
+        }
+
+        .log-message {
+            color: white;
+            flex: 1;
+            word-wrap: break-word;
+            font-family: monospace;
+        }
+
+        /* Syntax Highlighting classes */
+        .hl-ip { color: #00f0ff; }
+        .hl-port { color: #eab308; }
+        .hl-path { color: #a855f7; }
+        .hl-cve { color: #f59e0b; }
+        .hl-critical { color: #ef4444; font-weight: bold; }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -2829,10 +3053,56 @@
                 </div>
             </div>
 
-            <!-- Other Tabs (Placeholders) -->
+            <!-- Live Logs Tab -->
             <div id="live-logs" class="tab-pane">
-                <h2 style="color: white;">Live Logs</h2>
+                <!-- Top Control Bar -->
+                <div class="logs-controls-bar">
+                    <div class="logs-controls-left">
+                        <div class="auto-scroll-toggle" onclick="toggleAutoScroll()">
+                            <div class="toggle-switch active" id="auto-scroll-switch">
+                                <div class="toggle-knob"></div>
+                            </div>
+                            <span class="toggle-label">Auto-scroll</span>
+                        </div>
+                        <div class="log-level-filter">
+                            <button class="filter-btn active" data-level="all" onclick="filterLogs('all')">All</button>
+                            <button class="filter-btn" data-level="info" onclick="filterLogs('info')">Info</button>
+                            <button class="filter-btn" data-level="warning" onclick="filterLogs('warning')">Warning</button>
+                            <button class="filter-btn" data-level="error" onclick="filterLogs('error')">Error</button>
+                            <button class="filter-btn" data-level="success" onclick="filterLogs('success')">Success</button>
+                        </div>
+                    </div>
+                    <div class="logs-actions-right">
+                        <div class="search-container">
+                            <i data-lucide="search" class="search-icon" width="18" height="18"></i>
+                            <input type="text" class="search-input" placeholder="Search logs..." style="width: 250px;">
+                        </div>
+                        <button class="clear-logs-btn" onclick="clearLogs()">
+                            <i data-lucide="trash-2" width="16" height="16"></i>
+                            Clear Logs
+                        </button>
+                        <button class="action-btn">
+                            <i data-lucide="download" width="16" height="16"></i>
+                            Export
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Terminal Container -->
+                <div class="terminal-container" id="terminal-container">
+                    <div class="terminal-header">
+                        <div class="traffic-light" style="background-color: #ef4444;"></div>
+                        <div class="traffic-light" style="background-color: #eab308;"></div>
+                        <div class="traffic-light" style="background-color: #10b981;"></div>
+                        <span class="terminal-title">apex-sentinel@pentest:~$</span>
+                    </div>
+                    <div class="logs-content" id="logs-content">
+                        <!-- Logs will be injected here via JS, adding initial examples -->
+                    </div>
+                </div>
             </div>
+
+            <!-- Other Tabs (Placeholders) -->
             <div id="reports" class="tab-pane">
                 <h2 style="color: white;">Reports</h2>
             </div>
@@ -2968,6 +3238,159 @@
             });
             document.getElementById(tabId).classList.add('active');
         }
+
+        // Live Logs Logic
+        let autoScrollEnabled = true;
+        const logsContent = document.getElementById('logs-content');
+        const terminalContainer = document.getElementById('terminal-container');
+
+        function toggleAutoScroll() {
+            autoScrollEnabled = !autoScrollEnabled;
+            const switchEl = document.getElementById('auto-scroll-switch');
+            if (autoScrollEnabled) {
+                switchEl.classList.add('active');
+                scrollToBottom();
+            } else {
+                switchEl.classList.remove('active');
+            }
+        }
+
+        function scrollToBottom() {
+            if (autoScrollEnabled) {
+                terminalContainer.scrollTop = terminalContainer.scrollHeight;
+            }
+        }
+
+        function filterLogs(level) {
+            // Update buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.level === level) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Filter logic would go here (hiding/showing log entries based on class)
+            const entries = document.querySelectorAll('.log-entry');
+            entries.forEach(entry => {
+                if (level === 'all') {
+                    entry.style.display = 'flex';
+                } else {
+                    const entryLevel = entry.querySelector('.log-level').innerText.toLowerCase();
+                    if (entryLevel === level) {
+                        entry.style.display = 'flex';
+                    } else {
+                        entry.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        function clearLogs() {
+            logsContent.innerHTML = '';
+        }
+
+        function addLogEntry(time, level, module, message) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            
+            let levelClass = 'level-info';
+            if (level === 'WARNING') levelClass = 'level-warning';
+            if (level === 'ERROR') levelClass = 'level-error';
+            if (level === 'SUCCESS') levelClass = 'level-success';
+
+            // Basic syntax highlighting for message
+            let formattedMessage = message
+                .replace(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/g, '<span class="hl-ip">$1</span>')
+                .replace(/(Port \d+)/g, '<span class="hl-port">$1</span>')
+                .replace(/(\/[\w\/.]+)/g, '<span class="hl-path">$1</span>')
+                .replace(/(CVE-\d{4}-\d+)/g, '<span class="hl-cve">$1</span>')
+                .replace(/(CRITICAL|HIGH RISK)/g, '<span class="hl-critical">$1</span>');
+
+            entry.innerHTML = `
+                <span class="log-timestamp">[${time}]</span>
+                <span class="log-level ${levelClass}">${level}</span>
+                <span class="log-module">[${module.padEnd(15).replace(/ /g, '&nbsp;')}]</span>
+                <span class="log-message">${formattedMessage}</span>
+            `;
+            
+            logsContent.appendChild(entry);
+            scrollToBottom();
+        }
+
+        // Populate initial logs
+        const initialLogs = [
+            ["14:32:15.234", "INFO", "port_scanner", "Starting port scan on target 192.168.1.100"],
+            ["14:32:15.456", "INFO", "port_scanner", "Scanning ports 1-65535 with 100 threads"],
+            ["14:32:15.789", "SUCCESS", "port_scanner", "Port 22 OPEN - SSH (OpenSSH 7.4)"],
+            ["14:32:15.890", "SUCCESS", "port_scanner", "Port 80 OPEN - HTTP (Apache/2.4.41)"],
+            ["14:32:16.123", "SUCCESS", "port_scanner", "Port 443 OPEN - HTTPS (Apache/2.4.41)"],
+            ["14:32:16.456", "WARNING", "port_scanner", "Port 3306 OPEN - MySQL (potential security risk)"],
+            ["14:32:17.234", "INFO", "port_scanner", "Port scan complete. Found 12 open ports"],
+            ["14:32:17.567", "INFO", "vuln_scanner", "Initializing vulnerability scanner"],
+            ["14:32:17.890", "INFO", "vuln_scanner", "Loading CVE database (47,523 entries)"],
+            ["14:32:18.123", "SUCCESS", "vuln_scanner", "CVE database loaded successfully"],
+            ["14:32:18.456", "INFO", "vuln_scanner", "Scanning for known vulnerabilities..."],
+            ["14:32:19.234", "ERROR", "vuln_scanner", "CVE-2023-44487 detected on port 443 (CVSS: 7.5)"],
+            ["14:32:19.567", "ERROR", "vuln_scanner", "CVE-2024-3094 detected in xz-utils (CVSS: 10.0)"],
+            ["14:32:19.890", "WARNING", "vuln_scanner", "Outdated Apache version detected (2.4.41)"],
+            ["14:32:20.123", "INFO", "sql_injection", "Starting SQL injection tests"],
+            ["14:32:20.456", "INFO", "sql_injection", "Testing /api/login endpoint"],
+            ["14:32:20.789", "INFO", "sql_injection", "Payload: ' OR '1'='1"],
+            ["14:32:21.234", "ERROR", "sql_injection", "SQL injection vulnerability detected!"],
+            ["14:32:21.567", "ERROR", "sql_injection", "Endpoint vulnerable to boolean-based blind SQLi"],
+            ["14:32:21.890", "WARNING", "sql_injection", "Database: MySQL 5.7.38"],
+            ["14:32:22.123", "WARNING", "sql_injection", "Current user: root@localhost (HIGH RISK)"],
+            ["14:32:22.456", "INFO", "xss_scanner", "Starting XSS vulnerability tests"],
+            ["14:32:22.789", "INFO", "xss_scanner", "Testing search functionality"],
+            ["14:32:23.234", "SUCCESS", "xss_scanner", "No XSS vulnerabilities found in /search"],
+            ["14:32:23.567", "INFO", "xss_scanner", "Testing comment form"],
+            ["14:32:23.890", "ERROR", "xss_scanner", "Reflected XSS found in /comments endpoint"],
+            ["14:32:24.123", "ERROR", "xss_scanner", "Payload: <script>alert(1)</script> executed"],
+            ["14:32:24.456", "INFO", "auth_bypass", "Testing authentication bypass techniques"],
+            ["14:32:24.789", "INFO", "auth_bypass", "Attempting direct URL access to /admin"],
+            ["14:32:25.234", "ERROR", "auth_bypass", "Admin panel accessible without authentication!"],
+            ["14:32:25.567", "ERROR", "auth_bypass", "Critical: Authorization checks missing"],
+            ["14:32:25.890", "INFO", "csrf_tester", "Testing CSRF protection"],
+            ["14:32:26.123", "WARNING", "csrf_tester", "No CSRF token found in /api/transfer"],
+            ["14:32:26.456", "WARNING", "csrf_tester", "SameSite cookie attribute not set"],
+            ["14:32:26.789", "ERROR", "csrf_tester", "CSRF vulnerability confirmed"],
+            ["14:32:27.234", "INFO", "ssl_analyzer", "Analyzing SSL/TLS configuration"],
+            ["14:32:27.567", "SUCCESS", "ssl_analyzer", "Certificate valid until 2025-12-31"],
+            ["14:32:27.890", "WARNING", "ssl_analyzer", "TLS 1.0 and 1.1 still enabled (deprecated)"],
+            ["14:32:28.123", "WARNING", "ssl_analyzer", "Weak cipher suites detected"],
+            ["14:32:28.456", "INFO", "header_analyzer", "Analyzing HTTP security headers"],
+            ["14:32:28.789", "WARNING", "header_analyzer", "X-Frame-Options header missing"],
+            ["14:32:29.123", "WARNING", "header_analyzer", "Content-Security-Policy header missing"],
+            ["14:32:29.456", "WARNING", "header_analyzer", "Strict-Transport-Security header missing"],
+            ["14:32:29.789", "SUCCESS", "header_analyzer", "X-Content-Type-Options header present"],
+            ["14:32:30.123", "INFO", "ai_planner", "AI analyzing scan results..."],
+            ["14:32:31.234", "SUCCESS", "ai_planner", "Attack plan generated"],
+            ["14:32:31.567", "INFO", "ai_planner", "Recommended: Exploit SQLi → Dump database → Escalate privileges"],
+            ["14:32:31.890", "INFO", "ai_planner", "Risk score calculated: 9.2/10 (CRITICAL)"],
+            ["14:32:32.123", "SUCCESS", "scan_complete", "Penetration test completed successfully"],
+            ["14:32:32.456", "INFO", "scan_complete", "Total vulnerabilities found: 47"],
+            ["14:32:32.789", "ERROR", "scan_complete", "Critical issues: 8 (immediate action required)"],
+            ["14:32:33.123", "WARNING", "scan_complete", "High severity: 15"],
+            ["14:32:33.456", "WARNING", "scan_complete", "Medium severity: 18"],
+            ["14:32:33.789", "INFO", "scan_complete", "Low severity: 6"],
+            ["14:32:34.123", "SUCCESS", "report_gen", "Report generated: apex_report_20240207.pdf"]
+        ];
+
+        // Simulate streaming logs
+        let logIndex = 0;
+        function streamLogs() {
+            if (logIndex < initialLogs.length) {
+                const log = initialLogs[logIndex];
+                addLogEntry(log[0], log[1], log[2], log[3]);
+                logIndex++;
+                setTimeout(streamLogs, 50); // Fast stream for demo
+            }
+        }
+        
+        // Start streaming when tab is active (or just start now for demo)
+        streamLogs();
+
     </script>
 </body>
 </html>
