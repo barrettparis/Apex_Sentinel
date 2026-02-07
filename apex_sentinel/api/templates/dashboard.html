@@ -3,1255 +3,374 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>APEX SENTINEL // COMMAND CENTER</title>
-    <!-- Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-    <!-- Libraries -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <title>Apex Sentinel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        /* CSS Reset & Variables */
-        :root {
-            --bg-dark: #050b14;
-            --panel-bg: rgba(13, 17, 23, 0.85);
-            --panel-border: rgba(0, 243, 255, 0.2);
-            --text-main: #e6edf3;
-            --text-muted: #8b949e;
-            --accent-cyan: #00f3ff;
-            --accent-purple: #bc13fe;
-            --accent-green: #00ff9d;
-            --accent-red: #ff0055;
-            --glass: blur(12px);
-            --transition: all 0.3s ease;
-        }
-        
-        * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--accent-cyan) var(--bg-dark); }
-        
-        body {
+        * {
+            box-sizing: border-box;
             margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: #0f172a;
             height: 100vh;
-            background-color: var(--bg-dark);
-            background-image: 
-                radial-gradient(circle at 50% 50%, rgba(188, 19, 254, 0.05) 0%, transparent 50%),
-                linear-gradient(0deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
-            background-size: 100% 100%, 40px 40px, 40px 40px;
-            color: var(--text-main);
-            font-family: 'Rajdhani', sans-serif;
             overflow: hidden;
-            display: grid;
-            grid-template-rows: 60px 1fr 30px;
-            grid-template-areas: 
-                "header"
-                "main"
-                "footer";
+            color: white;
         }
 
-        /* Typography */
-        h1, h2, h3 { margin: 0; text-transform: uppercase; letter-spacing: 1px; }
-        .mono { font-family: 'JetBrains Mono', monospace; }
-        
-        /* Header */
-        header {
-            grid-area: header;
+        /* Navigation Bar */
+        .navbar {
+            height: 80px;
+            background-color: #0a0e27;
+            border-bottom: 1px solid #1e293b;
             display: flex;
             align-items: center;
-            padding: 0 20px;
-            background: var(--panel-bg);
-            border-bottom: 1px solid var(--panel-border);
-            backdrop-filter: var(--glass);
-            z-index: 100;
-            gap: 20px;
-        }
-        
-        .logo { 
-            font-size: 24px; 
-            font-weight: 700; 
-            color: var(--accent-cyan); 
-            text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        
-        .mission-controls {
-            display: flex;
-            gap: 10px;
-            flex-grow: 1;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        /* Inputs & Buttons */
-        select, input {
-            background: rgba(0,0,0,0.5);
-            border: 1px solid var(--panel-border);
-            color: var(--accent-cyan);
-            padding: 8px 12px;
-            border-radius: 4px;
-            font-family: 'JetBrains Mono', monospace;
-            outline: none;
-        }
-        
-        select:focus, input:focus {
-            border-color: var(--accent-cyan);
-            box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
-        }
-        
-        .btn {
-            background: rgba(0, 243, 255, 0.1);
-            border: 1px solid var(--accent-cyan);
-            color: var(--accent-cyan);
-            padding: 8px 20px;
-            cursor: pointer;
-            font-weight: 600;
-            text-transform: uppercase;
-            transition: var(--transition);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-        }
-        
-        .btn:hover {
-            background: var(--accent-cyan);
-            color: #000;
-            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
-        }
-        
-        .btn-danger {
-            border-color: var(--accent-red);
-            color: var(--accent-red);
-            background: rgba(255, 0, 85, 0.1);
-        }
-        
-        .btn-danger:hover {
-            background: var(--accent-red);
-            color: #fff;
-            box-shadow: 0 0 20px rgba(255, 0, 85, 0.4);
-        }
-
-        /* Main Layout */
-        .workspace {
-            grid-area: main;
-            display: grid;
-            grid-template-columns: 280px 1fr 300px;
-            gap: 2px;
-            overflow: hidden;
-        }
-        
-        /* Sidebars */
-        .sidebar {
-            background: rgba(5, 11, 20, 0.6);
-            border-right: 1px solid var(--panel-border);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        
-        .sidebar-right {
-            border-left: 1px solid var(--panel-border);
-            border-right: none;
-        }
-        
-        .panel-header {
-            padding: 15px;
-            background: rgba(0, 243, 255, 0.05);
-            border-bottom: 1px solid var(--panel-border);
-            font-size: 14px;
-            font-weight: 700;
-            color: var(--accent-cyan);
-            display: flex;
-            justify-content: space-between;
-        }
-        
-        .scroll-content {
-            overflow-y: auto;
-            flex-grow: 1;
-            padding: 10px;
-        }
-        
-        /* Tool Accordion */
-        .tool-category {
-            margin-bottom: 5px;
-        }
-        
-        .category-header {
-            padding: 10px;
-            background: rgba(255,255,255,0.03);
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border: 1px solid transparent;
-        }
-        
-        .category-header:hover {
-            border-color: var(--panel-border);
-            color: var(--accent-cyan);
-        }
-        
-        .tool-list {
-            display: none;
-            padding: 5px 0 5px 15px;
-        }
-        
-        .tool-list.active { display: block; }
-        
-        .tool-item {
-            display: flex;
-            align-items: center;
-            padding: 5px;
-            font-size: 13px;
-            color: var(--text-muted);
-            cursor: pointer;
-        }
-        
-        .tool-item:hover { color: var(--text-main); }
-        .tool-item input { margin-right: 8px; }
-
-        /* Center Content */
-        .center-panel {
-            display: flex;
-            flex-direction: column;
-            background: rgba(0,0,0,0.2);
-            position: relative;
-        }
-        
-        .tabs {
-            display: flex;
-            background: rgba(0,0,0,0.3);
-            border-bottom: 1px solid var(--panel-border);
-        }
-        
-        .tab {
-            padding: 12px 20px;
-            cursor: pointer;
-            color: var(--text-muted);
-            border-right: 1px solid rgba(255,255,255,0.05);
-            transition: var(--transition);
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        
-        .tab:hover { color: var(--accent-cyan); background: rgba(0, 243, 255, 0.05); }
-        .tab.active { 
-            color: var(--accent-cyan); 
-            background: rgba(0, 243, 255, 0.1); 
-            border-bottom: 2px solid var(--accent-cyan);
-        }
-        
-        .tab-content {
-            flex-grow: 1;
-            padding: 20px;
-            overflow-y: auto;
-            display: none;
-        }
-        
-        .tab-content.active { display: block; }
-
-        /* Dashboard Widgets */
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-        }
-        
-        .widget {
-            background: var(--panel-bg);
-            border: 1px solid var(--panel-border);
-            border-radius: 8px;
-            padding: 20px;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .widget::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 2px;
-            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
-        }
-
-        /* Logs Terminal */
-        #terminal {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 12px;
-            line-height: 1.5;
-            color: #e6edf3;
-        }
-        
-        .log-entry { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-        .log-time { color: var(--text-muted); margin-right: 10px; }
-        .log-info { color: var(--accent-cyan); }
-        .log-warn { color: #e3b341; }
-        .log-error { color: var(--accent-red); }
-        .log-success { color: var(--accent-green); }
-
-        /* Footer */
-        footer {
-            grid-area: footer;
-            background: var(--panel-bg);
-            border-top: 1px solid var(--panel-border);
-            display: flex;
-            align-items: center;
-            padding: 0 20px;
-            font-size: 12px;
-            justify-content: space-between;
-            color: var(--text-muted);
-        }
-        
-        .status-item { display: flex; align-items: center; gap: 8px; margin-right: 20px; }
-        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
-        .status-dot.active { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
-        
-        /* Animations */
-        @keyframes scan {
-            0% { top: 0; opacity: 0; }
-            50% { opacity: 1; }
-            100% { top: 100%; opacity: 0; }
-        }
-        
-        .scan-line {
-            position: absolute;
-            width: 100%;
-            height: 2px;
-            background: var(--accent-cyan);
-            box-shadow: 0 0 10px var(--accent-cyan);
-            animation: scan 2s linear infinite;
-            pointer-events: none;
-            z-index: 50;
-            display: none;
-        }
-        
-        .scanning .scan-line { display: block; }
-
-        /* Add specific styles for graph and charts */
-        #networkGraph { width: 100%; height: 100%; background: #000; }
-        canvas { max-height: 200px; }
-        .vuln-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .vuln-table th { text-align: left; border-bottom: 1px solid var(--accent-cyan); color: var(--accent-cyan); padding: 5px; }
-        .vuln-table td { border-bottom: 1px solid rgba(255,255,255,0.1); padding: 5px; color: var(--text-main); }
-        .severity-critical { color: var(--accent-red); font-weight: bold; }
-        .severity-high { color: orange; }
-        .severity-medium { color: yellow; }
-
-        /* Toggle Switch */
-        .toggle-switch {
-            position: relative;
-            display: inline-block;
-            width: 40px;
-            height: 20px;
-            margin-right: 10px;
-        }
-        .toggle-switch input { opacity: 0; width: 0; height: 0; }
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-color: #333;
-            transition: .4s;
-            border: 1px solid var(--panel-border);
-        }
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 14px;
-            width: 14px;
-            left: 2px;
-            bottom: 2px;
-            background-color: var(--text-muted);
-            transition: .4s;
-        }
-        input:checked + .slider { background-color: rgba(255, 0, 85, 0.2); border-color: var(--accent-red); }
-        input:checked + .slider:before { transform: translateX(20px); background-color: var(--accent-red); }
-
-        /* Modal */
-        .modal-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.8);
-            backdrop-filter: blur(5px);
+            padding: 0;
+            position: sticky;
+            top: 0;
             z-index: 1000;
-            display: none;
-            justify-content: center;
-            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
         }
-        .modal-window {
-            background: var(--bg-dark);
-            border: 1px solid var(--accent-cyan);
-            width: 600px;
-            max-width: 90%;
-            box-shadow: 0 0 30px rgba(0, 243, 255, 0.2);
+
+        /* Logo Section */
+        .logo-section {
+            width: 200px;
+            padding-left: 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 20px;
+            font-weight: bold;
+            background: linear-gradient(to right, #00f0ff, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            cursor: default;
+            flex-shrink: 0;
+        }
+
+        /* Common Input Styles */
+        .input-group {
             display: flex;
             flex-direction: column;
         }
-        .modal-header {
-            padding: 15px;
-            background: rgba(0, 243, 255, 0.1);
-            border-bottom: 1px solid var(--panel-border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .modal-body { padding: 20px; }
-        .modal-footer {
-            padding: 15px;
-            border-top: 1px solid var(--panel-border);
-            text-align: right;
-        }
-        
-        /* Form Groups */
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; color: var(--text-muted); margin-bottom: 5px; font-size: 12px; }
-        .form-group input[type="text"], .form-group input[type="number"], .form-group input[type="password"] {
-            width: 100%;
-            background: rgba(0,0,0,0.3);
+
+        .input-label {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-bottom: 4px;
         }
 
-        /* Dropdowns */
+        /* Mode Selector */
+        .mode-selector {
+            width: 300px;
+            margin-left: 40px;
+            position: relative;
+        }
+
+        .dropdown-btn {
+            width: 100%;
+            height: 40px;
+            background-color: #1e293b;
+            border: 1px solid #00f0ff;
+            border-radius: 8px;
+            color: white;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            font-size: 14px;
+            user-select: none;
+        }
+
         .dropdown-menu {
             position: absolute;
-            top: 50px; right: 20px;
-            background: var(--bg-dark);
-            border: 1px solid var(--panel-border);
-            width: 250px;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            background-color: #1e293b;
+            border: 1px solid #00f0ff;
+            border-radius: 8px;
+            margin-top: 4px;
+            max-height: 250px;
+            overflow-y: auto;
             display: none;
-            z-index: 200;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            z-index: 1001;
         }
-        .dropdown-item {
-            padding: 10px 15px;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-            cursor: pointer;
-            font-size: 13px;
-        }
-        .dropdown-item:hover { background: rgba(0, 243, 255, 0.1); color: var(--accent-cyan); }
 
+        .dropdown-menu.show {
+            display: block;
+        }
+
+        .dropdown-item {
+            height: 36px;
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #e2e8f0;
+            transition: background-color 0.2s;
+        }
+
+        .dropdown-item:hover {
+            background-color: rgba(0, 240, 255, 0.1);
+        }
+
+        .dropdown-item.selected {
+            background-color: rgba(0, 240, 255, 0.2);
+        }
+
+        /* Target Input */
+        .target-section {
+            width: 400px;
+            margin-left: 30px;
+        }
+
+        .target-input {
+            width: 100%;
+            height: 40px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 0 16px;
+            color: white;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .target-input:focus {
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+        }
+
+        /* Action Buttons */
+        .actions-section {
+            margin-left: 30px;
+            display: flex;
+            gap: 10px;
+            /* Align with input fields (offset by label height approx 16px) */
+            margin-top: 18px; 
+        }
+
+        .btn {
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-start {
+            width: 120px;
+            height: 40px;
+            background: linear-gradient(to right, #10b981, #00f0ff);
+        }
+
+        .btn-start:hover {
+            filter: brightness(1.1);
+            transform: scale(1.02);
+        }
+
+        .btn-pause {
+            width: 100px;
+            height: 40px;
+            background-color: #f59e0b;
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-stop {
+            width: 100px;
+            height: 40px;
+            background-color: #ef4444;
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-pause:not(:disabled):hover, .btn-stop:not(:disabled):hover {
+            filter: brightness(1.1);
+            transform: scale(1.02);
+        }
+
+        /* Right Icons */
+        .right-section {
+            margin-left: auto;
+            margin-right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #9ca3af;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.3s;
+            padding: 0;
+        }
+
+        .icon-btn:hover {
+            color: #00f0ff;
+        }
+
+        .icon-settings:hover svg {
+            transform: rotate(90deg);
+            transition: transform 0.3s;
+        }
+
+        .icon-notifications:hover svg {
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(10deg); }
+            50% { transform: rotate(-10deg); }
+            75% { transform: rotate(5deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .badge {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 12px;
+            height: 12px;
+            background-color: #ef4444;
+            border-radius: 50%;
+            color: white;
+            font-size: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        .icon-user:hover {
+            color: #00f0ff;
+        }
+        
+        .icon-user:hover svg {
+            border: 1px solid #00f0ff;
+            border-radius: 50%;
+        }
+
+        /* Scrollbar for dropdown */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; 
+        }
     </style>
 </head>
 <body>
 
-    <!-- Header -->
-    <header>
-        <div class="logo">
-            <i class="fa-solid fa-shield-halved"></i> APEX SENTINEL
-        </div>
-        
-        <div class="mission-controls">
-            <!-- Air Gap Toggle -->
-            <div style="display: flex; align-items: center; margin-right: 15px; border-right: 1px solid var(--panel-border); padding-right: 15px;">
-                <label class="toggle-switch">
-                    <input type="checkbox" id="airGapBypass">
-                    <span class="slider"></span>
-                </label>
-                <span style="font-size: 10px; color: var(--accent-red); font-weight: bold;">DEV: BYPASS AIR-GAP</span>
-            </div>
+    <nav class="navbar">
+        <!-- Logo -->
+        <div class="logo-section">APEX SENTINEL</div>
 
-            <select id="modeSelect">
-                <option value="docker">Docker Isolation</option>
-                <option value="local">Local Network</option>
-                <option value="mirage">Mirage Simulation</option>
-                <option value="live">Live Attack (Auth Req)</option>
-            </select>
-            
-            <input type="text" id="targetInput" placeholder="ENTER TARGET (IP/DOMAIN)" style="width: 300px;">
-            
-            <button class="btn" id="startBtn" onclick="toggleMission()">
-                <i class="fa-solid fa-play"></i> ENGAGE
+        <!-- Mode Selector -->
+        <div class="mode-selector input-group">
+            <span class="input-label">Scan Mode</span>
+            <div class="dropdown-btn" onclick="toggleDropdown()">
+                <span id="selected-mode">Select Mode</span>
+                <i data-lucide="chevron-down" style="width: 16px; height: 16px;"></i>
+            </div>
+            <div class="dropdown-menu" id="mode-dropdown">
+                <div class="dropdown-item" onclick="selectMode('Quick Scan')">Quick Scan</div>
+                <div class="dropdown-item" onclick="selectMode('Deep Scan')">Deep Scan</div>
+                <div class="dropdown-item" onclick="selectMode('AI-Driven Attack')">AI-Driven Attack</div>
+                <div class="dropdown-item" onclick="selectMode('Custom Attack')">Custom Attack</div>
+                <div class="dropdown-item" onclick="selectMode('Stealth Mode')">Stealth Mode</div>
+                <div class="dropdown-item" onclick="selectMode('Compliance Audit')">Compliance Audit</div>
+            </div>
+        </div>
+
+        <!-- Target Input -->
+        <div class="target-section input-group">
+            <span class="input-label">Target</span>
+            <input type="text" class="target-input" placeholder="https://example.com or 192.168.1.1">
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="actions-section">
+            <button class="btn btn-start">Start Scan</button>
+            <button class="btn btn-pause" disabled>Pause</button>
+            <button class="btn btn-stop" disabled>Stop</button>
+        </div>
+
+        <!-- Right Icons -->
+        <div class="right-section">
+            <span style="margin-right: 16px; color: #9ca3af; font-size: 14px;">Hey, Operator</span>
+            <button class="icon-btn icon-settings">
+                <i data-lucide="settings" width="24" height="24"></i>
             </button>
-            
-            <button class="btn btn-danger" id="stopBtn" onclick="stopMission()" disabled>
-                <i class="fa-solid fa-stop"></i> ABORT
+            <button class="icon-btn icon-notifications">
+                <i data-lucide="bell" width="24" height="24"></i>
+                <span class="badge">3</span>
+            </button>
+            <button class="icon-btn icon-user">
+                <i data-lucide="circle-user" width="28" height="28"></i>
             </button>
         </div>
-        
-        <div class="user-menu" style="position: relative;">
-            <i class="fa-solid fa-bell" style="margin-right: 15px; cursor: pointer;" onclick="toggleDropdown('notifDropdown')"></i>
-            <i class="fa-solid fa-gear" style="margin-right: 15px; cursor: pointer;" onclick="openSettings()"></i>
-            <i class="fa-solid fa-user-astronaut" style="cursor: pointer;" onclick="toggleDropdown('userDropdown')"></i>
-            
-            <!-- Notifications Dropdown -->
-            <div id="notifDropdown" class="dropdown-menu">
-                <div class="dropdown-item" style="color: var(--accent-green)"><i class="fa-solid fa-check-circle"></i> System Online</div>
-                <div class="dropdown-item"><i class="fa-solid fa-info-circle"></i> Database Updated</div>
-                <div class="dropdown-item" style="color: var(--accent-cyan)"><i class="fa-solid fa-network-wired"></i> Docker Connected</div>
-            </div>
-
-            <!-- User Dropdown -->
-            <div id="userDropdown" class="dropdown-menu" style="width: 150px; right: 0;">
-                <div class="dropdown-item">Profile</div>
-                <div class="dropdown-item">Audit Logs</div>
-                <div class="dropdown-item" style="color: var(--accent-red)" onclick="location.reload()">Logout</div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Workspace -->
-    <div class="workspace">
-        
-        <!-- Left Sidebar: Tools -->
-        <div class="sidebar">
-            <div class="panel-header">
-                <span><i class="fa-solid fa-toolbox"></i> ARSENAL</span>
-                <i class="fa-solid fa-filter" style="cursor: pointer;" onclick="toggleToolFilter()"></i>
-            </div>
-            <div id="toolFilterContainer" style="padding: 10px; display: none; border-bottom: 1px solid var(--panel-border);">
-                <input type="text" id="toolFilterInput" placeholder="Filter tools..." onkeyup="filterTools()">
-            </div>
-            <div class="scroll-content" id="toolList">
-                <!-- Populated by JS -->
-            </div>
-        </div>
-
-        <!-- Center: Tabs & Content -->
-        <div class="center-panel" id="mainPanel">
-            <div class="scan-line"></div>
-            
-            <div class="tabs">
-                <div class="tab active" onclick="switchTab('dashboard')"><i class="fa-solid fa-chart-line"></i> DASHBOARD</div>
-                <div class="tab" onclick="switchTab('logs')"><i class="fa-solid fa-terminal"></i> LIVE LOGS</div>
-                <div class="tab" onclick="switchTab('vulns')"><i class="fa-solid fa-bug"></i> VULNERABILITIES</div>
-                <div class="tab" onclick="switchTab('network')"><i class="fa-solid fa-network-wired"></i> TOPOLOGY</div>
-                <div class="tab" onclick="switchTab('ai')"><i class="fa-solid fa-brain"></i> AI ADVISOR</div>
-            </div>
-
-            <!-- Tab: Dashboard -->
-            <div id="dashboard" class="tab-content active">
-                <div class="dashboard-grid">
-                    <div class="widget">
-                        <h3>Threat Distribution</h3>
-                        <canvas id="threatChart"></canvas>
-                    </div>
-                    <div class="widget">
-                        <h3>Scan Progress</h3>
-                        <div style="margin: 20px 0; background: #333; height: 10px; border-radius: 5px; overflow: hidden;">
-                            <div id="progressBar" style="width: 0%; height: 100%; background: var(--accent-cyan); transition: width 0.5s;"></div>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; font-size: 12px;">
-                            <span>Phase: <span id="scanPhase">IDLE</span></span>
-                            <span id="scanPercent">0%</span>
-                        </div>
-                        <div style="margin-top: 15px; font-size: 12px; color: var(--text-muted);">
-                            Active Task: <span id="activeTask">None</span>
-                        </div>
-                    </div>
-                    <div class="widget">
-                        <h3>Findings Timeline</h3>
-                        <canvas id="timelineChart"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tab: Logs -->
-            <div id="logs" class="tab-content">
-                <div id="terminal">
-                    <div class="log-entry"><span class="log-time">[SYSTEM]</span> Ready for mission input...</div>
-                </div>
-            </div>
-
-            <!-- Tab: Vulns -->
-            <div id="vulns" class="tab-content">
-                <table class="vuln-table">
-                    <thead>
-                        <tr>
-                            <th>SEVERITY</th>
-                            <th>VULNERABILITY</th>
-                            <th>LOCATION</th>
-                            <th>STATUS</th>
-                        </tr>
-                    </thead>
-                    <tbody id="vulnList">
-                        <!-- Populated via JS -->
-                    </tbody>
-                </table>
-            </div>
-            
-            <!-- Tab: Network -->
-            <div id="network" class="tab-content" style="padding: 0;">
-                <div id="networkGraph"></div>
-            </div>
-
-            <!-- Tab: AI -->
-            <div id="ai" class="tab-content">
-                <div style="display: flex; flex-direction: column; height: 100%;">
-                    <div id="aiChatBox" style="flex-grow: 1; border: 1px solid var(--panel-border); padding: 10px; margin-bottom: 10px; background: rgba(0,0,0,0.3); overflow-y: auto;">
-                        <div class="log-entry"><span class="log-info">AI:</span> I am ready to assist with attack strategy.</div>
-                    </div>
-                    <div style="display: flex; gap: 10px;">
-                        <input type="text" id="aiInput" placeholder="Ask AI Advisor..." style="flex-grow: 1;" onkeypress="if(event.key==='Enter') sendAIChat()">
-                        <button class="btn" onclick="sendAIChat()">SEND</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Right Sidebar: Intel -->
-        <div class="sidebar sidebar-right">
-            <div class="panel-header">
-                <span><i class="fa-solid fa-crosshairs"></i> INTEL</span>
-            </div>
-            <div class="scroll-content">
-                <div style="margin-bottom: 20px;">
-                    <h4 style="color: var(--accent-cyan); border-bottom: 1px solid var(--panel-border); padding-bottom: 5px;">TARGET INFO</h4>
-                    <div style="font-size: 12px; margin-top: 10px;">
-                        <div>IP: <span id="targetIp" style="color: #fff;">---</span></div>
-                        <div>OS: <span style="color: #fff;">Unknown</span></div>
-                        <div>Ports: <span style="color: #fff;">0 Open</span></div>
-                    </div>
-                </div>
-                
-                <div>
-                    <h4 style="color: var(--accent-purple); border-bottom: 1px solid var(--panel-border); padding-bottom: 5px;">AI RECOMMENDATIONS</h4>
-                    <div style="font-size: 12px; margin-top: 10px; color: var(--text-muted);">
-                        Waiting for recon data...
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Footer -->
-    <footer>
-        <div class="status-item">
-            <div class="status-dot" id="connStatus"></div>
-            <span id="connText">DISCONNECTED</span>
-        </div>
-        
-        <div class="status-item">
-            <i class="fa-solid fa-microchip"></i> CPU: 12%
-        </div>
-        
-        <div class="status-item">
-            <i class="fa-solid fa-memory"></i> RAM: 2.4GB
-        </div>
-        
-        <div class="status-item">
-            <i class="fa-solid fa-bolt"></i> 0 REQ/S
-        </div>
-    </footer>
-
-    <!-- Settings Modal -->
-    <div id="settingsModal" class="modal-overlay">
-        <div class="modal-window">
-            <div class="modal-header">
-                <span>SYSTEM CONFIGURATION</span>
-                <i class="fa-solid fa-xmark" style="cursor: pointer;" onclick="closeSettings()"></i>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label>OPENAI API KEY</label>
-                    <input type="password" id="set_openai" placeholder="sk-...">
-                </div>
-                
-                <div class="form-group">
-                    <label>OPENROUTER API KEY</label>
-                    <div style="display: flex; gap: 10px;">
-                        <input type="password" id="set_openrouter" placeholder="sk-or-..." style="flex-grow: 1;">
-                        <button class="btn" onclick="refreshModels()" style="padding: 5px 10px; font-size: 10px; white-space: nowrap;">
-                            <i class="fa-solid fa-sync"></i> SCAN API
-                        </button>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label>AI MODEL SELECTION</label>
-                    <select id="set_model" style="width: 100%;">
-                        <option value="" disabled selected>Enter API Key and Scan...</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label>SHODAN API KEY</label>
-                    <input type="password" id="set_shodan" placeholder="...">
-                </div>
-                <div style="display: flex; gap: 20px;">
-                    <div class="form-group" style="flex: 1;">
-                        <label>MAX THREADS</label>
-                        <input type="number" id="set_threads" value="10">
-                    </div>
-                    <div class="form-group" style="flex: 1;">
-                        <label>TIMEOUT (SEC)</label>
-                        <input type="number" id="set_timeout" value="300">
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label class="toggle-switch" style="width: 30px; height: 15px;">
-                        <input type="checkbox" id="set_notif" checked>
-                        <span class="slider"></span>
-                    </label>
-                    <span style="font-size: 12px; color: var(--text-muted);">ENABLE DESKTOP NOTIFICATIONS</span>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button class="btn" style="border-color: var(--text-muted); color: var(--text-muted); margin-right: 10px;" onclick="closeSettings()">CANCEL</button>
-                <button class="btn" onclick="saveSettings()">SAVE CONFIGURATION</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tool Config Modal -->
-    <div id="toolConfigModal" class="modal-overlay">
-        <div class="modal-window">
-            <div class="modal-header">
-                <span id="configModalTitle">CONFIGURE TOOL</span>
-                <i class="fa-solid fa-xmark" style="cursor: pointer;" onclick="closeToolConfig()"></i>
-            </div>
-            <div class="modal-body" id="toolConfigBody">
-                <!-- Dynamic Content -->
-            </div>
-            <div class="modal-footer">
-                <button class="btn" style="border-color: var(--text-muted); color: var(--text-muted); margin-right: 10px;" onclick="closeToolConfig()">CANCEL</button>
-                <button class="btn" onclick="saveToolConfig()">APPLY SETTINGS</button>
-            </div>
-        </div>
-    </div>
+    </nav>
 
     <script>
-        // --- Globals ---
-        let threatChart, timelineChart, networkGraph;
-        let networkNodes, networkEdges;
-        let isRunning = false;
-        let ws = null;
-        let missionId = null;
-        let toolRegistry = {}; // Store the full registry
-        let toolConfigs = {};  // Store user customizations
-        let currentConfigToolId = null;
+        // Initialize Lucide Icons
+        lucide.createIcons();
 
-        document.addEventListener('DOMContentLoaded', () => {
-            loadTools();
-            initCharts();
-            initNetwork();
-            checkHealth();
-        });
+        // Dropdown Logic
+        function toggleDropdown() {
+            const menu = document.getElementById('mode-dropdown');
+            menu.classList.toggle('show');
+        }
 
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        function selectMode(mode) {
+            document.getElementById('selected-mode').innerText = mode;
+            document.getElementById('mode-dropdown').classList.remove('show');
             
-            event.currentTarget.classList.add('active');
-            document.getElementById(tabId).classList.add('active');
-        }
-
-        async function loadTools() {
-            try {
-                const res = await fetch('/tools');
-                toolRegistry = await res.json(); // Store full registry
-                const container = document.getElementById('toolList');
-                container.innerHTML = '';
-                
-                for (const [category, items] of Object.entries(toolRegistry)) {
-                    const catDiv = document.createElement('div');
-                    catDiv.className = 'tool-category';
-                    
-                    // Generate Tool Items with Gear Icon
-                    const toolsHtml = items.map(tool => `
-                        <div class="tool-item" style="justify-content: space-between;">
-                            <div style="display: flex; align-items: center;">
-                                <input type="checkbox" id="cb_${tool.id}" checked> 
-                                <span title="${tool.description}">${tool.name}</span>
-                            </div>
-                            <i class="fa-solid fa-gear" style="color: var(--text-muted); cursor: pointer; font-size: 10px;" 
-                               onclick="openToolConfig('${tool.id}')" title="Configure Arguments"></i>
-                        </div>
-                    `).join('');
-
-                    catDiv.innerHTML = `
-                        <div class="category-header" onclick="this.nextElementSibling.classList.toggle('active')">
-                            <span>${category}</span>
-                            <i class="fa-solid fa-chevron-down"></i>
-                        </div>
-                        <div class="tool-list active">
-                            ${toolsHtml}
-                        </div>
-                    `;
-                    container.appendChild(catDiv);
-                }
-            } catch (e) {
-                console.error("Failed to load tools", e);
-            }
-        }
-
-        // --- Tool Configuration Logic ---
-        function openToolConfig(toolId) {
-            // Find tool definition
-            let toolDef = null;
-            for (const cat in toolRegistry) {
-                const found = toolRegistry[cat].find(t => t.id === toolId);
-                if (found) { toolDef = found; break; }
-            }
-            if (!toolDef) return;
-
-            currentConfigToolId = toolId;
-            document.getElementById('configModalTitle').innerText = `CONFIGURE: ${toolDef.name.toUpperCase()}`;
-            const body = document.getElementById('toolConfigBody');
-            body.innerHTML = '';
-
-            // Get current values or defaults
-            const currentVals = toolConfigs[toolId] || {};
-
-            // Generate Inputs
-            toolDef.args.forEach(arg => {
-                const val = currentVals[arg.name] !== undefined ? currentVals[arg.name] : arg.default;
-                
-                const group = document.createElement('div');
-                group.className = 'form-group';
-                
-                const label = document.createElement('label');
-                label.innerHTML = `${arg.name.toUpperCase()} <span style="color: #666; font-weight: normal;">- ${arg.desc}</span>`;
-                group.appendChild(label);
-
-                let input;
-                if (arg.type === 'select') {
-                    input = document.createElement('select');
-                    input.style.width = '100%';
-                    arg.options.forEach(opt => {
-                        const option = document.createElement('option');
-                        option.value = opt;
-                        option.innerText = opt;
-                        if (opt === val) option.selected = true;
-                        input.appendChild(option);
-                    });
-                } else if (arg.type === 'bool') {
-                    input = document.createElement('div');
-                    input.innerHTML = `
-                        <label class="toggle-switch" style="width: 30px; height: 15px;">
-                            <input type="checkbox" ${val ? 'checked' : ''}>
-                            <span class="slider"></span>
-                        </label>
-                    `;
-                } else {
-                    input = document.createElement('input');
-                    input.type = arg.type === 'password' ? 'password' : 'text';
-                    input.value = val;
-                    input.style.width = '100%';
-                }
-                
-                input.dataset.argName = arg.name;
-                input.dataset.argType = arg.type;
-                group.appendChild(input);
-                body.appendChild(group);
-            });
-
-            document.getElementById('toolConfigModal').style.display = 'flex';
-        }
-
-        function closeToolConfig() {
-            document.getElementById('toolConfigModal').style.display = 'none';
-            currentConfigToolId = null;
-        }
-
-        function saveToolConfig() {
-            if (!currentConfigToolId) return;
-            
-            const body = document.getElementById('toolConfigBody');
-            const inputs = body.querySelectorAll('[data-arg-name]');
-            const config = {};
-
-            inputs.forEach(el => {
-                const name = el.dataset.argName;
-                const type = el.dataset.argType;
-                
-                if (type === 'bool') {
-                    config[name] = el.querySelector('input').checked;
-                } else if (type === 'number') {
-                    config[name] = parseInt(el.value);
-                } else {
-                    config[name] = el.value;
-                }
-            });
-
-            toolConfigs[currentConfigToolId] = config;
-            log(`Configuration saved for ${currentConfigToolId}`, 'success');
-            closeToolConfig();
-        }
-
-        function initCharts() {
-            // Threat Chart
-            const ctx1 = document.getElementById('threatChart').getContext('2d');
-            threatChart = new Chart(ctx1, {
-                type: 'doughnut',
-                data: {
-                    labels: ['Critical', 'High', 'Medium', 'Low'],
-                    datasets: [{
-                        data: [0, 0, 0, 0],
-                        backgroundColor: ['#ff0055', '#ffa500', '#ffff00', '#00f3ff'],
-                        borderWidth: 0
-                    }]
-                },
-                options: { responsive: true, plugins: { legend: { position: 'right', labels: { color: '#fff' } } } }
-            });
-
-            // Timeline Chart
-            const ctx2 = document.getElementById('timelineChart').getContext('2d');
-            timelineChart = new Chart(ctx2, {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [{
-                        label: 'Vulns Found',
-                        data: [],
-                        borderColor: '#00ff9d',
-                        tension: 0.4
-                    }]
-                },
-                options: { 
-                    responsive: true, 
-                    scales: { 
-                        y: { grid: { color: '#333' }, ticks: { color: '#888' } },
-                        x: { display: false }
-                    },
-                    plugins: { legend: { display: false } }
-                }
-            });
-        }
-
-        function initNetwork() {
-            networkNodes = new vis.DataSet([
-                { id: 1, label: 'Attacker', color: '#00ff9d', shape: 'box' },
-                { id: 2, label: 'Target', color: '#ff0055', shape: 'dot' }
-            ]);
-            networkEdges = new vis.DataSet([
-                { from: 1, to: 2, dashes: true }
-            ]);
-
-            const container = document.getElementById('networkGraph');
-            const data = { nodes: networkNodes, edges: networkEdges };
-            const options = {
-                nodes: { font: { color: '#fff' } },
-                physics: { stabilization: false },
-                layout: { randomSeed: 2 }
-            };
-            networkGraph = new vis.Network(container, data, options);
-        }
-
-        // --- UI Interaction Functions ---
-        function toggleDropdown(id) {
-            const el = document.getElementById(id);
-            const isVisible = el.style.display === 'block';
-            // Close all others
-            document.querySelectorAll('.dropdown-menu').forEach(d => d.style.display = 'none');
-            el.style.display = isVisible ? 'none' : 'block';
-        }
-
-        // Close dropdowns when clicking outside
-        window.onclick = function(event) {
-            if (!event.target.matches('.fa-bell') && !event.target.matches('.fa-user-astronaut')) {
-                document.querySelectorAll('.dropdown-menu').forEach(d => d.style.display = 'none');
-            }
-        }
-
-        function toggleToolFilter() {
-            const el = document.getElementById('toolFilterContainer');
-            el.style.display = el.style.display === 'none' ? 'block' : 'none';
-            if (el.style.display === 'block') document.getElementById('toolFilterInput').focus();
-        }
-
-        function filterTools() {
-            const filter = document.getElementById('toolFilterInput').value.toLowerCase();
-            const items = document.querySelectorAll('.tool-item');
+            const items = document.querySelectorAll('.dropdown-item');
             items.forEach(item => {
-                const text = item.innerText.toLowerCase();
-                item.style.display = text.includes(filter) ? 'flex' : 'none';
-            });
-        }
-
-        // --- Settings Logic ---
-        async function openSettings() {
-            document.getElementById('settingsModal').style.display = 'flex';
-            try {
-                // Fetch Settings
-                const res = await fetch('/settings');
-                const settings = await res.json();
-                
-                // Set Values
-                document.getElementById('set_openai').value = settings.openai_api_key;
-                document.getElementById('set_openrouter').value = settings.openrouter_api_key || '';
-                document.getElementById('set_shodan').value = settings.shodan_api_key;
-                document.getElementById('set_threads').value = settings.max_threads;
-                document.getElementById('set_timeout').value = settings.timeout_seconds;
-                document.getElementById('set_notif').checked = settings.notifications_enabled;
-
-                // If we have a key and a selected model, try to populate the list
-                if (settings.openrouter_api_key) {
-                    await refreshModels(false); // false = don't alert on success
-                    if (settings.selected_model) {
-                        document.getElementById('set_model').value = settings.selected_model;
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to load settings", e);
-            }
-        }
-
-        async function refreshModels(showAlert = true) {
-            const apiKey = document.getElementById('set_openrouter').value;
-            const select = document.getElementById('set_model');
-            
-            if (!apiKey) {
-                if (showAlert) alert("Please enter an OpenRouter API Key first.");
-                return;
-            }
-            
-            // Visual feedback
-            const originalText = select.options[0] ? select.options[0].text : "Loading...";
-            select.innerHTML = '<option>Scanning OpenRouter API...</option>';
-            select.disabled = true;
-
-            try {
-                // Pass key in header to allow scanning before saving
-                const res = await fetch('/api/models', {
-                    headers: { 'X-OpenRouter-Key': apiKey }
-                });
-                const data = await res.json();
-                
-                select.innerHTML = ''; // Clear
-                
-                if (data.error) {
-                    const opt = document.createElement('option');
-                    opt.text = "Error: " + data.error;
-                    select.appendChild(opt);
-                    if (showAlert) alert("Scan Failed: " + data.error);
+                if(item.innerText === mode) {
+                    item.classList.add('selected');
                 } else {
-                    // Populate
-                    if (data.models.length === 0) {
-                        const opt = document.createElement('option');
-                        opt.text = "No models found";
-                        select.appendChild(opt);
-                    } else {
-                        data.models.forEach(m => {
-                            const opt = document.createElement('option');
-                            opt.value = m.id;
-                            opt.innerText = m.name;
-                            select.appendChild(opt);
-                        });
-                        if (showAlert) alert(`Successfully scanned ${data.models.length} models.`);
-                    }
-                }
-            } catch (e) {
-                console.error(e);
-                select.innerHTML = '<option>Connection Failed</option>';
-            } finally {
-                select.disabled = false;
-            }
-        }
-
-        function closeSettings() {
-            document.getElementById('settingsModal').style.display = 'none';
-        }
-
-        async function saveSettings() {
-            const settings = {
-                openai_api_key: document.getElementById('set_openai').value,
-                openrouter_api_key: document.getElementById('set_openrouter').value,
-                selected_model: document.getElementById('set_model').value,
-                shodan_api_key: document.getElementById('set_shodan').value,
-                max_threads: parseInt(document.getElementById('set_threads').value),
-                timeout_seconds: parseInt(document.getElementById('set_timeout').value),
-                notifications_enabled: document.getElementById('set_notif').checked
-            };
-
-            try {
-                await fetch('/settings', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(settings)
-                });
-                closeSettings();
-                log("System configuration updated.", "success");
-            } catch (e) {
-                log("Failed to save settings.", "error");
-            }
-        }
-
-        // --- Updated Mission Logic ---
-        async function toggleMission() {
-            if (isRunning) return;
-            
-            const target = document.getElementById('targetInput').value;
-            const mode = document.getElementById('modeSelect').value;
-            const bypass = document.getElementById('airGapBypass').checked; // Get toggle state
-            
-            if (!target) return alert("TARGET REQUIRED");
-
-            // Gather active tools and their configs
-            const activeToolsParams = {};
-            
-            // If mode is AI Auto, we might skip manual selection, but let's send what's checked
-            document.querySelectorAll('input[id^="cb_"]').forEach(cb => {
-                if (cb.checked) {
-                    const toolId = cb.id.replace('cb_', '');
-                    // Use custom config or defaults (backend handles defaults if missing, but we send custom if exists)
-                    if (toolConfigs[toolId]) {
-                        activeToolsParams[toolId] = toolConfigs[toolId];
-                    } else {
-                        // Send empty dict to indicate enabled but default
-                        activeToolsParams[toolId] = {}; 
-                    }
+                    item.classList.remove('selected');
                 }
             });
-
-            setRunningState(true);
-            log(`Initiating mission against ${target}...`, 'info');
-            if (bypass) log("WARNING: Air-Gap Bypass Active", 'warn');
-            if (Object.keys(activeToolsParams).length > 0) {
-                log(`Tools engaged: ${Object.keys(activeToolsParams).join(', ')}`, 'info');
-            }
-            
-            document.getElementById('targetIp').innerText = target;
-
-            try {
-                const res = await fetch('/missions/', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ 
-                        target, 
-                        mode,
-                        bypass_airgap: bypass,
-                        tool_params: activeToolsParams
-                    })
-                });
-                const data = await res.json();
-                missionId = data.mission_id;
-                connectWs(missionId);
-            } catch (e) {
-                log(`Error: ${e.message}`, 'error');
-                setRunningState(false);
-            }
         }
 
-        async function stopMission() {
-            if (!missionId) return;
-            try {
-                await fetch(`/missions/${missionId}/stop`, { method: 'POST' });
-                log("Stop command sent.", 'warn');
-            } catch (e) {
-                log("Failed to stop mission.", 'error');
-            }
-        }
-
-        function connectWs(id) {
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(`${protocol}//${window.location.host}/ws/missions/${id}`);
-
-            ws.onopen = () => {
-                document.getElementById('connStatus').classList.add('active');
-                document.getElementById('connText').innerText = "CONNECTED";
-                document.getElementById('connText').style.color = "var(--accent-green)";
-            };
-
-            ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                
-                // Handle different event types
-                switch(data.type) {
-                    case 'log':
-                        log(data.message, data.level === 'ERROR' ? 'error' : 'info');
-                        break;
-                    case 'progress':
-                        document.getElementById('scanPhase').innerText = data.phase.toUpperCase();
-                        document.getElementById('scanPercent').innerText = data.percent + "%";
-                        document.getElementById('progressBar').style.width = data.percent + "%";
-                        break;
-                    case 'status':
-                        if (data.status === 'completed' || data.status === 'failed' || data.status === 'aborted') {
-                            setRunningState(false);
-                            log(`Mission ${data.status}.`, data.status === 'completed' ? 'success' : 'error');
-                        }
-                        break;
-                    case 'vuln':
-                        addVuln(data.vuln);
-                        break;
+        // Close dropdown when clicking outside
+        window.onclick = function(event) {
+            if (!event.target.matches('.dropdown-btn') && !event.target.closest('.dropdown-btn')) {
+                var dropdowns = document.getElementsByClassName("dropdown-menu");
+                for (var i = 0; i < dropdowns.length; i++) {
+                    var openDropdown = dropdowns[i];
+                    if (openDropdown.classList.contains('show')) {
+                        openDropdown.classList.remove('show');
+                    }
                 }
-            };
-            
-            ws.onclose = () => {
-                document.getElementById('connStatus').classList.remove('active');
-                document.getElementById('connText').innerText = "DISCONNECTED";
-                document.getElementById('connText').style.color = "var(--text-muted)";
-            };
-        }
-
-        function addVuln(vuln) {
-            // Add to table
-            const tbody = document.getElementById('vulnList');
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="severity-${vuln.severity.toLowerCase()}">${vuln.severity}</td>
-                <td>${vuln.name}</td>
-                <td>${vuln.location}</td>
-                <td>OPEN</td>
-            `;
-            tbody.prepend(tr);
-            
-            // Update Chart
-            const dataset = threatChart.data.datasets[0].data;
-            if (vuln.severity === 'Critical') dataset[0]++;
-            else if (vuln.severity === 'High') dataset[1]++;
-            else if (vuln.severity === 'Medium') dataset[2]++;
-            else dataset[3]++;
-            threatChart.update();
-            
-            // Update Timeline
-            timelineChart.data.labels.push(new Date().toLocaleTimeString());
-            const currentTotal = timelineChart.data.datasets[0].data.length > 0 ? 
-                timelineChart.data.datasets[0].data[timelineChart.data.datasets[0].data.length - 1] + 1 : 1;
-            timelineChart.data.datasets[0].data.push(currentTotal);
-            timelineChart.update();
-        }
-
-        async function sendAIChat() {
-            const input = document.getElementById('aiInput');
-            const text = input.value;
-            if (!text) return;
-            
-            const box = document.getElementById('aiChatBox');
-            box.innerHTML += `<div class="log-entry"><span style="color: #fff">YOU:</span> ${text}</div>`;
-            input.value = '';
-            
-            try {
-                const res = await fetch('/ai/chat', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ prompt: text })
-                });
-                const data = await res.json();
-                box.innerHTML += `<div class="log-entry"><span class="log-info">AI:</span> ${data.response}</div>`;
-                box.scrollTop = box.scrollHeight;
-            } catch (e) {
-                box.innerHTML += `<div class="log-entry"><span class="log-error">AI:</span> Connection failed.</div>`;
             }
-        }
-
-        function setRunningState(running) {
-            isRunning = running;
-            document.getElementById('startBtn').disabled = running;
-            document.getElementById('stopBtn').disabled = !running;
-            if (running) {
-                document.getElementById('mainPanel').classList.add('scanning');
-            } else {
-                document.getElementById('mainPanel').classList.remove('scanning');
-            }
-        }
-
-        function log(msg, type = 'info') {
-            const term = document.getElementById('terminal');
-            const div = document.createElement('div');
-            div.className = 'log-entry';
-            const time = new Date().toLocaleTimeString();
-            div.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-${type}">${msg}</span>`;
-            term.appendChild(div);
-            term.scrollTop = term.scrollHeight;
-        }
-        
-        async function checkHealth() {
-            try {
-                await fetch('/health');
-                document.getElementById('connStatus').classList.add('active');
-                document.getElementById('connText').innerText = "SYSTEM READY";
-            } catch (e) { console.error(e); }
         }
     </script>
 </body>
