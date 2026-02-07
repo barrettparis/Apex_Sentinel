@@ -2721,6 +2721,147 @@
             transition: width 0.3s ease;
         }
 
+        /* Bottom Status Bar */
+        .status-bar {
+            position: fixed;
+            bottom: 0;
+            left: 280px;
+            right: 320px;
+            height: 50px;
+            background-color: #0a0e27;
+            border-top: 1px solid #1e293b;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            z-index: 100;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.2);
+            transition: left 0.3s ease, right 0.3s ease;
+        }
+
+        .sidebar.collapsed ~ .status-bar {
+            left: 60px;
+        }
+
+        .right-sidebar.collapsed ~ .status-bar {
+            right: 0;
+        }
+
+        .status-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex: 1;
+        }
+
+        .scan-phase {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot-pulse {
+            width: 8px;
+            height: 8px;
+            background-color: #00f0ff;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-text {
+            font-size: 13px;
+            color: white;
+            font-weight: 500;
+        }
+
+        .progress-section {
+            flex: 1;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #9ca3af;
+        }
+
+        .progress-bar-bg {
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00f0ff, #a855f7);
+            border-radius: 3px;
+            width: 73%;
+            transition: width 0.2s ease;
+        }
+
+        .status-center {
+            display: flex;
+            gap: 24px;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .stat-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+            margin-left: 4px;
+        }
+
+        .status-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-left: auto;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background-color: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 6px;
+        }
+
+        .conn-dot {
+            width: 6px;
+            height: 6px;
+            background-color: #10b981;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .conn-text {
+            font-size: 12px;
+            color: #10b981;
+            font-weight: 500;
+        }
+
+        .version-info {
+            font-size: 11px;
+            color: #6b7280;
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -4370,6 +4511,49 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
         </div>
     </aside>
 
+    <!-- Bottom Status Bar -->
+    <div class="status-bar" id="status-bar">
+        <div class="status-left">
+            <div class="scan-phase">
+                <div class="status-dot-pulse"></div>
+                <span class="status-text">Scanning...</span>
+            </div>
+            <div class="progress-section">
+                <div class="progress-label">
+                    <span>Port Scanning</span>
+                    <span>73%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill"></div>
+                </div>
+            </div>
+        </div>
+        <div class="status-center">
+            <div class="stat-item">
+                <i data-lucide="clock" width="16" height="16" style="color: #00f0ff;"></i>
+                <span class="stat-label">Time:</span>
+                <span class="stat-value">14:32</span>
+            </div>
+            <div class="stat-item">
+                <i data-lucide="zap" width="16" height="16" style="color: #00f0ff;"></i>
+                <span class="stat-label">Speed:</span>
+                <span class="stat-value">127/s</span>
+            </div>
+            <div class="stat-item">
+                <i data-lucide="target" width="16" height="16" style="color: #00f0ff;"></i>
+                <span class="stat-label">Found:</span>
+                <span class="stat-value">47</span>
+            </div>
+        </div>
+        <div class="status-right">
+            <div class="connection-status">
+                <div class="conn-dot"></div>
+                <span class="conn-text">Connected</span>
+            </div>
+            <span class="version-info">v2.1.0</span>
+        </div>
+    </div>
+
     <!-- Tooltip Element -->
     <div id="tooltip" class="tooltip"></div>
 
@@ -4499,15 +4683,20 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             // Handle Right Sidebar Visibility
             const rightSidebar = document.getElementById('right-sidebar');
             const mainContent = document.getElementById('main-content');
+            const statusBar = document.getElementById('status-bar');
             
             if (tabId === 'ai-chat') {
                 rightSidebar.style.display = 'none';
                 mainContent.classList.remove('with-right-sidebar');
+                statusBar.style.right = '0'; // Extend status bar to edge
             } else {
                 rightSidebar.style.display = 'flex';
                 // Only add margin if sidebar is not collapsed
                 if (!rightSidebar.classList.contains('collapsed')) {
                     mainContent.classList.add('with-right-sidebar');
+                    statusBar.style.right = '320px';
+                } else {
+                    statusBar.style.right = '0';
                 }
             }
         }
@@ -4517,15 +4706,18 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             const sidebar = document.getElementById('right-sidebar');
             const icon = document.getElementById('right-collapse-icon');
             const mainContent = document.getElementById('main-content');
+            const statusBar = document.getElementById('status-bar');
             
             sidebar.classList.toggle('collapsed');
             
             if (sidebar.classList.contains('collapsed')) {
                 icon.setAttribute('data-lucide', 'chevron-left');
                 mainContent.classList.remove('with-right-sidebar');
+                statusBar.style.right = '0';
             } else {
                 icon.setAttribute('data-lucide', 'chevron-right');
                 mainContent.classList.add('with-right-sidebar');
+                statusBar.style.right = '320px';
             }
             lucide.createIcons();
         }
