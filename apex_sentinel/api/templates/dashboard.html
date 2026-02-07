@@ -1368,6 +1368,213 @@
             cursor: not-allowed;
         }
 
+        /* Vulnerabilities Tab Styles */
+        .vuln-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .vuln-summary-card {
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .vuln-summary-icon {
+            margin-bottom: 12px;
+        }
+
+        .vuln-summary-number {
+            font-size: 32px;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 4px;
+        }
+
+        .vuln-summary-label {
+            font-size: 12px;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .cve-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(500px, 1fr));
+            gap: 20px;
+        }
+
+        .cve-card {
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .cve-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(0, 240, 255, 0.15);
+            border-color: #00f0ff;
+        }
+
+        .cve-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .cve-id {
+            font-size: 18px;
+            font-weight: 700;
+            color: #00f0ff;
+            margin-bottom: 8px;
+            font-family: monospace;
+            display: block;
+        }
+
+        .cve-date {
+            font-size: 12px;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cvss-badge {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .cvss-score-text {
+            font-size: 24px;
+            font-weight: 700;
+            color: white;
+        }
+
+        .cvss-label {
+            font-size: 9px;
+            color: #9ca3af;
+            text-transform: uppercase;
+        }
+
+        .cve-desc {
+            font-size: 14px;
+            color: #e5e7eb;
+            line-height: 1.6;
+            margin-bottom: 16px;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .cve-tags {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .cve-tag {
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .exploit-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            padding: 10px 12px;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            border-left: 3px solid;
+        }
+
+        .exploit-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: white;
+        }
+
+        .affected-systems {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cve-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .cve-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .cve-btn {
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .cve-btn-details {
+            background-color: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            color: #00f0ff;
+        }
+
+        .cve-btn-details:hover {
+            background-color: rgba(0, 240, 255, 0.2);
+        }
+
+        .cve-btn-exploit {
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+        }
+
+        .cve-btn-exploit:hover {
+            background-color: rgba(239, 68, 68, 0.2);
+        }
+
+        .patch-badge {
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -2379,10 +2586,250 @@
                 </div>
             </div>
 
-            <!-- Other Tabs (Placeholders) -->
+            <!-- Vulnerabilities Tab -->
             <div id="vulnerabilities" class="tab-pane">
-                <h2 style="color: white;">Vulnerabilities</h2>
+                <!-- Summary Stats -->
+                <div class="vuln-summary-grid">
+                    <div class="vuln-summary-card">
+                        <i data-lucide="database" class="vuln-summary-icon" width="28" height="28" style="color: #00f0ff;"></i>
+                        <span class="vuln-summary-number">23</span>
+                        <span class="vuln-summary-label">Total CVEs</span>
+                    </div>
+                    <div class="vuln-summary-card">
+                        <i data-lucide="alert-circle" class="vuln-summary-icon" width="28" height="28" style="color: #ef4444;"></i>
+                        <span class="vuln-summary-number">5</span>
+                        <span class="vuln-summary-label">Critical</span>
+                    </div>
+                    <div class="vuln-summary-card">
+                        <i data-lucide="zap" class="vuln-summary-icon" width="28" height="28" style="color: #f59e0b;"></i>
+                        <span class="vuln-summary-number">12</span>
+                        <span class="vuln-summary-label">Exploitable</span>
+                    </div>
+                    <div class="vuln-summary-card">
+                        <i data-lucide="shield" class="vuln-summary-icon" width="28" height="28" style="color: #10b981;"></i>
+                        <span class="vuln-summary-number">8</span>
+                        <span class="vuln-summary-label">Patched</span>
+                    </div>
+                    <div class="vuln-summary-card">
+                        <i data-lucide="trending-up" class="vuln-summary-icon" width="28" height="28" style="color: #a855f7;"></i>
+                        <span class="vuln-summary-number">7.8</span>
+                        <span class="vuln-summary-label">Avg CVSS Score</span>
+                    </div>
+                </div>
+
+                <!-- CVE Cards Grid -->
+                <div class="cve-grid">
+                    <!-- Card 1 -->
+                    <div class="cve-card">
+                        <div class="cve-top">
+                            <div>
+                                <span class="cve-id">CVE-2024-3094</span>
+                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Mar 29, 2024</span>
+                            </div>
+                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
+                                <span class="cvss-score-text">10.0</span>
+                                <span class="cvss-label">Critical</span>
+                            </div>
+                        </div>
+                        <p class="cve-desc">Malicious code in xz-utils upstream tarballs allows unauthorized remote access via SSH.</p>
+                        <div class="cve-tags">
+                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Backdoor</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">RCE</span>
+                        </div>
+                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
+                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
+                            <span class="exploit-text">Public Exploit Available</span>
+                        </div>
+                        <div class="affected-systems">
+                            <i data-lucide="server" width="14" height="14"></i>
+                            <span>Affects: XZ Utils 5.6.0, 5.6.1</span>
+                        </div>
+                        <div class="cve-footer">
+                            <div class="cve-actions">
+                                <button class="cve-btn cve-btn-details">View Details</button>
+                                <button class="cve-btn cve-btn-exploit">View PoC</button>
+                            </div>
+                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="cve-card">
+                        <div class="cve-top">
+                            <div>
+                                <span class="cve-id">CVE-2023-44487</span>
+                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Oct 10, 2023</span>
+                            </div>
+                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(245,158,11,0.2), transparent); border: 3px solid #f59e0b;">
+                                <span class="cvss-score-text">7.5</span>
+                                <span class="cvss-label">High</span>
+                            </div>
+                        </div>
+                        <p class="cve-desc">HTTP/2 protocol allows DoS via rapid stream reset requests (Rapid Reset Attack).</p>
+                        <div class="cve-tags">
+                            <span class="cve-tag" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3);">High</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">DoS</span>
+                        </div>
+                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
+                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
+                            <span class="exploit-text">Public Exploit Available</span>
+                        </div>
+                        <div class="affected-systems">
+                            <i data-lucide="server" width="14" height="14"></i>
+                            <span>Affects: Multiple HTTP/2 implementations</span>
+                        </div>
+                        <div class="cve-footer">
+                            <div class="cve-actions">
+                                <button class="cve-btn cve-btn-details">View Details</button>
+                                <button class="cve-btn cve-btn-exploit">View PoC</button>
+                            </div>
+                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 3 -->
+                    <div class="cve-card">
+                        <div class="cve-top">
+                            <div>
+                                <span class="cve-id">CVE-2023-4863</span>
+                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Sep 25, 2023</span>
+                            </div>
+                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
+                                <span class="cvss-score-text">9.8</span>
+                                <span class="cvss-label">Critical</span>
+                            </div>
+                        </div>
+                        <p class="cve-desc">Heap buffer overflow in WebP image processing in Chrome allows RCE via crafted image.</p>
+                        <div class="cve-tags">
+                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Memory Corruption</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">RCE</span>
+                        </div>
+                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
+                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
+                            <span class="exploit-text">Public Exploit Available</span>
+                        </div>
+                        <div class="affected-systems">
+                            <i data-lucide="server" width="14" height="14"></i>
+                            <span>Affects: Chrome < 116.0.5845.187</span>
+                        </div>
+                        <div class="cve-footer">
+                            <div class="cve-actions">
+                                <button class="cve-btn cve-btn-details">View Details</button>
+                                <button class="cve-btn cve-btn-exploit">View PoC</button>
+                            </div>
+                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 4 -->
+                    <div class="cve-card">
+                        <div class="cve-top">
+                            <div>
+                                <span class="cve-id">CVE-2023-38545</span>
+                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Oct 11, 2023</span>
+                            </div>
+                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(245,158,11,0.2), transparent); border: 3px solid #f59e0b;">
+                                <span class="cvss-score-text">7.5</span>
+                                <span class="cvss-label">High</span>
+                            </div>
+                        </div>
+                        <p class="cve-desc">Heap overflow in SOCKS5 proxy handshake in libcurl.</p>
+                        <div class="cve-tags">
+                            <span class="cve-tag" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3);">High</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Memory Corruption</span>
+                        </div>
+                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
+                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
+                            <span class="exploit-text">PoC Available</span>
+                        </div>
+                        <div class="affected-systems">
+                            <i data-lucide="server" width="14" height="14"></i>
+                            <span>Affects: cURL 7.69.0 to 8.3.0</span>
+                        </div>
+                        <div class="cve-footer">
+                            <div class="cve-actions">
+                                <button class="cve-btn cve-btn-details">View Details</button>
+                                <button class="cve-btn cve-btn-exploit">View PoC</button>
+                            </div>
+                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 5 -->
+                    <div class="cve-card">
+                        <div class="cve-top">
+                            <div>
+                                <span class="cve-id">CVE-2023-22527</span>
+                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Jan 16, 2024</span>
+                            </div>
+                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
+                                <span class="cvss-score-text">10.0</span>
+                                <span class="cvss-label">Critical</span>
+                            </div>
+                        </div>
+                        <p class="cve-desc">Template injection leading to remote code execution in Atlassian Confluence.</p>
+                        <div class="cve-tags">
+                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">RCE</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Template Injection</span>
+                        </div>
+                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
+                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
+                            <span class="exploit-text">Public Exploit Available</span>
+                        </div>
+                        <div class="affected-systems">
+                            <i data-lucide="server" width="14" height="14"></i>
+                            <span>Affects: Confluence 8.0.x to 8.5.3</span>
+                        </div>
+                        <div class="cve-footer">
+                            <div class="cve-actions">
+                                <button class="cve-btn cve-btn-details">View Details</button>
+                                <button class="cve-btn cve-btn-exploit">View PoC</button>
+                            </div>
+                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
+                        </div>
+                    </div>
+
+                    <!-- Card 6 -->
+                    <div class="cve-card">
+                        <div class="cve-top">
+                            <div>
+                                <span class="cve-id">CVE-2023-20198</span>
+                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Oct 16, 2023</span>
+                            </div>
+                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
+                                <span class="cvss-score-text">10.0</span>
+                                <span class="cvss-label">Critical</span>
+                            </div>
+                        </div>
+                        <p class="cve-desc">Privilege escalation in web UI allows unauthorized admin access in Cisco IOS XE.</p>
+                        <div class="cve-tags">
+                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Auth Bypass</span>
+                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Privilege Escalation</span>
+                        </div>
+                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
+                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
+                            <span class="exploit-text">Public Exploit Available</span>
+                        </div>
+                        <div class="affected-systems">
+                            <i data-lucide="server" width="14" height="14"></i>
+                            <span>Affects: Cisco IOS XE</span>
+                        </div>
+                        <div class="cve-footer">
+                            <div class="cve-actions">
+                                <button class="cve-btn cve-btn-details">View Details</button>
+                                <button class="cve-btn cve-btn-exploit">View PoC</button>
+                            </div>
+                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Other Tabs (Placeholders) -->
             <div id="live-logs" class="tab-pane">
                 <h2 style="color: white;">Live Logs</h2>
             </div>
