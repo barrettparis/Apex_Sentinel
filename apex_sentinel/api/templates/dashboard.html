@@ -19,6 +19,8 @@
             height: 100vh;
             overflow: hidden;
             color: white;
+            display: flex;
+            flex-direction: column;
         }
 
         /* Navigation Bar */
@@ -268,6 +270,249 @@
             border-radius: 50%;
         }
 
+        /* Sidebar Styles */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 80px;
+            width: 280px;
+            height: calc(100vh - 80px);
+            background-color: #0a0e27;
+            border-right: 1px solid #1e293b;
+            overflow-y: auto;
+            z-index: 100;
+            box-shadow: 4px 0 6px rgba(0,0,0,0.3);
+            transition: width 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.collapsed {
+            width: 60px;
+        }
+
+        .sidebar-header {
+            height: 60px;
+            padding: 20px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            white-space: nowrap;
+            overflow: hidden;
+            transition: opacity 0.2s;
+        }
+
+        .sidebar.collapsed .sidebar-title {
+            opacity: 0;
+            width: 0;
+            padding: 0;
+        }
+
+        .collapse-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #9ca3af;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .collapse-btn:hover {
+            color: #00f0ff;
+        }
+
+        /* Accordion Categories */
+        .category-header {
+            height: 48px;
+            padding: 12px 20px;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: background-color 0.2s;
+        }
+
+        .category-header:hover {
+            background-color: rgba(0, 240, 255, 0.05);
+        }
+
+        .category-left {
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .category-icon {
+            color: #00f0ff;
+            flex-shrink: 0;
+        }
+
+        .category-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+            margin-left: 12px;
+            white-space: nowrap;
+            transition: opacity 0.2s;
+        }
+
+        .sidebar.collapsed .category-text {
+            opacity: 0;
+            width: 0;
+            margin: 0;
+        }
+
+        .expand-icon {
+            color: #9ca3af;
+            transition: transform 0.3s;
+        }
+
+        .sidebar.collapsed .expand-icon {
+            display: none;
+        }
+
+        .category-header.active .expand-icon {
+            transform: rotate(180deg);
+        }
+
+        .category-content {
+            background-color: rgba(0, 0, 0, 0.2);
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+
+        .category-content.open {
+            max-height: 500px; /* Arbitrary large height */
+            padding: 8px 0;
+        }
+
+        .sidebar.collapsed .category-content {
+            display: none;
+        }
+
+        /* Tool Items */
+        .tool-item {
+            height: 40px;
+            padding: 8px 20px 8px 48px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            position: relative;
+            transition: background-color 0.2s;
+        }
+
+        .sidebar.collapsed .tool-item {
+            padding: 8px 20px;
+            justify-content: center;
+        }
+
+        .tool-item:hover {
+            background-color: rgba(0, 240, 255, 0.1);
+        }
+
+        .tool-left {
+            display: flex;
+            align-items: center;
+        }
+
+        .custom-checkbox {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #475569;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        .custom-checkbox.checked {
+            background-color: #00f0ff;
+            border-color: #00f0ff;
+        }
+
+        .custom-checkbox svg {
+            display: none;
+            color: white;
+            width: 12px;
+            height: 12px;
+        }
+
+        .custom-checkbox.checked svg {
+            display: block;
+        }
+
+        .tool-name {
+            font-size: 13px;
+            color: #e5e7eb;
+            margin-left: 12px;
+            white-space: nowrap;
+        }
+
+        .tool-settings {
+            color: #6b7280;
+            opacity: 0;
+            transition: opacity 0.2s, color 0.2s;
+        }
+
+        .tool-item:hover .tool-settings {
+            opacity: 1;
+        }
+
+        .tool-settings:hover {
+            color: #00f0ff;
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: fixed;
+            left: 290px; /* Sidebar width + 10px */
+            background-color: #1e293b;
+            border: 1px solid #00f0ff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: white;
+            z-index: 1000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .tooltip::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: -5px;
+            margin-top: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: transparent #00f0ff transparent transparent;
+        }
+
+        .sidebar.collapsed .tooltip {
+            left: 70px;
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -322,7 +567,6 @@
 
         <!-- Right Icons -->
         <div class="right-section">
-            <span style="margin-right: 16px; color: #9ca3af; font-size: 14px;">Hey, Operator</span>
             <button class="icon-btn icon-settings">
                 <i data-lucide="settings" width="24" height="24"></i>
             </button>
@@ -335,6 +579,152 @@
             </button>
         </div>
     </nav>
+
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <span class="sidebar-title">Attack Tools</span>
+            <button class="collapse-btn" onclick="toggleSidebar()">
+                <i data-lucide="chevron-left" id="collapse-icon"></i>
+            </button>
+        </div>
+
+        <!-- 1. Reconnaissance -->
+        <div class="category-section">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="search" class="category-icon" width="18" height="18"></i>
+                    <span class="category-text">Reconnaissance</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content">
+                <!-- Port Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Scan target for open ports and services')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Port Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- DNS Enumeration -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Discover DNS records and configurations')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">DNS Enumeration</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Subdomain Finder -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Enumerate subdomains of target domain')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Subdomain Finder</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- WHOIS Lookup -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Retrieve domain registration information')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">WHOIS Lookup</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- SSL/TLS Analyzer -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Analyze SSL/TLS certificate and configuration')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">SSL/TLS Analyzer</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Technology Detection -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Identify technologies used by target')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Technology Detection</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Vulnerability Analysis -->
+        <div class="category-section">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="shield-alert" class="category-icon" width="18" height="18"></i>
+                    <span class="category-text">Vulnerability Analysis</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content"></div>
+        </div>
+
+        <!-- 3. Web Attacks -->
+        <div class="category-section">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="globe" class="category-icon" width="18" height="18"></i>
+                    <span class="category-text">Web Attacks</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content"></div>
+        </div>
+
+        <!-- 4. Exploitation -->
+        <div class="category-section">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="zap" class="category-icon" width="18" height="18"></i>
+                    <span class="category-text">Exploitation</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content"></div>
+        </div>
+
+        <!-- 5. Post-Exploitation -->
+        <div class="category-section">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="terminal" class="category-icon" width="18" height="18"></i>
+                    <span class="category-text">Post-Exploitation</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content"></div>
+        </div>
+
+        <!-- 6. Reporting -->
+        <div class="category-section">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="file-text" class="category-icon" width="18" height="18"></i>
+                    <span class="category-text">Reporting</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content"></div>
+        </div>
+    </aside>
+
+    <!-- Tooltip Element -->
+    <div id="tooltip" class="tooltip"></div>
 
     <script>
         // Initialize Lucide Icons
@@ -371,6 +761,59 @@
                     }
                 }
             }
+        }
+
+        // Sidebar Logic
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const icon = document.getElementById('collapse-icon');
+            sidebar.classList.toggle('collapsed');
+            
+            if (sidebar.classList.contains('collapsed')) {
+                icon.setAttribute('data-lucide', 'chevron-right');
+            } else {
+                icon.setAttribute('data-lucide', 'chevron-left');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleCategory(header) {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar.classList.contains('collapsed')) {
+                toggleSidebar(); // Auto expand if clicking category in collapsed mode
+            }
+            
+            header.classList.toggle('active');
+            const content = header.nextElementSibling;
+            content.classList.toggle('open');
+            
+            // Update icon
+            const icon = header.querySelector('.expand-icon');
+            // Rotation is handled by CSS based on .active class
+        }
+
+        function toggleCheckbox(el, event) {
+            event.stopPropagation();
+            el.classList.toggle('checked');
+        }
+
+        // Tooltip Logic
+        let tooltipTimeout;
+        const tooltipEl = document.getElementById('tooltip');
+
+        function showTooltip(element, text) {
+            tooltipTimeout = setTimeout(() => {
+                const rect = element.getBoundingClientRect();
+                tooltipEl.innerText = text;
+                tooltipEl.style.top = (rect.top + (rect.height / 2) - 15) + 'px';
+                // Left position handled by CSS class, but we can adjust if needed
+                tooltipEl.style.opacity = '1';
+            }, 500);
+        }
+
+        function hideTooltip() {
+            clearTimeout(tooltipTimeout);
+            tooltipEl.style.opacity = '0';
         }
     </script>
 </body>
