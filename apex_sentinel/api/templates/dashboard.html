@@ -662,16 +662,67 @@
             </div>
         </div>
 
-        <!-- 2. Vulnerability Analysis -->
+        <!-- 2. Vulnerability Scanners -->
         <div class="category-section">
             <div class="category-header" onclick="toggleCategory(this)">
                 <div class="category-left">
-                    <i data-lucide="shield-alert" class="category-icon" width="18" height="18"></i>
-                    <span class="category-text">Vulnerability Analysis</span>
+                    <i data-lucide="shield" class="category-icon" width="18" height="18" style="color: #f59e0b;"></i>
+                    <span class="category-text">Vulnerability Scanners</span>
                 </div>
                 <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
             </div>
-            <div class="category-content"></div>
+            <div class="category-content">
+                <!-- CVE Database Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Scan for known CVE vulnerabilities')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">CVE Database Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Web App Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Comprehensive web application security scan')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Web App Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Network Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Scan network infrastructure for weaknesses')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Network Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- API Security Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test API endpoints for security issues')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">API Security Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Configuration Analyzer -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Analyze server and application configurations')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Configuration Analyzer</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+            </div>
         </div>
 
         <!-- 3. Web Attacks -->
