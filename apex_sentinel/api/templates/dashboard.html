@@ -881,16 +881,57 @@
             </div>
         </div>
 
-        <!-- 5. Post-Exploitation -->
+        <!-- 5. Network Attacks -->
         <div class="category-section">
             <div class="category-header" onclick="toggleCategory(this)">
                 <div class="category-left">
-                    <i data-lucide="terminal" class="category-icon" width="18" height="18"></i>
-                    <span class="category-text">Post-Exploitation</span>
+                    <i data-lucide="wifi" class="category-icon" width="18" height="18" style="color: #eab308;"></i>
+                    <span class="category-text">Network Attacks</span>
                 </div>
                 <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
             </div>
-            <div class="category-content"></div>
+            <div class="category-content">
+                <!-- Man-in-the-Middle -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test for MITM vulnerabilities')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Man-in-the-Middle</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- ARP Spoofing -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'ARP cache poisoning attacks')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">ARP Spoofing</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- DNS Poisoning -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'DNS cache poisoning tests')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">DNS Poisoning</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- DoS Tester -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test Denial of Service resilience')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">DoS Tester</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+            </div>
         </div>
 
         <!-- 6. Reporting -->
