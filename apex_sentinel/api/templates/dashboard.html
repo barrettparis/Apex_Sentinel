@@ -652,7 +652,7 @@
             min-height: calc(100vh - 80px);
             background-color: #0f172a;
             position: relative;
-            transition: margin-left 0.3s ease;
+            transition: margin-left 0.3s ease, margin-right 0.3s ease;
         }
 
         .sidebar.collapsed ~ .main-content {
@@ -2407,6 +2407,320 @@
             border-color: #00f0ff;
         }
 
+        /* Right Sidebar Styles */
+        .right-sidebar {
+            position: fixed;
+            right: 0;
+            top: 80px;
+            width: 320px;
+            height: calc(100vh - 80px);
+            background-color: #0a0e27;
+            border-left: 1px solid #1e293b;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -4px 0 6px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease;
+        }
+
+        .right-sidebar.collapsed {
+            transform: translateX(320px);
+        }
+
+        .main-content.with-right-sidebar {
+            margin-right: 320px;
+        }
+
+        .right-sidebar-header {
+            height: 60px;
+            padding: 16px 20px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .right-sidebar-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .right-collapse-btn {
+            width: 32px;
+            height: 32px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #9ca3af;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .right-collapse-btn:hover {
+            background-color: rgba(0, 240, 255, 0.1);
+            color: #00f0ff;
+        }
+
+        .right-sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .section-header {
+            font-size: 13px;
+            font-weight: 600;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Live Stats */
+        .stats-mini-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .stat-mini-card {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-mini-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #00f0ff;
+        }
+
+        .stat-mini-label {
+            font-size: 11px;
+            color: #9ca3af;
+            text-transform: uppercase;
+        }
+
+        /* Critical Findings */
+        .findings-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .finding-card {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), transparent);
+            border-left: 3px solid #ef4444;
+            border-radius: 0 8px 8px 0;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .finding-card:hover {
+            transform: translateX(-4px);
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15), transparent);
+        }
+
+        .finding-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .finding-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: #6b7280;
+        }
+
+        .cvss-mini-badge {
+            padding: 2px 6px;
+            background-color: rgba(239, 68, 68, 0.2);
+            border-radius: 4px;
+            color: #ef4444;
+            font-weight: 600;
+        }
+
+        .finding-location {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        /* AI Recommendations */
+        .recommendations-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .rec-card {
+            background-color: rgba(168, 85, 247, 0.05);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+            border-radius: 8px;
+            padding: 14px;
+            position: relative;
+        }
+
+        .rec-priority {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 4px 8px;
+            background-color: rgba(239, 68, 68, 0.2);
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #ef4444;
+            text-transform: uppercase;
+        }
+
+        .rec-priority.medium {
+            background-color: rgba(234, 179, 8, 0.2);
+            color: #eab308;
+        }
+
+        .rec-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 8px;
+            padding-right: 60px;
+        }
+
+        .rec-desc {
+            font-size: 12px;
+            color: #9ca3af;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+
+        .rec-action-btn {
+            width: 100%;
+            height: 32px;
+            background-color: rgba(168, 85, 247, 0.15);
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            border-radius: 6px;
+            color: #a855f7;
+            font-size: 12px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .rec-action-btn:hover {
+            background-color: rgba(168, 85, 247, 0.2);
+            transform: translateY(-1px);
+        }
+
+        /* Quick Actions */
+        .quick-actions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .quick-action-btn {
+            height: 42px;
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+            color: white;
+        }
+
+        .quick-action-btn:hover {
+            background-color: rgba(0, 240, 255, 0.1);
+            border-color: rgba(0, 240, 255, 0.3);
+            transform: translateX(4px);
+        }
+
+        .quick-action-text {
+            font-size: 13px;
+            font-weight: 500;
+            flex: 1;
+            text-align: left;
+        }
+
+        /* System Resources */
+        .resources-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .resource-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .resource-label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .resource-name {
+            font-size: 12px;
+            color: #9ca3af;
+            font-weight: 500;
+        }
+
+        .resource-value {
+            font-size: 14px;
+            font-weight: 700;
+            color: white;
+        }
+
+        .resource-bar-bg {
+            height: 8px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .resource-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -2863,7 +3177,7 @@
     </aside>
 
     <!-- Main Content Area -->
-    <main class="main-content">
+    <main class="main-content with-right-sidebar" id="main-content">
         <!-- Tab Navigation -->
         <div class="tab-bar">
             <button class="tab-btn active" onclick="switchTab('dashboard')">
@@ -3661,258 +3975,6 @@
                 </div>
             </div>
 
-            <!-- Live Logs Tab -->
-            <div id="live-logs" class="tab-pane">
-                <!-- Top Control Bar -->
-                <div class="logs-controls-bar">
-                    <div class="logs-controls-left">
-                        <div class="auto-scroll-toggle" onclick="toggleAutoScroll()">
-                            <div class="toggle-switch active" id="auto-scroll-switch">
-                                <div class="toggle-knob"></div>
-                            </div>
-                            <span class="toggle-label">Auto-scroll</span>
-                        </div>
-                        <div class="log-level-filter">
-                            <button class="filter-btn active" data-level="all" onclick="filterLogs('all')">All</button>
-                            <button class="filter-btn" data-level="info" onclick="filterLogs('info')">Info</button>
-                            <button class="filter-btn" data-level="warning" onclick="filterLogs('warning')">Warning</button>
-                            <button class="filter-btn" data-level="error" onclick="filterLogs('error')">Error</button>
-                            <button class="filter-btn" data-level="success" onclick="filterLogs('success')">Success</button>
-                        </div>
-                    </div>
-                    <div class="logs-actions-right">
-                        <div class="search-container">
-                            <i data-lucide="search" class="search-icon" width="18" height="18"></i>
-                            <input type="text" class="search-input" placeholder="Search logs..." style="width: 250px;">
-                        </div>
-                        <button class="clear-logs-btn" onclick="clearLogs()">
-                            <i data-lucide="trash-2" width="16" height="16"></i>
-                            Clear Logs
-                        </button>
-                        <button class="action-btn">
-                            <i data-lucide="download" width="16" height="16"></i>
-                            Export
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Terminal Container -->
-                <div class="terminal-container" id="terminal-container">
-                    <div class="terminal-header">
-                        <div class="traffic-light" style="background-color: #ef4444;"></div>
-                        <div class="traffic-light" style="background-color: #eab308;"></div>
-                        <div class="traffic-light" style="background-color: #10b981;"></div>
-                        <span class="terminal-title">apex-sentinel@pentest:~$</span>
-                    </div>
-                    <div class="logs-content" id="logs-content">
-                        <!-- Logs will be injected here via JS, adding initial examples -->
-                    </div>
-                </div>
-            </div>
-
-            <!-- Reports Tab -->
-            <div id="reports" class="tab-pane">
-                <!-- Report Controls -->
-                <div class="reports-controls-bar">
-                    <div class="reports-controls-left">
-                        <div class="report-type-dropdown">
-                            <span>Executive Summary</span>
-                            <i data-lucide="chevron-down" width="16" height="16"></i>
-                        </div>
-                        <div class="format-selector">
-                            <button class="format-btn active">PDF</button>
-                            <button class="format-btn">HTML</button>
-                            <button class="format-btn">JSON</button>
-                        </div>
-                        <button class="generate-report-btn">
-                            <i data-lucide="file-plus" width="16" height="16"></i>
-                            Generate New Report
-                        </button>
-                    </div>
-                    <div class="search-container">
-                        <i data-lucide="search" class="search-icon" width="18" height="18"></i>
-                        <input type="text" class="search-input" placeholder="Search reports..." style="width: 250px;">
-                    </div>
-                </div>
-
-                <!-- Reports Grid -->
-                <div class="reports-grid">
-                    <!-- Card 1 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="file-text" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn">
-                                <i data-lucide="more-vertical" width="20" height="20"></i>
-                            </button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">Executive Summary - Q1 2024</span>
-                            <span class="report-date">Generated on Feb 07, 2024</span>
-                            <div class="report-tags">
-                                <span class="report-tag">PDF</span>
-                                <span class="report-tag">1.2 MB</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i>
-                                Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Card 2 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="file-code" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn">
-                                <i data-lucide="more-vertical" width="20" height="20"></i>
-                            </button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">Technical Vulnerability Assessment</span>
-                            <span class="report-date">Generated on Feb 06, 2024</span>
-                            <div class="report-tags">
-                                <span class="report-tag">HTML</span>
-                                <span class="report-tag">4.5 MB</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i>
-                                Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Card 3 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="shield-check" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn">
-                                <i data-lucide="more-vertical" width="20" height="20"></i>
-                            </button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">Compliance Audit (PCI-DSS)</span>
-                            <span class="report-date">Generated on Jan 28, 2024</span>
-                            <div class="report-tags">
-                                <span class="report-tag">PDF</span>
-                                <span class="report-tag">3.1 MB</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i>
-                                Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Card 4 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="globe" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn">
-                                <i data-lucide="more-vertical" width="20" height="20"></i>
-                            </button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">External Attack Surface Map</span>
-                            <span class="report-date">Generated on Jan 15, 2024</span>
-                            <div class="report-tags">
-                                <span class="report-tag">JSON</span>
-                                <span class="report-tag">850 KB</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i>
-                                Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Card 5 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="alert-triangle" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn">
-                                <i data-lucide="more-vertical" width="20" height="20"></i>
-                            </button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">Incident Response Log</span>
-                            <span class="report-date">Generated on Dec 20, 2023</span>
-                            <div class="report-tags">
-                                <span class="report-tag">CSV</span>
-                                <span class="report-tag">156 KB</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i>
-                                Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Card 6 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="calendar" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn">
-                                <i data-lucide="more-vertical" width="20" height="20"></i>
-                            </button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">Monthly Security Overview - Dec 2023</span>
-                            <span class="report-date">Generated on Jan 01, 2024</span>
-                            <div class="report-tags">
-                                <span class="report-tag">PDF</span>
-                                <span class="report-tag">2.8 MB</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i>
-                                Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- AI Chat Tab -->
             <div id="ai-chat" class="tab-pane">
                 <div class="chat-interface-container">
@@ -4118,6 +4180,196 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
         </div>
     </main>
 
+    <!-- Right Sidebar -->
+    <aside class="right-sidebar" id="right-sidebar">
+        <div class="right-sidebar-header">
+            <span class="right-sidebar-title">Intelligence</span>
+            <button class="right-collapse-btn" onclick="toggleRightSidebar()">
+                <i data-lucide="chevron-right" id="right-collapse-icon"></i>
+            </button>
+        </div>
+        <div class="right-sidebar-content">
+            <!-- Section 1: Live Statistics -->
+            <div class="section-header">
+                <i data-lucide="activity" width="14" height="14"></i>
+                Live Statistics
+            </div>
+            <div class="stats-mini-grid">
+                <div class="stat-mini-card">
+                    <span class="stat-mini-value">1,247</span>
+                    <span class="stat-mini-label">Ports Scanned</span>
+                </div>
+                <div class="stat-mini-card">
+                    <span class="stat-mini-value">14:32</span>
+                    <span class="stat-mini-label">Time Elapsed</span>
+                </div>
+                <div class="stat-mini-card">
+                    <span class="stat-mini-value">127</span>
+                    <span class="stat-mini-label">Requests/sec</span>
+                </div>
+                <div class="stat-mini-card">
+                    <span class="stat-mini-value">8</span>
+                    <span class="stat-mini-label">Tools Active</span>
+                </div>
+            </div>
+
+            <!-- Section 2: Top Critical Findings -->
+            <div class="section-header">
+                <i data-lucide="alert-triangle" width="14" height="14"></i>
+                Critical Findings
+            </div>
+            <div class="findings-list">
+                <div class="finding-card">
+                    <div class="finding-title">SQL Injection in Login</div>
+                    <div class="finding-meta">
+                        <span class="cvss-mini-badge">9.8</span>
+                        <span class="finding-location">/api/login</span>
+                    </div>
+                </div>
+                <div class="finding-card">
+                    <div class="finding-title">RCE in File Upload</div>
+                    <div class="finding-meta">
+                        <span class="cvss-mini-badge">10.0</span>
+                        <span class="finding-location">/admin/upload</span>
+                    </div>
+                </div>
+                <div class="finding-card">
+                    <div class="finding-title">Auth Bypass</div>
+                    <div class="finding-meta">
+                        <span class="cvss-mini-badge">8.2</span>
+                        <span class="finding-location">/admin</span>
+                    </div>
+                </div>
+                <div class="finding-card">
+                    <div class="finding-title">XXE in XML Parser</div>
+                    <div class="finding-meta">
+                        <span class="cvss-mini-badge">9.1</span>
+                        <span class="finding-location">/api/xml</span>
+                    </div>
+                </div>
+                <div class="finding-card">
+                    <div class="finding-title">SSRF in Fetch API</div>
+                    <div class="finding-meta">
+                        <span class="cvss-mini-badge">8.7</span>
+                        <span class="finding-location">/api/fetch</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: AI Recommendations -->
+            <div class="section-header">
+                <i data-lucide="brain" width="14" height="14"></i>
+                AI Recommendations
+            </div>
+            <div class="recommendations-list">
+                <div class="rec-card">
+                    <span class="rec-priority">HIGH</span>
+                    <div class="rec-title">Test SQLi Exploitation</div>
+                    <p class="rec-desc">Based on the SQL injection found, attempt database enumeration to assess full impact</p>
+                    <button class="rec-action-btn">
+                        <i data-lucide="play" width="14" height="14"></i>
+                        Execute Test
+                    </button>
+                </div>
+                <div class="rec-card">
+                    <span class="rec-priority">HIGH</span>
+                    <div class="rec-title">Check Lateral Movement</div>
+                    <p class="rec-desc">Admin access gained. Test if attackers can pivot to internal systems</p>
+                    <button class="rec-action-btn">
+                        <i data-lucide="play" width="14" height="14"></i>
+                        Start Scan
+                    </button>
+                </div>
+                <div class="rec-card">
+                    <span class="rec-priority medium">MEDIUM</span>
+                    <div class="rec-title">Verify Patch Levels</div>
+                    <p class="rec-desc">Multiple outdated components detected. Verify patch availability</p>
+                    <button class="rec-action-btn">
+                        <i data-lucide="play" width="14" height="14"></i>
+                        Run Check
+                    </button>
+                </div>
+            </div>
+
+            <!-- Section 4: Quick Actions -->
+            <div class="section-header">
+                <i data-lucide="zap" width="14" height="14"></i>
+                Quick Actions
+            </div>
+            <div class="quick-actions-list">
+                <button class="quick-action-btn">
+                    <i data-lucide="download" width="18" height="18" style="color: #00f0ff;"></i>
+                    <span class="quick-action-text">Export All Results</span>
+                    <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
+                </button>
+                <button class="quick-action-btn">
+                    <i data-lucide="send" width="18" height="18" style="color: #00f0ff;"></i>
+                    <span class="quick-action-text">Email Report</span>
+                    <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
+                </button>
+                <button class="quick-action-btn">
+                    <i data-lucide="file-text" width="18" height="18" style="color: #00f0ff;"></i>
+                    <span class="quick-action-text">Generate PDF</span>
+                    <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
+                </button>
+                <button class="quick-action-btn">
+                    <i data-lucide="share-2" width="18" height="18" style="color: #00f0ff;"></i>
+                    <span class="quick-action-text">Share with Team</span>
+                    <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
+                </button>
+                <button class="quick-action-btn">
+                    <i data-lucide="rotate-cw" width="18" height="18" style="color: #00f0ff;"></i>
+                    <span class="quick-action-text">Re-run Full Scan</span>
+                    <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
+                </button>
+            </div>
+
+            <!-- Section 5: System Resources -->
+            <div class="section-header">
+                <i data-lucide="cpu" width="14" height="14"></i>
+                System Resources
+            </div>
+            <div class="resources-list">
+                <div class="resource-item">
+                    <div class="resource-label-row">
+                        <span class="resource-name">CPU Usage</span>
+                        <span class="resource-value">73%</span>
+                    </div>
+                    <div class="resource-bar-bg">
+                        <div class="resource-bar-fill" style="width: 73%; background: linear-gradient(90deg, #00f0ff, #0099ff);"></div>
+                    </div>
+                </div>
+                <div class="resource-item">
+                    <div class="resource-label-row">
+                        <span class="resource-name">Memory</span>
+                        <span class="resource-value">45%</span>
+                    </div>
+                    <div class="resource-bar-bg">
+                        <div class="resource-bar-fill" style="width: 45%; background: linear-gradient(90deg, #a855f7, #ec4899);"></div>
+                    </div>
+                </div>
+                <div class="resource-item">
+                    <div class="resource-label-row">
+                        <span class="resource-name">Network</span>
+                        <span class="resource-value">89%</span>
+                    </div>
+                    <div class="resource-bar-bg">
+                        <div class="resource-bar-fill" style="width: 89%; background: linear-gradient(90deg, #10b981, #00f0ff);"></div>
+                    </div>
+                </div>
+                <div class="resource-item">
+                    <div class="resource-label-row">
+                        <span class="resource-name">API Credits</span>
+                        <span class="resource-value">62%</span>
+                    </div>
+                    <div class="resource-bar-bg">
+                        <div class="resource-bar-fill" style="width: 62%; background: linear-gradient(90deg, #eab308, #f59e0b);"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
     <!-- Tooltip Element -->
     <div id="tooltip" class="tooltip"></div>
 
@@ -4243,6 +4495,39 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                 pane.classList.remove('active');
             });
             document.getElementById(tabId).classList.add('active');
+
+            // Handle Right Sidebar Visibility
+            const rightSidebar = document.getElementById('right-sidebar');
+            const mainContent = document.getElementById('main-content');
+            
+            if (tabId === 'ai-chat') {
+                rightSidebar.style.display = 'none';
+                mainContent.classList.remove('with-right-sidebar');
+            } else {
+                rightSidebar.style.display = 'flex';
+                // Only add margin if sidebar is not collapsed
+                if (!rightSidebar.classList.contains('collapsed')) {
+                    mainContent.classList.add('with-right-sidebar');
+                }
+            }
+        }
+
+        // Right Sidebar Logic
+        function toggleRightSidebar() {
+            const sidebar = document.getElementById('right-sidebar');
+            const icon = document.getElementById('right-collapse-icon');
+            const mainContent = document.getElementById('main-content');
+            
+            sidebar.classList.toggle('collapsed');
+            
+            if (sidebar.classList.contains('collapsed')) {
+                icon.setAttribute('data-lucide', 'chevron-left');
+                mainContent.classList.remove('with-right-sidebar');
+            } else {
+                icon.setAttribute('data-lucide', 'chevron-right');
+                mainContent.classList.add('with-right-sidebar');
+            }
+            lucide.createIcons();
         }
 
         // Live Logs Logic
