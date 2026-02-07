@@ -1025,6 +1025,349 @@
             margin-left: auto;
         }
 
+        /* Scan Results Tab Styles */
+        .filters-bar {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+            padding: 0 4px;
+        }
+
+        .filters-left {
+            display: flex;
+            gap: 12px;
+        }
+
+        .filter-dropdown {
+            height: 40px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 0 12px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .search-container {
+            position: relative;
+        }
+
+        .search-input {
+            width: 300px;
+            height: 40px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 0 12px 0 40px;
+            color: white;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            border: 2px solid #00f0ff;
+            box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6b7280;
+            pointer-events: none;
+        }
+
+        .actions-right {
+            display: flex;
+            gap: 12px;
+        }
+
+        .action-btn {
+            height: 40px;
+            padding: 0 16px;
+            background-color: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 8px;
+            color: #00f0ff;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .action-btn:hover {
+            background-color: rgba(0, 240, 255, 0.15);
+        }
+
+        /* Results Table */
+        .table-container {
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .table-header {
+            height: 56px;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid #1e293b;
+            display: grid;
+            grid-template-columns: 40px 120px 1fr 200px 120px 140px 100px;
+            align-items: center;
+            padding: 0 24px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .sortable-col {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.2s;
+        }
+
+        .sortable-col:hover {
+            color: white;
+        }
+
+        .table-row {
+            height: 72px;
+            display: grid;
+            grid-template-columns: 40px 120px 1fr 200px 120px 140px 100px;
+            align-items: center;
+            padding: 0 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            cursor: pointer;
+            transition: all 0.15s;
+            border-left: 3px solid transparent;
+        }
+
+        .table-row:hover {
+            background-color: rgba(0, 240, 255, 0.03);
+            border-left-color: #00f0ff;
+        }
+
+        .severity-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            width: fit-content;
+        }
+
+        .severity-critical {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .severity-high {
+            background-color: rgba(245, 158, 11, 0.15);
+            color: #f59e0b;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .severity-medium {
+            background-color: rgba(234, 179, 8, 0.15);
+            color: #eab308;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+        }
+
+        .severity-low {
+            background-color: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .vuln-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: white;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .vuln-subtitle {
+            font-size: 12px;
+            color: #9ca3af;
+            display: block;
+        }
+
+        .location-tag {
+            font-family: monospace;
+            font-size: 12px;
+            color: #00f0ff;
+            background-color: rgba(0, 240, 255, 0.05);
+            padding: 4px 8px;
+            border-radius: 4px;
+            width: fit-content;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+
+        .cvss-score {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .score-num {
+            font-size: 18px;
+            font-weight: 700;
+            color: white;
+        }
+
+        .score-bar-bg {
+            width: 40px;
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .score-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            width: fit-content;
+            text-align: center;
+        }
+
+        .status-new {
+            background-color: rgba(236, 72, 153, 0.15);
+            color: #ec4899;
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            animation: pulse 2s infinite;
+        }
+
+        .status-confirmed {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .status-progress {
+            background-color: rgba(234, 179, 8, 0.15);
+            color: #eab308;
+            border: 1px solid rgba(234, 179, 8, 0.3);
+        }
+
+        .status-resolved {
+            background-color: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .row-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .row-action-btn {
+            width: 32px;
+            height: 32px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: #9ca3af;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .row-action-btn:hover {
+            background-color: rgba(0, 240, 255, 0.1);
+            color: #00f0ff;
+        }
+
+        /* Pagination */
+        .table-footer {
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            border-top: 1px solid #1e293b;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .pagination-info {
+            font-size: 13px;
+            color: #9ca3af;
+        }
+
+        .pagination-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .page-btn {
+            width: 36px;
+            height: 36px;
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: #9ca3af;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background-color: rgba(0, 240, 255, 0.1);
+            color: white;
+        }
+
+        .page-btn.active {
+            background-color: #00f0ff;
+            color: #0a0e27;
+            border: none;
+            font-weight: 600;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -1696,10 +2039,347 @@
                 </div>
             </div>
 
-            <!-- Other Tabs (Placeholders) -->
+            <!-- Scan Results Tab -->
             <div id="scan-results" class="tab-pane">
-                <h2 style="color: white;">Scan Results</h2>
+                <!-- Filters & Actions -->
+                <div class="filters-bar">
+                    <div class="filters-left">
+                        <div class="filter-dropdown" style="width: 180px;">
+                            <span>All Severities</span>
+                            <i data-lucide="chevron-down" width="16" height="16"></i>
+                        </div>
+                        <div class="filter-dropdown" style="width: 200px;">
+                            <span>All Vulnerability Types</span>
+                            <i data-lucide="chevron-down" width="16" height="16"></i>
+                        </div>
+                        <div class="search-container">
+                            <i data-lucide="search" class="search-icon" width="18" height="18"></i>
+                            <input type="text" class="search-input" placeholder="Search vulnerabilities...">
+                        </div>
+                    </div>
+                    <div class="actions-right">
+                        <button class="action-btn">
+                            <i data-lucide="download" width="16" height="16"></i>
+                            Export Results
+                        </button>
+                        <button class="action-btn">
+                            <i data-lucide="refresh-cw" width="16" height="16"></i>
+                            Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Table -->
+                <div class="table-container">
+                    <div class="table-header">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div class="sortable-col">Severity <i data-lucide="arrow-up-down" width="14" height="14"></i></div>
+                        <div class="sortable-col">Vulnerability <i data-lucide="arrow-up-down" width="14" height="14"></i></div>
+                        <div class="sortable-col">Location <i data-lucide="arrow-up-down" width="14" height="14"></i></div>
+                        <div class="sortable-col">CVSS Score <i data-lucide="arrow-up-down" width="14" height="14"></i></div>
+                        <div>Status</div>
+                        <div>Actions</div>
+                    </div>
+
+                    <!-- Row 1 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-critical">
+                                <i data-lucide="alert-circle" width="14" height="14"></i> Critical
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">SQL Injection in Login Form</span>
+                            <span class="vuln-subtitle">SQL Injection</span>
+                        </div>
+                        <div><span class="location-tag">/api/v1/auth/login</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">9.8</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 98%; background-color: #ef4444;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-new">New</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 2 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-high">
+                                <i data-lucide="alert-triangle" width="14" height="14"></i> High
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Reflected XSS in Search</span>
+                            <span class="vuln-subtitle">Cross-Site Scripting</span>
+                        </div>
+                        <div><span class="location-tag">/search?q=</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">7.5</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 75%; background-color: #f59e0b;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-confirmed">Confirmed</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 3 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-critical">
+                                <i data-lucide="alert-circle" width="14" height="14"></i> Critical
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Remote Code Execution</span>
+                            <span class="vuln-subtitle">RCE</span>
+                        </div>
+                        <div><span class="location-tag">/admin/upload.php</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">10.0</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 100%; background-color: #ef4444;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-new">New</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 4 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-medium">
+                                <i data-lucide="info" width="14" height="14"></i> Medium
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">CSRF Token Missing</span>
+                            <span class="vuln-subtitle">CSRF</span>
+                        </div>
+                        <div><span class="location-tag">/api/profile/update</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">6.5</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 65%; background-color: #eab308;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-progress">In Progress</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 5 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-high">
+                                <i data-lucide="alert-triangle" width="14" height="14"></i> High
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Authentication Bypass</span>
+                            <span class="vuln-subtitle">Auth Bypass</span>
+                        </div>
+                        <div><span class="location-tag">/admin/dashboard</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">8.2</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 82%; background-color: #f59e0b;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-confirmed">Confirmed</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 6 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-low">
+                                <i data-lucide="check-circle" width="14" height="14"></i> Low
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Missing Security Headers</span>
+                            <span class="vuln-subtitle">Configuration</span>
+                        </div>
+                        <div><span class="location-tag">/</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">3.1</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 31%; background-color: #10b981;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-resolved">Resolved</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 7 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-critical">
+                                <i data-lucide="alert-circle" width="14" height="14"></i> Critical
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">XML External Entity (XXE)</span>
+                            <span class="vuln-subtitle">XXE</span>
+                        </div>
+                        <div><span class="location-tag">/api/xml/parse</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">9.1</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 91%; background-color: #ef4444;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-new">New</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 8 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-medium">
+                                <i data-lucide="info" width="14" height="14"></i> Medium
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Insecure Direct Object Reference</span>
+                            <span class="vuln-subtitle">IDOR</span>
+                        </div>
+                        <div><span class="location-tag">/user/profile/123</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">5.8</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 58%; background-color: #eab308;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-progress">In Progress</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 9 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-high">
+                                <i data-lucide="alert-triangle" width="14" height="14"></i> High
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Server-Side Request Forgery</span>
+                            <span class="vuln-subtitle">SSRF</span>
+                        </div>
+                        <div><span class="location-tag">/api/fetch?url=</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">8.7</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 87%; background-color: #f59e0b;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-confirmed">Confirmed</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Row 10 -->
+                    <div class="table-row">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <div>
+                            <span class="severity-badge severity-low">
+                                <i data-lucide="check-circle" width="14" height="14"></i> Low
+                            </span>
+                        </div>
+                        <div>
+                            <span class="vuln-title">Information Disclosure</span>
+                            <span class="vuln-subtitle">Info Leak</span>
+                        </div>
+                        <div><span class="location-tag">/api/version</span></div>
+                        <div class="cvss-score">
+                            <span class="score-num">2.5</span>
+                            <div class="score-bar-bg">
+                                <div class="score-bar-fill" style="width: 25%; background-color: #10b981;"></div>
+                            </div>
+                        </div>
+                        <div><span class="status-badge status-resolved">Resolved</span></div>
+                        <div class="row-actions">
+                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
+                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="table-footer">
+                        <span class="pagination-info">Showing 1-10 of 47 vulnerabilities</span>
+                        <div class="pagination-controls">
+                            <button class="page-btn" disabled><i data-lucide="chevron-left" width="16" height="16"></i></button>
+                            <button class="page-btn active">1</button>
+                            <button class="page-btn">2</button>
+                            <button class="page-btn">3</button>
+                            <button class="page-btn">4</button>
+                            <button class="page-btn">5</button>
+                            <button class="page-btn"><i data-lucide="chevron-right" width="16" height="16"></i></button>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Other Tabs (Placeholders) -->
             <div id="vulnerabilities" class="tab-pane">
                 <h2 style="color: white;">Vulnerabilities</h2>
             </div>
