@@ -513,6 +513,138 @@
             left: 70px;
         }
 
+        /* AI Planner Styles */
+        .ai-planner-content {
+            background-color: rgba(236, 72, 153, 0.05);
+            padding: 16px;
+        }
+
+        .ai-input-label {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .ai-textarea {
+            width: 100%;
+            height: 120px;
+            background-color: #1e293b;
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            border-radius: 6px;
+            padding: 12px;
+            color: white;
+            font-size: 13px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .ai-textarea:focus {
+            border-color: #ec4899;
+            box-shadow: 0 0 8px rgba(236, 72, 153, 0.2);
+        }
+
+        .ai-generate-btn {
+            width: 100%;
+            height: 36px;
+            margin-top: 12px;
+            background: linear-gradient(to right, #ec4899, #a855f7);
+            border: none;
+            border-radius: 6px;
+            color: white;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .ai-generate-btn:hover {
+            filter: brightness(1.1);
+            transform: scale(1.02);
+        }
+
+        .example-label {
+            margin-top: 12px;
+            font-size: 11px;
+            color: #6b7280;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .example-chip {
+            display: inline-block;
+            padding: 4px 8px;
+            margin: 4px 4px 0 0;
+            background-color: rgba(236, 72, 153, 0.1);
+            border: 1px solid rgba(236, 72, 153, 0.3);
+            border-radius: 12px;
+            font-size: 11px;
+            color: #ec4899;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .example-chip:hover {
+            background-color: rgba(236, 72, 153, 0.2);
+        }
+
+        /* Sidebar Footer */
+        .sidebar-footer {
+            height: 50px;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-top: 1px solid #1e293b;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            margin-top: auto;
+            position: sticky;
+            bottom: 0;
+            backdrop-filter: blur(5px);
+        }
+
+        .tool-count {
+            font-size: 12px;
+            color: #00f0ff;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .clear-btn {
+            font-size: 11px;
+            color: #9ca3af;
+            cursor: pointer;
+            background: none;
+            border: none;
+            transition: color 0.2s;
+            white-space: nowrap;
+        }
+
+        .clear-btn:hover {
+            color: #ef4444;
+        }
+
+        .sidebar.collapsed .sidebar-footer {
+            padding: 12px 5px;
+            justify-content: center;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .sidebar.collapsed .tool-count {
+            font-size: 10px;
+        }
+
+        .sidebar.collapsed .clear-btn {
+            display: none;
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -934,16 +1066,37 @@
             </div>
         </div>
 
-        <!-- 6. Reporting -->
+        <!-- 6. AI Attack Planner -->
         <div class="category-section">
-            <div class="category-header" onclick="toggleCategory(this)">
+            <div class="category-header active" onclick="toggleCategory(this)">
                 <div class="category-left">
-                    <i data-lucide="file-text" class="category-icon" width="18" height="18"></i>
-                    <span class="category-text">Reporting</span>
+                    <i data-lucide="brain" class="category-icon" width="18" height="18" style="color: #ec4899;"></i>
+                    <span class="category-text">AI Attack Planner</span>
                 </div>
                 <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
             </div>
-            <div class="category-content"></div>
+            <div class="category-content open ai-planner-content">
+                <span class="ai-input-label">Describe Your Attack</span>
+                <textarea class="ai-textarea" id="ai-prompt-text" placeholder="e.g., Test for SQL injection and check if authentication can be bypassed"></textarea>
+                
+                <button class="ai-generate-btn">
+                    <i data-lucide="zap" width="14" height="14"></i>
+                    Generate Attack Plan
+                </button>
+
+                <span class="example-label">Examples:</span>
+                <div class="examples-container">
+                    <span class="example-chip" onclick="fillAiPrompt('Comprehensive audit of all exposed services')">Comprehensive audit</span>
+                    <span class="example-chip" onclick="fillAiPrompt('Test authentication mechanisms for bypass vulnerabilities')">Test authentication</span>
+                    <span class="example-chip" onclick="fillAiPrompt('Find RCE vulnerabilities in web applications')">Find RCE vulnerabilities</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Footer -->
+        <div class="sidebar-footer">
+            <span class="tool-count" id="selected-count">0 Tools Selected</span>
+            <button class="clear-btn" onclick="clearAllTools()">Clear All</button>
         </div>
     </aside>
 
@@ -1019,6 +1172,23 @@
         function toggleCheckbox(el, event) {
             event.stopPropagation();
             el.classList.toggle('checked');
+            updateToolCount();
+        }
+
+        function updateToolCount() {
+            const count = document.querySelectorAll('.custom-checkbox.checked').length;
+            document.getElementById('selected-count').innerText = count + " Tools Selected";
+        }
+
+        function clearAllTools() {
+            document.querySelectorAll('.custom-checkbox.checked').forEach(cb => {
+                cb.classList.remove('checked');
+            });
+            updateToolCount();
+        }
+
+        function fillAiPrompt(text) {
+            document.getElementById('ai-prompt-text').value = text;
         }
 
         // Tooltip Logic
