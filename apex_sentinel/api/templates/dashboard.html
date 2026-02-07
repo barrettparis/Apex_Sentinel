@@ -1799,6 +1799,223 @@
         .hl-cve { color: #f59e0b; }
         .hl-critical { color: #ef4444; font-weight: bold; }
 
+        /* Reports Tab Styles */
+        .reports-controls-bar {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .reports-controls-left {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .report-type-dropdown {
+            width: 200px;
+            height: 40px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 0 12px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .format-selector {
+            display: flex;
+            gap: 4px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 4px;
+            height: 40px;
+            align-items: center;
+        }
+
+        .format-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: transparent;
+            color: #9ca3af;
+        }
+
+        .format-btn.active {
+            background-color: rgba(0, 240, 255, 0.15);
+            color: #00f0ff;
+        }
+
+        .format-btn:hover:not(.active) {
+            color: white;
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .generate-report-btn {
+            height: 40px;
+            padding: 0 20px;
+            background: linear-gradient(to right, #00f0ff, #0099ff);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: filter 0.2s, transform 0.2s;
+        }
+
+        .generate-report-btn:hover {
+            filter: brightness(1.1);
+            transform: scale(1.02);
+        }
+
+        .reports-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .report-card {
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .report-card:hover {
+            transform: translateY(-4px);
+            border-color: #00f0ff;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        .report-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .report-icon-box {
+            width: 48px;
+            height: 48px;
+            background-color: rgba(0, 240, 255, 0.1);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #00f0ff;
+        }
+
+        .report-menu-btn {
+            background: none;
+            border: none;
+            color: #6b7280;
+            cursor: pointer;
+            padding: 0;
+            transition: color 0.2s;
+        }
+
+        .report-menu-btn:hover {
+            color: white;
+        }
+
+        .report-content {
+            margin-bottom: auto;
+        }
+
+        .report-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .report-date {
+            font-size: 12px;
+            color: #9ca3af;
+            margin-bottom: 12px;
+            display: block;
+        }
+
+        .report-tags {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .report-tag {
+            padding: 4px 8px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            font-size: 11px;
+            color: #e5e7eb;
+        }
+
+        .report-card-footer {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .report-download-btn {
+            flex: 1;
+            height: 36px;
+            background-color: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 6px;
+            color: #00f0ff;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background-color 0.2s;
+        }
+
+        .report-download-btn:hover {
+            background-color: rgba(0, 240, 255, 0.2);
+        }
+
+        .report-preview-btn {
+            width: 36px;
+            height: 36px;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            color: #9ca3af;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .report-preview-btn:hover {
+            color: white;
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
         /* Scrollbar for dropdown */
         ::-webkit-scrollbar {
             width: 8px;
@@ -3102,10 +3319,210 @@
                 </div>
             </div>
 
-            <!-- Other Tabs (Placeholders) -->
+            <!-- Reports Tab -->
             <div id="reports" class="tab-pane">
-                <h2 style="color: white;">Reports</h2>
+                <!-- Report Controls -->
+                <div class="reports-controls-bar">
+                    <div class="reports-controls-left">
+                        <div class="report-type-dropdown">
+                            <span>Executive Summary</span>
+                            <i data-lucide="chevron-down" width="16" height="16"></i>
+                        </div>
+                        <div class="format-selector">
+                            <button class="format-btn active">PDF</button>
+                            <button class="format-btn">HTML</button>
+                            <button class="format-btn">JSON</button>
+                        </div>
+                        <button class="generate-report-btn">
+                            <i data-lucide="file-plus" width="16" height="16"></i>
+                            Generate New Report
+                        </button>
+                    </div>
+                    <div class="search-container">
+                        <i data-lucide="search" class="search-icon" width="18" height="18"></i>
+                        <input type="text" class="search-input" placeholder="Search reports..." style="width: 250px;">
+                    </div>
+                </div>
+
+                <!-- Reports Grid -->
+                <div class="reports-grid">
+                    <!-- Card 1 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="file-text" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn">
+                                <i data-lucide="more-vertical" width="20" height="20"></i>
+                            </button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">Executive Summary - Q1 2024</span>
+                            <span class="report-date">Generated on Feb 07, 2024</span>
+                            <div class="report-tags">
+                                <span class="report-tag">PDF</span>
+                                <span class="report-tag">1.2 MB</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i>
+                                Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Card 2 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="file-code" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn">
+                                <i data-lucide="more-vertical" width="20" height="20"></i>
+                            </button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">Technical Vulnerability Assessment</span>
+                            <span class="report-date">Generated on Feb 06, 2024</span>
+                            <div class="report-tags">
+                                <span class="report-tag">HTML</span>
+                                <span class="report-tag">4.5 MB</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i>
+                                Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Card 3 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="shield-check" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn">
+                                <i data-lucide="more-vertical" width="20" height="20"></i>
+                            </button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">Compliance Audit (PCI-DSS)</span>
+                            <span class="report-date">Generated on Jan 28, 2024</span>
+                            <div class="report-tags">
+                                <span class="report-tag">PDF</span>
+                                <span class="report-tag">3.1 MB</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i>
+                                Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Card 4 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="globe" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn">
+                                <i data-lucide="more-vertical" width="20" height="20"></i>
+                            </button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">External Attack Surface Map</span>
+                            <span class="report-date">Generated on Jan 15, 2024</span>
+                            <div class="report-tags">
+                                <span class="report-tag">JSON</span>
+                                <span class="report-tag">850 KB</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i>
+                                Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Card 5 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="alert-triangle" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn">
+                                <i data-lucide="more-vertical" width="20" height="20"></i>
+                            </button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">Incident Response Log</span>
+                            <span class="report-date">Generated on Dec 20, 2023</span>
+                            <div class="report-tags">
+                                <span class="report-tag">CSV</span>
+                                <span class="report-tag">156 KB</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i>
+                                Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Card 6 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="calendar" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn">
+                                <i data-lucide="more-vertical" width="20" height="20"></i>
+                            </button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">Monthly Security Overview - Dec 2023</span>
+                            <span class="report-date">Generated on Jan 01, 2024</span>
+                            <div class="report-tags">
+                                <span class="report-tag">PDF</span>
+                                <span class="report-tag">2.8 MB</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i>
+                                Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- AI Chat Tab -->
             <div id="ai-chat" class="tab-pane">
                 <h2 style="color: white;">AI Chat</h2>
             </div>
