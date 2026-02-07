@@ -725,16 +725,87 @@
             </div>
         </div>
 
-        <!-- 3. Web Attacks -->
+        <!-- 3. Web Attack Modules -->
         <div class="category-section">
             <div class="category-header" onclick="toggleCategory(this)">
                 <div class="category-left">
-                    <i data-lucide="globe" class="category-icon" width="18" height="18"></i>
-                    <span class="category-text">Web Attacks</span>
+                    <i data-lucide="code" class="category-icon" width="18" height="18" style="color: #ef4444;"></i>
+                    <span class="category-text">Web Attack Modules</span>
                 </div>
                 <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
             </div>
-            <div class="category-content"></div>
+            <div class="category-content">
+                <!-- SQL Injection Tester -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test for SQL injection vulnerabilities (5 attack types)')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">SQL Injection Tester</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- XSS Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Scan for Cross-Site Scripting (Reflected, Stored, DOM)')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">XSS Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- CSRF Tester -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test Cross-Site Request Forgery protection')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">CSRF Tester</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- XXE Tester -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test for XML External Entity vulnerabilities')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">XXE Tester</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- SSRF Scanner -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test for Server-Side Request Forgery')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">SSRF Scanner</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Path Traversal -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test for directory traversal vulnerabilities')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Path Traversal</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- File Inclusion Tester -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test for Local/Remote File Inclusion (LFI/RFI)')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">File Inclusion Tester</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+            </div>
         </div>
 
         <!-- 4. Exploitation -->
