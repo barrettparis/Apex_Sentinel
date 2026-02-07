@@ -808,16 +808,77 @@
             </div>
         </div>
 
-        <!-- 4. Exploitation -->
+        <!-- 4. Authentication Attacks -->
         <div class="category-section">
             <div class="category-header" onclick="toggleCategory(this)">
                 <div class="category-left">
-                    <i data-lucide="zap" class="category-icon" width="18" height="18"></i>
-                    <span class="category-text">Exploitation</span>
+                    <i data-lucide="lock" class="category-icon" width="18" height="18" style="color: #a855f7;"></i>
+                    <span class="category-text">Authentication Attacks</span>
                 </div>
                 <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
             </div>
-            <div class="category-content"></div>
+            <div class="category-content">
+                <!-- Brute Force -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Brute force authentication endpoints')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Brute Force</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Dictionary Attack -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Dictionary-based password attacks')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Dictionary Attack</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Credential Stuffing -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test leaked credentials against target')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Credential Stuffing</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Auth Bypass -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test authentication bypass techniques')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Auth Bypass</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- JWT Decoder -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Decode and manipulate JSON Web Tokens')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">JWT Decoder</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+                <!-- Session Hijacking -->
+                <div class="tool-item" onmouseenter="showTooltip(this, 'Test session management security')" onmouseleave="hideTooltip()">
+                    <div class="tool-left">
+                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                            <i data-lucide="check"></i>
+                        </div>
+                        <span class="tool-name">Session Hijacking</span>
+                    </div>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                </div>
+            </div>
         </div>
 
         <!-- 5. Post-Exploitation -->
