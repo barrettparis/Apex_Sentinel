@@ -2030,6 +2030,276 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #64748b; 
         }
+
+        /* AI Chat Tab Styles */
+        .chat-container {
+            display: flex;
+            height: calc(100vh - 140px);
+            gap: 20px;
+        }
+
+        .chat-sidebar {
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .context-panel {
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .panel-header-text {
+            font-size: 13px;
+            font-weight: 600;
+            color: #9ca3af;
+            margin-bottom: 12px;
+            display: block;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .context-items {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .context-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            background-color: rgba(255, 255, 255, 0.03);
+            border-radius: 6px;
+            font-size: 12px;
+            color: white;
+        }
+
+        .history-panel {
+            flex: 1;
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .history-item {
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .history-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .history-item.active {
+            background-color: rgba(0, 240, 255, 0.1);
+            border-left: 2px solid #00f0ff;
+        }
+
+        .history-title {
+            font-size: 13px;
+            color: white;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .history-time {
+            font-size: 11px;
+            color: #6b7280;
+        }
+
+        .chat-interface {
+            flex: 1;
+            background-color: #0a0e27;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            height: 60px;
+            padding: 0 20px;
+            border-bottom: 1px solid #1e293b;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .bot-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .bot-avatar {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #ec4899, #a855f7);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .bot-details {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .bot-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .bot-status {
+            font-size: 11px;
+            color: #10b981;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .bot-status::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            background-color: #10b981;
+            border-radius: 50%;
+            display: block;
+        }
+
+        .model-selector-chat {
+            width: 140px;
+            height: 32px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            padding: 0 10px;
+            color: white;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+
+        .messages-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .message-bubble {
+            max-width: 80%;
+            padding: 12px 16px;
+            font-size: 14px;
+            line-height: 1.5;
+            position: relative;
+        }
+
+        .user-msg {
+            align-self: flex-end;
+            background-color: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 12px 12px 0 12px;
+            color: white;
+        }
+
+        .ai-msg {
+            align-self: flex-start;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 12px 12px 12px 0;
+            color: #e2e8f0;
+        }
+
+        .code-block {
+            background-color: #0f172a;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            margin-top: 8px;
+            border: 1px solid #334155;
+            overflow-x: auto;
+            color: #e2e8f0;
+        }
+
+        .chat-input-area {
+            padding: 20px;
+            border-top: 1px solid #1e293b;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+
+        .input-container {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .chat-textarea {
+            flex: 1;
+            min-height: 44px;
+            max-height: 120px;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: white;
+            font-size: 14px;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+            font-family: inherit;
+        }
+
+        .chat-textarea:focus {
+            border-color: #00f0ff;
+        }
+
+        .send-btn {
+            width: 44px;
+            height: 44px;
+            background-color: #00f0ff;
+            border: none;
+            border-radius: 8px;
+            color: #0a0e27;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: filter 0.2s;
+        }
+
+        .send-btn:hover {
+            filter: brightness(1.1);
+        }
     </style>
 </head>
 <body>
@@ -3524,7 +3794,130 @@
 
             <!-- AI Chat Tab -->
             <div id="ai-chat" class="tab-pane">
-                <h2 style="color: white;">AI Chat</h2>
+                <div class="chat-container">
+                    <!-- Left Side -->
+                    <div class="chat-sidebar">
+                        <!-- Context Panel -->
+                        <div class="context-panel">
+                            <span class="panel-header-text">Active Context</span>
+                            <div class="context-items">
+                                <div class="context-item">
+                                    <i data-lucide="target" width="14" height="14" style="color: #00f0ff;"></i>
+                                    <span>Target: 192.168.1.100</span>
+                                </div>
+                                <div class="context-item">
+                                    <i data-lucide="shield-alert" width="14" height="14" style="color: #f59e0b;"></i>
+                                    <span>Vulns Found: 47</span>
+                                </div>
+                                <div class="context-item">
+                                    <i data-lucide="server" width="14" height="14" style="color: #a855f7;"></i>
+                                    <span>OS: Linux (Ubuntu)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- History Panel -->
+                        <div class="history-panel">
+                            <span class="panel-header-text">Chat History</span>
+                            <div class="history-list">
+                                <div class="history-item active">
+                                    <span class="history-title">SQL Injection Analysis</span>
+                                    <span class="history-time">2m ago</span>
+                                </div>
+                                <div class="history-item">
+                                    <span class="history-title">Port Scan Results</span>
+                                    <span class="history-time">15m ago</span>
+                                </div>
+                                <div class="history-item">
+                                    <span class="history-title">Exploit Strategy</span>
+                                    <span class="history-time">1h ago</span>
+                                </div>
+                                <div class="history-item">
+                                    <span class="history-title">Reconnaissance Plan</span>
+                                    <span class="history-time">Yesterday</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Side -->
+                    <div class="chat-interface">
+                        <!-- Header -->
+                        <div class="chat-header">
+                            <div class="bot-info">
+                                <div class="bot-avatar">
+                                    <i data-lucide="brain" width="18" height="18"></i>
+                                </div>
+                                <div class="bot-details">
+                                    <span class="bot-name">Apex AI Assistant</span>
+                                    <span class="bot-status">Online</span>
+                                </div>
+                            </div>
+                            <div class="model-selector-chat">
+                                <span>GPT-4 Turbo</span>
+                                <i data-lucide="chevron-down" width="14" height="14"></i>
+                            </div>
+                        </div>
+
+                        <!-- Messages -->
+                        <div class="messages-area">
+                            <!-- User Message -->
+                            <div class="message-bubble user-msg">
+                                Analyze the SQL injection vulnerability found on port 80.
+                            </div>
+
+                            <!-- AI Message -->
+                            <div class="message-bubble ai-msg">
+                                <p>I've analyzed the finding. It appears to be a boolean-based blind SQL injection in the login parameter.</p>
+                                <br>
+                                <p>Here is a suggested exploitation path:</p>
+                                <ol style="margin-left: 20px; margin-top: 8px;">
+                                    <li>Verify with payload: <code>' OR 1=1--</code></li>
+                                    <li>Enumerate database version</li>
+                                    <li>Extract table names</li>
+                                </ol>
+                                <br>
+                                <p>Would you like me to generate a proof-of-concept script?</p>
+                            </div>
+
+                            <!-- User Message -->
+                            <div class="message-bubble user-msg">
+                                Yes, generate a Python script for verification.
+                            </div>
+
+                            <!-- AI Message -->
+                            <div class="message-bubble ai-msg">
+                                <p>Here is a Python script to verify the vulnerability:</p>
+                                <div class="code-block">
+import requests
+
+url = 'http://192.168.1.100/api/login'
+payload = "' OR '1'='1"
+data = {'username': payload, 'password': 'password'}
+
+try:
+    response = requests.post(url, data=data)
+    if "Welcome" in response.text:
+        print("[+] Vulnerability Confirmed: SQL Injection successful")
+    else:
+        print("[-] Payload failed")
+except Exception as e:
+    print(f"Error: {e}")
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Input Area -->
+                        <div class="chat-input-area">
+                            <div class="input-container">
+                                <textarea class="chat-textarea" placeholder="Type your message here..."></textarea>
+                                <button class="send-btn">
+                                    <i data-lucide="send" width="20" height="20"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </main>
