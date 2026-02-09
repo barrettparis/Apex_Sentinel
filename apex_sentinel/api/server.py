@@ -128,19 +128,12 @@ class SystemSettings(BaseModel):
         "scan_complete": True,
         "new_tools": False,
         "system_errors": True,
-        "daily_summary": False
+        "daily_summary": False,
+        "exploit_success": True,
+        "intrusion_detected": True
     }
     enabled_tools: Dict[str, bool] = {
-        "port_scanner": True,
-        "sql_injection": True,
-        "xss": True,
-        "csrf": False,
-        "auth_bypass": True,
-        "session_hijack": False,
-        "ssl_analyzer": True,
-        "dir_enum": False,
-        "cve_scanner": True,
-        "waf_detect": False
+        tool["id"]: True for category in TOOL_REGISTRY.values() for tool in category
     }
 
     @field_validator('theme')
@@ -489,22 +482,47 @@ async def get_tools():
 
 @app.get("/settings")
 async def get_settings():
-    return current_settings
+    # Mask sensitive keys in response
+    settings_data = current_settings.model_dump()
+    for key in ["openai_api_key", "anthropic_api_key", "openrouter_api_key", "shodan_api_key"]:
+        if settings_data[key]:
+            settings_data[key] = "*****MASKED*****"
+    return settings_data
 
 @app.post("/settings")
 async def update_settings(new_settings: SystemSettings):
     global current_settings
-    # Validate and convert to dictionary
-    updated_settings = new_settings.model_dump()
-    
-    # Preserve sensitive keys if not changed
+    # Get current as dict for comparison
+    current_dict = current_settings.model_dump()
+    updated = new_settings.model_dump()
+        
+    # Preserve sensitive keys if masked value was sent from frontend
     for key in ["openai_api_key", "anthropic_api_key", "openrouter_api_key", "shodan_api_key"]:
-        if updated_settings[key] == "*****MASKED*****":
-            updated_settings[key] = getattr(current_settings, key)
-    
-    current_settings = SystemSettings(**updated_settings)
-    await settings_change_queue.put({"type": "settings_update", "settings": current_settings.model_dump()})
-    
+        if updated[key] == "*****MASKED*****" and key in current_dict:
+            updated[key] = current_dict[key]
+                
+    # Validate and sanitize nested dictionaries
+    if "notification_types" in updated:
+        for nt in ["critical", "scan_complete", "new_tools", "system_errors", "daily_summary"]:
+            if nt not in updated["notification_types"]:
+                updated["notification_types"][nt] = current_dict["notification_types"].get(nt, False)
+        
+    if "enabled_tools" in updated:
+        for category in TOOL_REGISTRY.values():
+            for tool in category:
+                tool_id = tool["id"]
+                if tool_id not in updated["enabled_tools"]:
+                    updated["enabled_tools"][tool_id] = current_dict["enabled_tools"].get(tool_id, False)
+        
+    # Update current settings
+    current_settings = SystemSettings(**updated)
+    await settings_change_queue.put({
+        "type": "settings_update", 
+        "settings": current_settings.model_dump(
+            exclude={"openai_api_key", "anthropic_api_key", "openrouter_api_key", "shodan_api_key"}
+        )
+    })
+        
     logger.info("Settings updated successfully")
     return {"status": "success", "settings": current_settings}
 
