@@ -4579,6 +4579,55 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
     <script>
         // Debug initialization
         console.log("Apex Sentinel UI Initialized");
+
+        async function fullConnectionDiagnostics() {
+            const diag = {
+                websocket: false,
+                ping: false,
+                templates: false,
+                network: false,
+                ports: false
+            };
+
+            // Test normal API connection
+            try {
+                const resp = await fetch('/health');
+                diag.ping = resp.status === 200;
+            } catch (e) {
+                console.error('API Ping failed:', e);
+            }
+
+            // Collect diagnostics
+            const status = Object.values(diag).every(v => v);
+            if (!status) {
+                const errorHTML = `
+                    <div class="connection-error" style="padding:2rem;color:white;background:#0a0e27;">
+                        <h2 style="color:#ef4444;">🛑 Connection Failure</h2>
+                        ${Object.entries(diag).map(([k,v]) => 
+                            `<div style="margin:10px 0;color:${v ? '#10b981' : '#ef4444'}">
+                                ${v ? '✓' : '✗'} ${k.toUpperCase()}
+                            </div>`
+                        ).join('')}
+                        <button onclick="location.reload()" style="margin-top:20px;padding:10px 20px;background:#00f0ff;border:none;border-radius:6px;">
+                            Retry Connection
+                        </button>
+                        <div style="margin-top:20px;">
+                            Need help? Check:
+                            <ul>
+                                <li>Server is running</li>
+                                <li>Port 8000 is open</li>
+                                <li>No firewall blocking</li>
+                                <li>Run \`curl localhost:8000/health\`</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+                document.body.innerHTML = errorHTML;
+            }
+        }
+
+        // Run diagnostics after load
+        window.addEventListener('load', fullConnectionDiagnostics);
         
         // Initialize Lucide Icons
         lucide.createIcons();

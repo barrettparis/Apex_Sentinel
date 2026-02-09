@@ -14,6 +14,12 @@ class DockerSandboxManager:
             self.client = docker.from_env()
             self.client.ping()
             logger.info("Connected to Docker daemon")
+            
+            # Log Docker connection details
+            logger.info(f"🐳 Docker Connection Test:")
+            logger.info(f" - Version: {self.client.version()}")
+            logger.info(f" - Endpoint: {self.client.api.base_url}")
+            logger.info(f" - Networks: {[n.name for n in self.client.networks.list()]}")
         except DockerException as e:
             logger.error(f"Failed to connect to Docker daemon: {e}")
             raise RuntimeError("Docker is not running or not accessible") from e
@@ -88,6 +94,7 @@ class DockerSandboxManager:
                 detach=True,
                 network=self.network_name,
                 name=name,
+                ports={'8000/tcp': 8000},  # Critical addition
                 restart_policy={"Name": "on-failure"}
             )
             self.containers.append(container)

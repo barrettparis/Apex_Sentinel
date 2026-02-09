@@ -4,6 +4,7 @@ import logging
 import shutil
 import aiohttp
 import os
+import socket
 from datetime import datetime
 from typing import Dict, Any, AsyncGenerator, Optional, List, Union
 from pathlib import Path
@@ -521,11 +522,17 @@ manager = MissionManager()
 # Add directly runnable server support
 if __name__ == "__main__":
     import uvicorn
-    import socket
     from fastapi.logger import logger
     
     logger.info("Starting server directly via python")
     try:
+        # Get local IP address for diagnostics
+        host_ip = socket.gethostbyname(socket.gethostname())
+        logger.info(f"🔌 Server binding details:")
+        logger.info(f"   - Local IP: {host_ip}")
+        logger.info(f"   - Listening on: 0.0.0.0 (all interfaces)")
+        logger.info(f"   - Port: 8000")
+        
         # Test socket bind first
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.bind(('0.0.0.0', 8000))
@@ -537,10 +544,14 @@ if __name__ == "__main__":
             host="0.0.0.0", 
             port=8000,
             reload=True,
+            server_header=False,
+            timeout_keep_alive=60,
             log_level="debug"
         )
     except Exception as e:
-        logger.error(f"Server failed to start: {str(e)}")
+        import traceback
+        logger.error(f"💥 Critical server startup error: {str(e)}")
+        traceback.print_exc()
         raise
 
 import traceback
