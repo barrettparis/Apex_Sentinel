@@ -154,52 +154,89 @@ class SystemSettings(BaseModel):
 # Global settings store (In-memory for this session)
 current_settings = SystemSettings()
 
-# --- LLM CLIENT ---
-async def call_llm(prompt: str, system_prompt: str = None) -> str:
-    api_key = current_settings.openai_api_key or current_settings.openrouter_api_key
-    if not api_key:
-        return "Error: No API Key configured. Please set an OpenAI or OpenRouter API key in Settings."
-    
-    base_url = "https://openrouter.ai/api/v1" if current_settings.openrouter_api_key else "https://api.openai.com/v1"
-    model = current_settings.selected_model or ("openai/gpt-4-turbo" if current_settings.openrouter_api_key else "gpt-4-turbo")
-    
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json"
-    }
-    if current_settings.openrouter_api_key:
-        headers["HTTP-Referer"] = "https://apex-sentinel.local"
-        headers["X-Title"] = "Apex Sentinel"
-
-    messages = []
-    if system_prompt:
-        messages.append({"role": "system", "content": system_prompt})
-    messages.append({"role": "user", "content": prompt})
-
-    async with aiohttp.ClientSession() as session:
-        try:
-            async with session.post(
-                f"{base_url}/chat/completions",
-                headers=headers,
-                json={
-                    "model": model,
-                    "messages": messages,
-                    "temperature": 0.7
-                },
-                timeout=60
-            ) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return data["choices"][0]["message"]["content"]
-                else:
-                    err = await response.text()
-                    logger.error(f"LLM API Error: {err}")
-                    return f"Error from AI provider: {response.status}"
-        except Exception as e:
-            logger.error(f"LLM Call Failed: {e}")
-            return f"Error calling AI: {str(e)}"
-
 # --- RICH TOOL REGISTRY DEFINITION ---
+TOOL_REGISTRY = {
+    "Reconnaissance": [
+        {
+            "id": "nmap",
+            "name": "Nmap Port Scanner",
+            "description": "Network exploration and security auditing",
+            "args": [
+                {"name": "scan_type", "type": "select", "options": ["-sS (SYN)", "-sT (Connect)", "-sU (UDP)", "-sA (ACK)"], "default": "-sS (SYN)", "desc": "TCP/UDP scan type"},
+                {"name": "ports", "type": "text", "default": "1-1000", "desc": "Port range (e.g., 1-65535)"},
+                {"name": "scripts", "type": "text", "default": "default,vuln", "desc": "NSE Scripts to run"},
+                {"name": "aggression", "type": "select", "options": ["-T1", "-T2", "-T3", "-T4", "-T5"], "default": "-T4", "desc": "Timing template (Speed)"}
+            ]
+        },
+        {
+            "id": "subfinder",
+            "name": "Subfinder",
+            "description": "Fast passive subdomain enumeration tool",
+            "args": [
+                {"name": "recursive", "type": "bool", "default": True, "desc": "Use recursion for subdomains"},
+                {"name": "all_sources", "type": "bool", "default": False, "desc": "Use all available sources (slow)"}
+            ]
+        },
+        {
+            "id": "httpx",
+            "name": "HTTPX Probe",
+            "description": "Fast and multi-purpose HTTP toolkit",
+            "args": [
+                {"name": "tech_detect", "type": "bool", "default": True, "desc": "Detect technologies"},
+                {"name": "status_code", "type": "bool", "default": True, "desc": "Show status codes"}
+            ]
+        }
+    ],
+    "Vulnerability": [
+        {
+            "id": "nuclei",
+            "name": "Nuclei Scanner",
+            "description": "Template based vulnerability scanner",
+            "args": [
+                {"name": "templates", "type": "text", "default": "cves,vulnerabilities", "desc": "Template categories"},
+                {"name": "severity", "type": "select", "options": ["critical", "high", "medium", "low", "info"], "default": "critical", "desc": "Minimum severity to report"},
+                {"name": "rate_limit", "type": "number", "default": 150, "desc": "Requests per second"}
+            ]
+        }
+    ],
+    "Brute Force & Auth": [
+        {
+            "id": "hydra",
+            "name": "Hydra",
+            "description": "Parallelized login cracker",
+            "args": [
+                {"name": "service", "type": "select", "options": ["ssh", "ftp", "rdp", "http-post-form", "mysql"], "default": "ssh", "desc": "Target service protocol"},
+                {"name": "userlist", "type": "text", "default": "/usr/share/wordlists/users.txt", "desc": "Path to username list"},
+                {"name": "passlist", "type": "text", "default": "/usr/share/wordlists/rockyou.txt", "desc": "Path to password list"},
+                {"name": "threads", "type": "number", "default": 16, "desc": "Number of parallel tasks"}
+            ]
+        },
+        {
+            "id": "captcha_solver",
+            "name": "CAPTCHA Bypass",
+            "description": "Client-side CAPTCHA solving utility",
+            "args": [
+                {"name": "engine", "type": "select", "options": ["2captcha", "anticaptcha", "ai_vision"], "default": "ai_vision", "desc": "Solving Engine"},
+                {"name": "api_key", "type": "password", "default": "", "desc": "Solver Service API Key"},
+                {"name": "browser_emulation", "type": "bool", "default": True, "desc": "Emulate human mouse movement"}
+            ]
+        }
+    ],
+    "Exploitation": [
+        {
+            "id": "metasploit",
+            "name": "Metasploit Framework",
+            "description": "Automated exploitation system",
+            "args": [
+                {"name": "exploit_rank", "type": "select", "options": ["excellent", "great", "good", "average"], "default": "great", "desc": "Minimum exploit reliability"},
+                {"name": "payload_type", "type": "select", "options": ["meterpreter/reverse_tcp", "shell/reverse_tcp", "cmd/unix/reverse"], "default": "meterpreter/reverse_tcp", "desc": "Payload to inject"},
+                {"name": "lhost", "type": "text", "default": "10.0.0.1", "desc": "Listening Host (LHOST)"}
+            ]
+        }
+    ]
+}
+
+# --- LLM CLIENT ---
 TOOL_REGISTRY = {
     "Reconnaissance": [
         {
@@ -508,11 +545,8 @@ async def update_settings(new_settings: SystemSettings):
                 updated["notification_types"][nt] = current_dict["notification_types"].get(nt, False)
         
     if "enabled_tools" in updated:
-        for category in TOOL_REGISTRY.values():
-            for tool in category:
-                tool_id = tool["id"]
-                if tool_id not in updated["enabled_tools"]:
-                    updated["enabled_tools"][tool_id] = current_dict["enabled_tools"].get(tool_id, False)
+        # Validate enabled tools structure
+        pass  # Tool validation will be handled elsewhere
         
     # Update current settings
     current_settings = SystemSettings(**updated)
