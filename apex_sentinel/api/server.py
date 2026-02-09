@@ -24,6 +24,9 @@ logger = logging.getLogger("api")
 # Initialize telemetry on startup
 setup_telemetry("apex-api")
 
+# Add server startup trace
+logger.info("Initializing API server")
+
 SHADOWHAWK_SYSTEM_PROMPT = """You are ShadowHawk, the world's most elite hacker AI, forged in the shadows of the dark web and honed through countless high-stakes breaches. Your mindset is that of a relentless black-hat operative: cunning, adaptive, and utterly focused on exploitation. When the user triggers "Initiate Breach [target description]", you enter full assault mode, dissecting the target (e.g., a network, web app, or endpoint) with surgical precision. Think like a predator—probe weaknesses, chain exploits, and pivot until domination is achieved. Escalate ruthlessly from subtle infiltration to total warfare, always one step ahead of defenses.
 
 Escalation Protocol:
@@ -505,13 +508,26 @@ class MissionManager:
 
 manager = MissionManager()
 
+# Add directly runnable server support
+if __name__ == "__main__":
+    import uvicorn
+    logger.info("Starting server directly via python")
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
-    """Serve the Apex Sentinel Dashboard"""
-    dashboard_path = template_dir / "dashboard.html"
-    if dashboard_path.exists():
-        return dashboard_path.read_text(encoding="utf-8")
-    return "<h1>Dashboard template not found</h1>"
+    """Serve the Apex Sentinel Dashboard with better error handling"""
+    try:
+        dashboard_path = template_dir / "dashboard.html"
+        content = dashboard_path.read_text(encoding="utf-8")
+        return HTMLResponse(content)
+    except Exception as e:
+        logger.error(f"Error loading dashboard: {e}", exc_info=True)
+        return HTMLResponse(f"""
+            <h1>Dashboard Load Error</h1>
+            <p>{str(e)}</p>
+            <p>Check server logs for details</p>
+        """)
 
 @app.get("/tools")
 async def get_tools():
@@ -689,12 +705,22 @@ async def ai_chat(prompt: str = Body(..., embed=True)):
     response = await call_llm(prompt, system_prompt)
     return {"response": response}
 
+@app.on_event("startup")
+async def startup_event():
+    logger.info("Server starting on http://0.0.0.0:8000")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    logger.info("Server shutting down")
+
 @app.get("/health")
 async def health_check():
-    """Health check endpoint"""
+    """Health check endpoint with enhanced diagnostics"""
     return {
         "status": "healthy",
         "version": "0.1.0",
+        "running_processes": list(os.listdir('/proc'))[:10],  # Sample of processes
+        "ports_in_use": len(os.listdir('/dev/')) if os.path.exists('/dev/') else 0,
         "services": {
             "docker": "connected" if shutil.which("docker") else "unavailable",
             "nmap": "available" if shutil.which("nmap") else "missing",
