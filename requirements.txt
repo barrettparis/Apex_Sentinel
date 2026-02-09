@@ -1,3 +1,6 @@
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+
 langgraph
 langchain-core
 langchain-openai
@@ -12,6 +15,8 @@ netifaces
 websockets
 paramiko
 torch
+torchvision
+torchaudio
 aiohttp
 pymetasploit3
 qiskit
