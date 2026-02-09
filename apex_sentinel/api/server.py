@@ -3,6 +3,7 @@ import uuid
 import logging
 import shutil
 import aiohttp
+import os
 from datetime import datetime
 from typing import Dict, Any, AsyncGenerator, Optional, List, Union
 from pathlib import Path
