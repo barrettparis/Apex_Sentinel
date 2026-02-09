@@ -759,6 +759,17 @@ async def startup_event():
 async def shutdown_event():
     logger.info("Server shutting down")
 
+@app.get("/test")
+async def test_endpoint():
+    return {
+        "success": True, 
+        "message": "Apex API works",
+        "routes": [
+            {"path": route.path, "methods": route.methods} 
+            for route in app.routes
+        ]
+    }
+
 @app.get("/health")
 async def health_check():
     """Health check endpoint with enhanced diagnostics"""
