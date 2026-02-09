@@ -62,8 +62,8 @@ static_dir.mkdir(exist_ok=True)
 template_dir = Path(__file__).parent / "templates"
 template_dir.mkdir(exist_ok=True)
 
-# Mount static files
-app.mount("/static", StaticFiles(directory=static_dir), name="static")
+# Mount static files (convert Path to string)
+app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 # -------------------------------
 
 # --- SETTINGS CHANGE NOTIFICATIONS ---

@@ -8,12 +8,24 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: system-ui, -apple-system, sans-serif;
+        /* Add CSS reset first */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        /* Temporary diagnostic styles */
+        body:before {
+            content: 'Viewport: ' attr(data-size);
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: red;
+            color: white;
+            z-index: 9999;
+            padding: 5px;
         }
+        * { outline: 1px solid rgba(255, 0, 0, 0.1); }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
 
         body {
             background-color: #0f172a;
@@ -4565,6 +4577,9 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
     <div id="tooltip" class="tooltip"></div>
 
     <script>
+        // Debug initialization
+        console.log("Apex Sentinel UI Initialized");
+        
         // Initialize Lucide Icons
         lucide.createIcons();
 
@@ -4769,6 +4784,7 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
         function initChart() {
             const ctx = document.getElementById('severityChart').getContext('2d');
             severityChart = new Chart(ctx, {
+                console.log("Chart initialized: severityChart");
                 type: 'doughnut',
                 data: {
                     labels: ['Critical', 'High', 'Medium', 'Low'],
