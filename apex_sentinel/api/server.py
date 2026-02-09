@@ -323,6 +323,8 @@ TOOL_REGISTRY = {
     ]
 }
 
+import re
+
 class MissionRequest(BaseModel):
     target: str
     mode: str = "docker"
@@ -336,6 +338,13 @@ class MissionRequest(BaseModel):
         valid_modes = ["docker", "local", "mirage", "external", "live", "none", "ai_auto"]
         if v not in valid_modes:
             raise ValueError(f"Invalid mode: {v}. Must be one of {valid_modes}")
+        return v
+
+    @field_validator('target')
+    @classmethod
+    def validate_target(cls, v: str) -> str:
+        if not re.match(r'^(\w+:\/\/)?([\w\-]+(\.[\w\-]+)+|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|localhost)(:\d+)?', v):
+            raise ValueError('Invalid target format. Accepts domains, IPs, or localhost with optional ports')
         return v
 
 class MissionManager:
@@ -512,23 +521,48 @@ manager = MissionManager()
 # Add directly runnable server support
 if __name__ == "__main__":
     import uvicorn
+    import socket
+    from fastapi.logger import logger
+    
     logger.info("Starting server directly via python")
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    try:
+        # Test socket bind first
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.bind(('0.0.0.0', 8000))
+        sock.close()
+        logger.info("✅ Port 8000 is available")
+        
+        uvicorn.run(
+            app,
+            host="0.0.0.0", 
+            port=8000,
+            reload=True,
+            log_level="debug"
+        )
+    except Exception as e:
+        logger.error(f"Server failed to start: {str(e)}")
+        raise
+
+import traceback
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
-    """Serve the Apex Sentinel Dashboard with better error handling"""
+    """Serve the Apex Sentinel Dashboard with detailed error handling"""
     try:
-        dashboard_path = template_dir / "dashboard.html"
-        content = dashboard_path.read_text(encoding="utf-8")
+        logger.info(f"Current working directory: {os.getcwd()}")
+        logger.info(f"Template directory exists: {template_dir.exists()}")
+        logger.info(f"Dashboard path exists: {(template_dir / 'dashboard.html').exists()}")
+        
+        content = (template_dir / "dashboard.html").read_text(encoding="utf-8")
+        logger.info(f"Read {len(content)} bytes from dashboard.html")
         return HTMLResponse(content)
     except Exception as e:
-        logger.error(f"Error loading dashboard: {e}", exc_info=True)
-        return HTMLResponse(f"""
-            <h1>Dashboard Load Error</h1>
-            <p>{str(e)}</p>
-            <p>Check server logs for details</p>
-        """)
+        logger.error(f"Failed to load dashboard: {str(e)}")
+        traceback.print_exc()
+        return HTMLResponse(
+            f"<h1>Dashboard Load Error</h1><pre>{traceback.format_exc()}</pre>", 
+            status_code=500
+        )
 
 @app.get("/tools")
 async def get_tools():
