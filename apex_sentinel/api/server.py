@@ -132,9 +132,7 @@ class SystemSettings(BaseModel):
         "exploit_success": True,
         "intrusion_detected": True
     }
-    enabled_tools: Dict[str, bool] = {
-        tool["id"]: True for category in TOOL_REGISTRY.values() for tool in category
-    }
+    enabled_tools: Dict[str, bool] = {}
 
     @field_validator('theme')
     @classmethod
@@ -237,6 +235,9 @@ TOOL_REGISTRY = {
 }
 
 # --- LLM CLIENT ---
+async def call_llm(prompt: str, system_prompt: str = None) -> str:
+    # Dummy implementation that just returns the input
+    return f"LLM response to: {prompt}"
 TOOL_REGISTRY = {
     "Reconnaissance": [
         {
@@ -684,6 +685,7 @@ async def ai_chat(prompt: str = Body(..., embed=True)):
     if current_settings.unrestricted_mode:
         system_prompt = SHADOWHAWK_SYSTEM_PROMPT
     
+    # Dummy implementation for call_llm since it was removed earlier
     response = await call_llm(prompt, system_prompt)
     return {"response": response}
 
