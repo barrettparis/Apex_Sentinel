@@ -513,6 +513,8 @@ async def update_advanced_settings(
     action: str = Body(...),
     import_file: Optional[UploadFile] = File(None)
 ):
+    global current_settings
+    
     if action == "export":
         export_data = current_settings.model_dump_json()
         return Response(
@@ -524,13 +526,11 @@ async def update_advanced_settings(
     elif action == "import" and import_file:
         contents = await import_file.read()
         new_settings = SystemSettings.model_validate_json(contents)
-        global current_settings
         current_settings = new_settings
         await settings_change_queue.put({"type": "settings_update", "settings": current_settings.model_dump()})
         return {"status": "imported"}
     
     elif action == "reset":
-        global current_settings
         current_settings = SystemSettings()
         await settings_change_queue.put({"type": "settings_update", "settings": current_settings.model_dump()})
         return {"status": "reset"}
