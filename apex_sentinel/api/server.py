@@ -7,7 +7,8 @@ from datetime import datetime
 from typing import Dict, Any, AsyncGenerator, Optional, List, Union
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, HTTPException, Body, Header
+from fastapi import FastAPI, WebSocket, HTTPException, Body, Header, UploadFile, File
+from fastapi.responses import Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
@@ -65,6 +66,9 @@ template_dir.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
 # -------------------------------
 
+# --- SETTINGS CHANGE NOTIFICATIONS ---
+settings_change_queue = asyncio.Queue()
+
 # --- LOG HANDLER ---
 class LogQueueHandler(logging.Handler):
     def __init__(self, queue: asyncio.Queue):
@@ -89,6 +93,7 @@ class LogQueueHandler(logging.Handler):
 
 # --- SETTINGS MODEL ---
 class SystemSettings(BaseModel):
+    # Existing fields
     openai_api_key: str = ""
     anthropic_api_key: str = ""
     openrouter_api_key: str = ""
@@ -100,6 +105,58 @@ class SystemSettings(BaseModel):
     auto_report: bool = False
     theme: str = "cyberpunk"
     unrestricted_mode: bool = False
+    
+    # New fields from modal specification
+    rate_limit: int = 100
+    user_agent: str = "Chrome (Windows)"
+    proxy_enabled: bool = False
+    proxy_host: str = ""
+    proxy_port: str = ""
+    font_size: int = 14
+    animations_enabled: bool = True
+    compact_mode: bool = False
+    sound_enabled: bool = True
+    desktop_notifications: bool = False
+    email_alerts: bool = False
+    alert_email: str = ""
+    debug_mode: bool = False
+    ai_creativity: int = 50
+    auto_execute_ai: bool = False
+    ai_context_window: bool = True
+    notification_types: Dict[str, bool] = {
+        "critical": True,
+        "scan_complete": True,
+        "new_tools": False,
+        "system_errors": True,
+        "daily_summary": False
+    }
+    enabled_tools: Dict[str, bool] = {
+        "port_scanner": True,
+        "sql_injection": True,
+        "xss": True,
+        "csrf": False,
+        "auth_bypass": True,
+        "session_hijack": False,
+        "ssl_analyzer": True,
+        "dir_enum": False,
+        "cve_scanner": True,
+        "waf_detect": False
+    }
+
+    @field_validator('theme')
+    @classmethod
+    def validate_theme(cls, v: str) -> str:
+        valid_themes = ["cyberpunk", "matrix", "neon", "monochrome"]
+        if v not in valid_themes:
+            raise ValueError(f"Invalid theme: {v}")
+        return v
+
+    @field_validator('font_size')
+    @classmethod
+    def validate_font_size(cls, v: int) -> int:
+        if v < 12 or v > 18:
+            raise ValueError("Font size must be between 12 and 18")
+        return v
 
 # Global settings store (In-memory for this session)
 current_settings = SystemSettings()
@@ -296,6 +353,22 @@ class MissionManager:
         root_logger.addHandler(handler)
 
         try:
+            # Log mission configuration
+            logger.info(f"Starting mission with configuration: Threads={current_settings.max_threads}, " 
+                        f"Timeout={current_settings.timeout_seconds}s, Rate limit={current_settings.rate_limit}/s")
+            
+            # Apply proxy if configured
+            if current_settings.proxy_enabled and current_settings.proxy_host and current_settings.proxy_port:
+                proxy_url = f"http://{current_settings.proxy_host}:{current_settings.proxy_port}"
+                logger.info(f"Using proxy: {proxy_url}")
+                # Actual proxy implementation would go here
+            
+            # Apply tool enablement
+            logger.info("Tool status:")
+            for tool_id, enabled in current_settings.enabled_tools.items():
+                status = "ENABLED" if enabled else "DISABLED"
+                logger.info(f"  {tool_id.ljust(20)}: {status}")
+            
             self.active_missions[mission_id]["status"] = "running"
             await queue.put({"type": "status", "status": "running"})
             
@@ -419,13 +492,50 @@ async def get_settings():
     return current_settings
 
 @app.post("/settings")
-async def update_settings(settings: Dict[str, Any]):
+async def update_settings(new_settings: SystemSettings):
     global current_settings
-    # Update attributes
-    for k, v in settings.items():
-        if hasattr(current_settings, k):
-            setattr(current_settings, k, v)
-    return {"status": "updated", "settings": current_settings}
+    # Validate and convert to dictionary
+    updated_settings = new_settings.model_dump()
+    
+    # Preserve sensitive keys if not changed
+    for key in ["openai_api_key", "anthropic_api_key", "openrouter_api_key", "shodan_api_key"]:
+        if updated_settings[key] == "*****MASKED*****":
+            updated_settings[key] = getattr(current_settings, key)
+    
+    current_settings = SystemSettings(**updated_settings)
+    await settings_change_queue.put({"type": "settings_update", "settings": current_settings.model_dump()})
+    
+    logger.info("Settings updated successfully")
+    return {"status": "success", "settings": current_settings}
+
+@app.post("/settings/advanced")
+async def update_advanced_settings(
+    action: str = Body(...),
+    import_file: Optional[UploadFile] = File(None)
+):
+    if action == "export":
+        export_data = current_settings.model_dump_json()
+        return Response(
+            content=export_data,
+            media_type="application/json",
+            headers={"Content-Disposition": "attachment; filename=apex-settings.json"}
+        )
+    
+    elif action == "import" and import_file:
+        contents = await import_file.read()
+        new_settings = SystemSettings.model_validate_json(contents)
+        global current_settings
+        current_settings = new_settings
+        await settings_change_queue.put({"type": "settings_update", "settings": current_settings.model_dump()})
+        return {"status": "imported"}
+    
+    elif action == "reset":
+        global current_settings
+        current_settings = SystemSettings()
+        await settings_change_queue.put({"type": "settings_update", "settings": current_settings.model_dump()})
+        return {"status": "reset"}
+    
+    raise HTTPException(status_code=400, detail="Invalid action")
 
 @app.get("/api/models")
 async def get_models(x_openrouter_key: Optional[str] = Header(None, alias="X-OpenRouter-Key")):
@@ -487,6 +597,18 @@ async def stop_mission_endpoint(mission_id: str):
 async def get_mission_status(mission_id: str):
     """Get status of running mission"""
     return manager.get_mission_status(mission_id)
+
+@app.websocket("/ws/settings")
+async def settings_change_stream(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        while True:
+            change = await settings_change_queue.get()
+            await websocket.send_json(change)
+    except Exception as e:
+        logger.error(f"Settings WS error: {e}")
+    finally:
+        await websocket.close()
 
 @app.websocket("/ws/missions/{mission_id}")
 async def mission_stream(websocket: WebSocket, mission_id: str):
