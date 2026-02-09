@@ -39,6 +39,8 @@ class ContinuousLearningSystem:
         self.model = FederatedModel()
         self.optimizer = optim.SGD(self.model.parameters(), lr=0.01)
         self.criterion = nn.BCELoss()
+        self.dp_sigma = 0.5  # Noise scale for differential privacy
+        self.clients = []
         
         self._load_local_model()
 
@@ -118,6 +120,29 @@ class ContinuousLearningSystem:
         if attacker.get("success"):
             return 1.0
         return 0.0
+
+    def _apply_dp(self, tensor):
+        """Add noise for differential privacy"""
+        noise = torch.normal(0, self.dp_sigma, tensor.shape)
+        return tensor + noise
+
+    async def federated_update(self):
+        """Secure federated aggregation with differential privacy"""
+        global_model = self.model.state_dict()
+        weighted_updates = []
+        
+        for client in self.clients:
+            client_update = await self._get_secure_update(client)
+            weighted_updates.append(client_update * client.weight)
+        
+        # Apply differential privacy
+        aggregate = self._apply_dp(torch.stack(weighted_updates).mean(0))
+        global_model += aggregate
+        self.model.load_state_dict(global_model)
+
+    async def _get_secure_update(self, client):
+        """Placeholder for secure aggregation protocol"""
+        return torch.zeros_like(next(self.model.parameters()).data)
 
     def get_model_update(self) -> Dict[str, Any]:
         """

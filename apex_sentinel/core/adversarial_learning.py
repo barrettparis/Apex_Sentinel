@@ -35,16 +35,22 @@ class AdversarialLearningSystem:
     defensive software (defender).
     """
     
-    def __init__(self, telemetry_endpoint: str, learning_api: str):
+    def __init__(self, telemetry_endpoint: str, learning_api: str, 
+                 policy_net=AttackPolicyNetwork(), dream_engine=None, 
+                 telemetry_enabled=False):
         self.telemetry_endpoint = telemetry_endpoint
         self.learning_api = learning_api
         self.attack_history: List[Dict[str, Any]] = []
         self.detection_history: List[Dict[str, Any]] = []
         self.technique_db: Dict[str, Any] = {}
         
-        self.learning_model = AttackPolicyNetwork()
+        self.learning_model = policy_net
         self.optimizer = optim.Adam(self.learning_model.parameters(), lr=0.001)
         self.llm = self._get_llm()
+        self.dream_engine = dream_engine
+        self.telemetry_enabled = telemetry_enabled
+        self.telemetry_subscribers = []
+        self.training_epochs = 100
 
     def _get_llm(self):
         if settings.openai_api_key:
@@ -102,6 +108,29 @@ class AdversarialLearningSystem:
                         break
         except Exception as e:
             logger.error(f"Error in feedback loop: {e}")
+
+    async def _train_policy_network(self):
+        """Train policy network using dream engine scenarios"""
+        if not self.dream_engine:
+            return
+            
+        optimizer = torch.optim.Adam(self.learning_model.parameters(), lr=0.001)
+        for epoch in range(self.training_epochs):
+            simulated_data = await self.dream_engine.generate_scenario()
+            loss = self.learning_model(simulated_data)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            logger.info(f"Policy network training epoch {epoch+1} completed")
+            
+    async def stream_attack_telemetry(self, attack_data: dict):
+        """Stream telemetry to subscribers"""
+        if self.telemetry_enabled:
+            for subscriber in self.telemetry_subscribers:
+                try:
+                    await subscriber.send(attack_data)
+                except Exception as e:
+                    logger.error(f"Failed to stream telemetry: {e}")
 
     async def _learn_from_feedback(self, feedback: dict):
         """Update attack strategies based on defensive feedback"""

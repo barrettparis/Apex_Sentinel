@@ -30,6 +30,7 @@ class LiveAttackManager:
         self.unrestricted_mode = False
         self.telemetry_ws = None
         self.feedback_ws = None
+        self.kill_switch_token = secrets.token_urlsafe(32)
     
     async def verify_airgap(self) -> bool:
         """Verify network is completely air-gapped"""
@@ -140,12 +141,12 @@ class LiveAttackManager:
         logger.critical("UNRESTRICTED MODE ACTIVE - ACTING AS REAL ADVERSARY")
     
     async def _setup_kill_switch(self):
-        """Emergency kill switch on specific port"""
+        """Emergency kill switch with authentication"""
         kill_port = self.config.get("live_kill_switch_port", 9999)
         
         async def kill_switch_listener():
             server = await asyncio.start_server(
-                self._kill_switch_handler, 
+                self._handle_kill_command, 
                 '0.0.0.0', 
                 kill_port
             )
@@ -153,21 +154,31 @@ class LiveAttackManager:
                 await server.serve_forever()
         
         asyncio.create_task(kill_switch_listener())
-        logger.info(f"Kill switch active on port {kill_port}")
+        logger.info(f"Kill switch active on port {kill_port} (auth token: {self.kill_switch_token})")
     
-    async def _kill_switch_handler(self, reader, writer):
-        """Immediately stop all operations"""
-        logger.critical("KILL SWITCH ACTIVATED - EMERGENCY SHUTDOWN")
-        self.unrestricted_mode = False
-        # Close connections
-        if self.telemetry_ws:
-            await self.telemetry_ws.close()
-        if self.feedback_ws:
-            await self.feedback_ws.close()
+    async def _handle_kill_command(self, reader, writer):
+        """Authenticated kill command handler"""
+        data = await reader.read(1024)
+        command = data.decode().strip()
         
-        writer.close()
-        await writer.wait_closed()
-        os._exit(0)  # Hard exit
+        if command == f"KILL_{self.kill_switch_token}":
+            logger.critical("KILL SWITCH ACTIVATED WITH VALID TOKEN - EMERGENCY SHUTDOWN")
+            self.unrestricted_mode = False
+            if self.telemetry_ws:
+                await self.telemetry_ws.close()
+            if self.feedback_ws:
+                await self.feedback_ws.close()
+            
+            writer.write(b"SYSTEM_HALTED")
+            await writer.drain()
+            writer.close()
+            await writer.wait_closed()
+            os._exit(0)
+        else:
+            logger.warning("Invalid kill command received")
+            writer.write(b"INVALID_COMMAND")
+            await writer.drain()
+            writer.close()
     
     async def _setup_telemetry_export(self):
         """Real-time telemetry export to defensive system"""
