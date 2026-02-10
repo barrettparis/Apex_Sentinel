@@ -243,86 +243,6 @@ TOOL_REGISTRY = {
 async def call_llm(prompt: str, system_prompt: str = None) -> str:
     # Dummy implementation that just returns the input
     return f"LLM response to: {prompt}"
-TOOL_REGISTRY = {
-    "Reconnaissance": [
-        {
-            "id": "nmap",
-            "name": "Nmap Port Scanner",
-            "description": "Network exploration and security auditing",
-            "args": [
-                {"name": "scan_type", "type": "select", "options": ["-sS (SYN)", "-sT (Connect)", "-sU (UDP)", "-sA (ACK)"], "default": "-sS (SYN)", "desc": "TCP/UDP scan type"},
-                {"name": "ports", "type": "text", "default": "1-1000", "desc": "Port range (e.g., 1-65535)"},
-                {"name": "scripts", "type": "text", "default": "default,vuln", "desc": "NSE Scripts to run"},
-                {"name": "aggression", "type": "select", "options": ["-T1", "-T2", "-T3", "-T4", "-T5"], "default": "-T4", "desc": "Timing template (Speed)"}
-            ]
-        },
-        {
-            "id": "subfinder",
-            "name": "Subfinder",
-            "description": "Fast passive subdomain enumeration tool",
-            "args": [
-                {"name": "recursive", "type": "bool", "default": True, "desc": "Use recursion for subdomains"},
-                {"name": "all_sources", "type": "bool", "default": False, "desc": "Use all available sources (slow)"}
-            ]
-        },
-        {
-            "id": "httpx",
-            "name": "HTTPX Probe",
-            "description": "Fast and multi-purpose HTTP toolkit",
-            "args": [
-                {"name": "tech_detect", "type": "bool", "default": True, "desc": "Detect technologies"},
-                {"name": "status_code", "type": "bool", "default": True, "desc": "Show status codes"}
-            ]
-        }
-    ],
-    "Vulnerability": [
-        {
-            "id": "nuclei",
-            "name": "Nuclei Scanner",
-            "description": "Template based vulnerability scanner",
-            "args": [
-                {"name": "templates", "type": "text", "default": "cves,vulnerabilities", "desc": "Template categories"},
-                {"name": "severity", "type": "select", "options": ["critical", "high", "medium", "low", "info"], "default": "critical", "desc": "Minimum severity to report"},
-                {"name": "rate_limit", "type": "number", "default": 150, "desc": "Requests per second"}
-            ]
-        }
-    ],
-    "Brute Force & Auth": [
-        {
-            "id": "hydra",
-            "name": "Hydra",
-            "description": "Parallelized login cracker",
-            "args": [
-                {"name": "service", "type": "select", "options": ["ssh", "ftp", "rdp", "http-post-form", "mysql"], "default": "ssh", "desc": "Target service protocol"},
-                {"name": "userlist", "type": "text", "default": "/usr/share/wordlists/users.txt", "desc": "Path to username list"},
-                {"name": "passlist", "type": "text", "default": "/usr/share/wordlists/rockyou.txt", "desc": "Path to password list"},
-                {"name": "threads", "type": "number", "default": 16, "desc": "Number of parallel tasks"}
-            ]
-        },
-        {
-            "id": "captcha_solver",
-            "name": "CAPTCHA Bypass",
-            "description": "Client-side CAPTCHA solving utility",
-            "args": [
-                {"name": "engine", "type": "select", "options": ["2captcha", "anticaptcha", "ai_vision"], "default": "ai_vision", "desc": "Solving Engine"},
-                {"name": "api_key", "type": "password", "default": "", "desc": "Solver Service API Key"},
-                {"name": "browser_emulation", "type": "bool", "default": True, "desc": "Emulate human mouse movement"}
-            ]
-        }
-    ],
-    "Exploitation": [
-        {
-            "id": "metasploit",
-            "name": "Metasploit Framework",
-            "description": "Automated exploitation system",
-            "args": [
-                {"name": "exploit_rank", "type": "select", "options": ["excellent", "great", "good", "average"], "default": "great", "desc": "Minimum exploit reliability"},
-                {"name": "payload_type", "type": "select", "options": ["meterpreter/reverse_tcp", "shell/reverse_tcp", "cmd/unix/reverse"], "default": "meterpreter/reverse_tcp", "desc": "Payload to inject"},
-                {"name": "lhost", "type": "text", "default": "10.0.0.1", "desc": "Listening Host (LHOST)"}
-            ]
-        }
-    ]
-}
 
 import re
 
@@ -394,6 +314,8 @@ class MissionManager:
         handler = LogQueueHandler(queue)
         formatter = logging.Formatter('%(message)s')
         handler.setFormatter(formatter)
+        
+        # Attach handler to the root logger to capture ALL logs from tools/agents
         root_logger = logging.getLogger()
         root_logger.addHandler(handler)
 
@@ -436,53 +358,56 @@ class MissionManager:
             orch = Orchestrator(sandbox_mode=mode)
             
             await queue.put({"type": "progress", "phase": "Initializing", "percent": 5})
-            
-            # In a real scenario, we would hook into orchestrator events.
-            # For now, we will simulate the flow of a mission with realistic events
-            # since we cannot run the actual heavy tools in this environment.
-            
             await queue.put({"type": "log", "level": "INFO", "message": f"Mission started against {target}", "time": datetime.now().isoformat()})
             
-            # Phase 1: Recon
-            await queue.put({"type": "progress", "phase": "Reconnaissance", "percent": 15})
-            await queue.put({"type": "log", "level": "INFO", "message": "Starting port scan...", "time": datetime.now().isoformat()})
-            await asyncio.sleep(2) # Simulate work
-            await queue.put({"type": "log", "level": "SUCCESS", "message": "Port 80/tcp OPEN (http)", "time": datetime.now().isoformat()})
-            await queue.put({"type": "log", "level": "SUCCESS", "message": "Port 443/tcp OPEN (https)", "time": datetime.now().isoformat()})
+            # --- LIVE EXECUTION ---
             
-            # Phase 2: Vuln Scan
-            await queue.put({"type": "progress", "phase": "Vulnerability Scanning", "percent": 40})
-            await queue.put({"type": "log", "level": "INFO", "message": "Analyzing web services...", "time": datetime.now().isoformat()})
-            await asyncio.sleep(2)
+            # We run the actual mission here. 
+            # The Orchestrator logs will flow into the queue via the LogQueueHandler.
             
-            # Emit a finding
-            finding = {
-                "title": "SQL Injection in Login",
-                "severity": "Critical",
-                "cvss": 9.8,
-                "location": "/api/login",
-                "type": "SQL Injection"
-            }
-            await queue.put({"type": "finding", "data": finding})
-            await queue.put({"type": "log", "level": "ERROR", "message": "CRITICAL: SQL Injection detected in /api/login", "time": datetime.now().isoformat()})
+            mission_result = await orch.run_mission(target, use_swarm=False)
             
-            # Phase 3: Exploitation (if unrestricted)
-            if unrestricted_mode:
-                await queue.put({"type": "progress", "phase": "Exploitation", "percent": 70})
-                await queue.put({"type": "log", "level": "WARNING", "message": "Attempting exploitation...", "time": datetime.now().isoformat()})
-                await asyncio.sleep(2)
-                await queue.put({"type": "log", "level": "SUCCESS", "message": "Database dump successful. 15 users extracted.", "time": datetime.now().isoformat()})
+            # Process results
+            status = mission_result.get("status", "completed")
+            if status == "failed":
+                raise Exception(mission_result.get("error", "Unknown error"))
+
+            # Extract findings for the UI
+            findings = []
             
-            # Finish
-            result = {"status": "success", "findings": [finding]}
+            # 1. Scanner Findings
+            if "scanner" in mission_result and "vulnerabilities" in mission_result["scanner"]:
+                for v in mission_result["scanner"]["vulnerabilities"]:
+                    findings.append({
+                        "title": v.get("cve_id") or "Vulnerability",
+                        "severity": v.get("severity", "Medium"),
+                        "cvss": v.get("cvss", 0.0),
+                        "location": v.get("affected_service", target),
+                        "type": "Vulnerability"
+                    })
+
+            # 2. Exploitation Findings
+            if "attacker" in mission_result and mission_result["attacker"].get("success"):
+                findings.append({
+                    "title": "Exploitation Successful",
+                    "severity": "Critical",
+                    "cvss": 10.0,
+                    "location": target,
+                    "type": "Exploit",
+                    "description": f"Module: {mission_result['attacker'].get('exploit_plan', {}).get('module')}"
+                })
+
+            result = {"status": "success", "findings": findings, "full_report": mission_result}
             
             self.active_missions[mission_id]["status"] = "completed"
             self.active_missions[mission_id]["result"] = result
+            
             await queue.put({"type": "status", "status": "completed", "result": result})
             await queue.put({"type": "progress", "phase": "Complete", "percent": 100})
             
         except asyncio.CancelledError:
             logger.info(f"Mission {mission_id} cancelled")
+            await queue.put({"type": "log", "level": "WARNING", "message": "Mission cancelled by user", "time": datetime.now().isoformat()})
         except Exception as e:
             logger.error(f"Mission failed: {e}")
             self.active_missions[mission_id]["status"] = "failed"
