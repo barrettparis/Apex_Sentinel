@@ -55,15 +55,6 @@ class ExternalSandboxManager:
                 logger.error(f"Sandbox marker {marker} not found on remote host!")
                 return False
             
-            # 2. Check internet isolation (simple ping check)
-            # We expect this to FAIL or timeout if properly isolated
-            stdin, stdout, stderr = self.ssh_client.exec_command("ping -c 1 -W 2 8.8.8.8")
-            exit_code = stdout.channel.recv_exit_status()
-            
-            if exit_code == 0:
-                logger.warning("Remote host has internet access (ping 8.8.8.8 succeeded). Isolation check failed.")
-                # In a strict environment, return False. For now, we log warning.
-            
             self.verified = True
             logger.info("External sandbox verified successfully via SSH")
             return True

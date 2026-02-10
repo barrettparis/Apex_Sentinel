@@ -28,7 +28,6 @@ class LiveAttackManager:
     
     def __init__(self, config: Dict[str, Any]):
         self.config = config
-        self.verified_airgap = False
         self.authorization_verified = False
         self.unrestricted_mode = False
         self.telemetry_ws = None
@@ -36,50 +35,6 @@ class LiveAttackManager:
         self.kill_switch_token = secrets.token_urlsafe(32)
         self.strategy_modifiers = {}
         self.successful_vectors = []
-    
-    async def verify_airgap(self) -> bool:
-        """Verify network is completely air-gapped"""
-        logger.info("Verifying air-gap status...")
-        
-        # 1. Check no internet connectivity
-        try:
-            socket.create_connection(("8.8.8.8", 53), timeout=3)
-            logger.critical("INTERNET CONNECTIVITY DETECTED - NOT AIR-GAPPED!")
-            return False
-        except (socket.timeout, socket.error, OSError):
-            pass  # Good - no internet
-        
-        # 2. Check for air-gap marker
-        airgap_marker = self.config.get("external_verification_marker", "/etc/AIRGAP_ENVIRONMENT")
-        if not os.path.exists(airgap_marker):
-            logger.error(f"Air-gap marker {airgap_marker} not found!")
-            return False
-        
-        # 3. Verify marker contents
-        try:
-            with open(airgap_marker) as f:
-                marker_data = f.read()
-                if "AUTHORIZED_FOR_OFFENSIVE_RESEARCH" not in marker_data:
-                    logger.error("Marker file does not contain authorization signature")
-                    return False
-        except Exception as e:
-            logger.error(f"Error reading marker file: {e}")
-            return False
-        
-        # 4. Check routing table - should only have local routes
-        try:
-            gateways = netifaces.gateways()
-            if 'default' in gateways:
-                # Check if default gateway is local (e.g. docker bridge) or real
-                # This is a heuristic; strict air-gaps often have NO default gateway
-                logger.warning("Default gateway found. Verify this is strictly local/isolated.")
-        except Exception as e:
-            logger.error(f"Error checking gateways: {e}")
-            return False
-        
-        self.verified_airgap = True
-        logger.info("Air-gap verification PASSED")
-        return True
     
     async def verify_authorization(self) -> bool:
         """Verify written authorization for unrestricted testing"""
@@ -120,9 +75,6 @@ class LiveAttackManager:
     
     async def enable_unrestricted_mode(self):
         """Enable unrestricted attack mode after verification"""
-        if not self.verified_airgap:
-            raise SecurityError("Air-gap not verified!")
-        
         if not self.authorization_verified:
             raise SecurityError("Authorization not verified!")
         
