@@ -32,13 +32,9 @@ class ExternalSandboxManager:
         if self.connection_type == "ssh":
             return await self._verify_ssh()
         elif self.connection_type == "api":
-            # Placeholder for API verification
-            logger.warning("API verification not fully implemented")
-            return True
+            return await self._verify_api()
         elif self.connection_type == "vpn":
-            # Placeholder for VPN verification
-            logger.warning("VPN verification not fully implemented")
-            return True
+            return await self._verify_vpn()
         
         return False
 
@@ -61,6 +57,54 @@ class ExternalSandboxManager:
             
         except Exception as e:
             logger.error(f"Verification failed: {e}")
+            return False
+
+    async def _verify_api(self) -> bool:
+        """Verify API endpoint is reachable and identifies as a sandbox"""
+        url = self.config.get("host")
+        if not url: 
+            return False
+            
+        if not url.startswith("http"):
+            url = f"https://{url}"
+            
+        try:
+            # Check specific sandbox health/info endpoint
+            target_url = f"{url.rstrip('/')}/info"
+            async with aiohttp.ClientSession() as session:
+                async with session.get(target_url, timeout=5, ssl=False) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        # Check for specific sandbox signature
+                        if data.get("environment") == "sandbox":
+                            self.verified = True
+                            logger.info("API Sandbox verified via /info endpoint")
+                            return True
+            logger.warning("API endpoint reachable but did not return valid sandbox signature")
+            return False
+        except Exception as e:
+            logger.error(f"API verification failed: {e}")
+            return False
+
+    async def _verify_vpn(self) -> bool:
+        """Verify VPN interface exists and has an IP address"""
+        interface = self.config.get("interface", "tun0")
+        try:
+            if interface not in netifaces.interfaces():
+                logger.error(f"VPN interface {interface} not found")
+                return False
+                
+            addrs = netifaces.ifaddresses(interface)
+            if netifaces.AF_INET in addrs:
+                ip_info = addrs[netifaces.AF_INET][0]
+                logger.info(f"VPN verified: {interface} is up with IP {ip_info['addr']}")
+                self.verified = True
+                return True
+            
+            logger.warning(f"VPN interface {interface} exists but has no IPv4 address")
+            return False
+        except Exception as e:
+            logger.error(f"VPN verification failed: {e}")
             return False
     
     async def connect(self):
@@ -108,27 +152,22 @@ class ExternalSandboxManager:
                 async with aiohttp.ClientSession() as session:
                     async with session.get(url, timeout=5, ssl=False) as resp:
                         if resp.status < 500:
-                            self.verified = True
+                            # We don't set verified=True here anymore, we rely on verify_sandbox()
                             logger.info(f"API connection established to {url}")
                         else:
                             raise ConnectionError(f"API returned status {resp.status}")
+                
+                if not await self.verify_sandbox():
+                    raise SecurityError("Cannot verify sandbox environment via API!")
+
             except Exception as e:
                 logger.error(f"Failed to connect via API: {e}")
                 raise ConnectionError(f"API connection failed: {e}")
         
         elif self.connection_type == "vpn":
             # Live VPN Interface Check
-            interface = self.config.get("interface", "tun0")
-            try:
-                if interface in netifaces.interfaces():
-                    self.verified = True
-                    logger.info(f"VPN interface {interface} verified")
-                else:
-                    logger.error(f"VPN interface {interface} not found")
-                    raise ConnectionError(f"VPN interface {interface} not found")
-            except Exception as e:
-                logger.error(f"Failed to verify VPN interface: {e}")
-                raise ConnectionError(f"VPN verification failed: {e}")
+            if not await self.verify_sandbox():
+                 raise SecurityError("Cannot verify VPN sandbox environment!")
     
     async def execute_tool(self, tool: str, args: List[str], target: str) -> Dict[str, Any]:
         """
