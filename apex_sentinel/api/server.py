@@ -9,17 +9,24 @@ from datetime import datetime
 from typing import Dict, Any, AsyncGenerator, List
 
 import aiohttp
-from fastapi import FastAPI, WebSocket, HTTPException, Body
+from fastapi import FastAPI, WebSocket, HTTPException, Body, Depends
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from apex_sentinel.db import init_db, get_db, Target as DBTarget, Scan as DBScan
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("api")
 
 app = FastAPI(title="Apex Sentinel API")
+
+@app.on_event("startup")
+def on_startup():
+    init_db()
 
 # CORS
 app.add_middleware(
@@ -396,9 +403,26 @@ async def read_root():
     return HTMLResponse(dashboard_path.read_text(encoding="utf-8"))
 
 @app.post("/missions/")
-async def create_mission(request: MissionRequest):
+async def create_mission(request: MissionRequest, db: Session = Depends(get_db)):
     """Start a mission"""
+    # Persist Target
+    db_target = db.query(DBTarget).filter((DBTarget.ip == request.target) | (DBTarget.domain == request.target)).first()
+    if not db_target:
+        # Simple heuristic for ip vs domain
+        is_ip = re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", request.target)
+        db_target = DBTarget(ip=request.target if is_ip else None, domain=request.target if not is_ip else None)
+        db.add(db_target)
+        db.commit()
+        db.refresh(db_target)
+
+    # Start in Manager first to get ID
     mission_id = await manager.start_mission(request.target)
+
+    # Persist Scan
+    db_scan = DBScan(uuid=mission_id, target_id=db_target.id, status="running")
+    db.add(db_scan)
+    db.commit()
+    
     return {"mission_id": mission_id}
 
 @app.post("/missions/{mission_id}/stop")
