@@ -3509,7 +3509,7 @@
                 <span class="ai-input-label">Describe Your Attack</span>
                 <textarea class="ai-textarea" id="ai-prompt-text" placeholder="e.g., Test for SQL injection and check if authentication can be bypassed"></textarea>
                 
-                <button class="ai-generate-btn">
+                <button class="ai-generate-btn" onclick="generateAttackPlan()">
                     <i data-lucide="zap" width="14" height="14"></i>
                     Generate Attack Plan
                 </button>
@@ -4354,6 +4354,69 @@
 
         function fillAiPrompt(text) {
             document.getElementById('ai-prompt-text').value = text;
+        }
+
+        async function generateAttackPlan() {
+            const promptText = document.getElementById('ai-prompt-text').value;
+            if (!promptText) {
+                alert("Please describe your attack plan first.");
+                return;
+            }
+
+            const btn = document.querySelector('.ai-generate-btn');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = '<i data-lucide="loader-2" class="animate-spin"></i> Generating...';
+            btn.disabled = true;
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+
+            try {
+                // 1. Switch Mode to Custom Attack
+                selectMode('Custom Attack');
+
+                // 2. Extract potential target from prompt (simple regex)
+                // Basic IP regex
+                const ipRegex = /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/;
+                // Basic Domain regex (simplified)
+                const domainRegex = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\b/i;
+                
+                const targetInput = document.getElementById('target-input');
+                const foundIp = promptText.match(ipRegex);
+                const foundDomain = promptText.match(domainRegex);
+
+                if (foundIp) {
+                    targetInput.value = foundIp[0];
+                } else if (foundDomain) {
+                    targetInput.value = foundDomain[0];
+                }
+
+                // 3. Switch to Chat Tab
+                switchTab('ai-chat');
+                
+                // 4. Add user message to chat
+                const planningPrompt = `Generate a detailed attack plan for the following objective: "${promptText}". 
+                Format the response as a step-by-step guide that I can execute. 
+                If a target is specified, include specific commands.`;
+
+                appendChatMessage('user', `Generate attack plan: ${promptText}`);
+
+                // 5. Send to AI Chat for planning
+                const response = await fetch('/ai/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: planningPrompt })
+                });
+                
+                const data = await response.json();
+                appendChatMessage('ai', data.response);
+
+            } catch (e) {
+                console.error("Plan generation failed:", e);
+                alert("Failed to generate attack plan.");
+            } finally {
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
         }
 
         // Tooltip Logic
