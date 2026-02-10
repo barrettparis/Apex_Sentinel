@@ -1,6 +1,8 @@
 import logging
 import ipaddress
 import paramiko
+import aiohttp
+import netifaces
 from typing import Dict, Any, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -103,12 +105,39 @@ class ExternalSandboxManager:
                 raise ConnectionError(f"SSH connection failed: {e}")
         
         elif self.connection_type == "api":
-            # Initialize API client
-            pass
+            # Live API Connectivity Check
+            try:
+                url = self.config.get("host")
+                if not url:
+                    raise ValueError("Host URL required for API connection")
+                    
+                if not url.startswith("http"):
+                    url = f"https://{url}"
+                    
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(url, timeout=5, ssl=False) as resp:
+                        if resp.status < 500:
+                            self.verified = True
+                            logger.info(f"API connection established to {url}")
+                        else:
+                            raise ConnectionError(f"API returned status {resp.status}")
+            except Exception as e:
+                logger.error(f"Failed to connect via API: {e}")
+                raise ConnectionError(f"API connection failed: {e}")
         
         elif self.connection_type == "vpn":
-            # Verify VPN tunnel
-            pass
+            # Live VPN Interface Check
+            interface = self.config.get("interface", "tun0")
+            try:
+                if interface in netifaces.interfaces():
+                    self.verified = True
+                    logger.info(f"VPN interface {interface} verified")
+                else:
+                    logger.error(f"VPN interface {interface} not found")
+                    raise ConnectionError(f"VPN interface {interface} not found")
+            except Exception as e:
+                logger.error(f"Failed to verify VPN interface: {e}")
+                raise ConnectionError(f"VPN verification failed: {e}")
     
     async def execute_tool(self, tool: str, args: List[str], target: str) -> Dict[str, Any]:
         """
