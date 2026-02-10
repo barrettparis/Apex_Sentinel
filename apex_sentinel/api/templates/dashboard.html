@@ -4119,6 +4119,95 @@
                 </div>
             </div>
 
+            <!-- Live Logs Tab -->
+            <div id="live-logs" class="tab-pane">
+                <div class="logs-controls-bar">
+                    <div class="logs-controls-left">
+                        <div class="auto-scroll-toggle" onclick="toggleAutoScroll()">
+                            <div class="toggle-switch active" id="auto-scroll-switch">
+                                <div class="toggle-knob"></div>
+                            </div>
+                            <span class="toggle-label">Auto-scroll</span>
+                        </div>
+                        <div class="log-level-filter">
+                            <button class="filter-btn active" data-level="all" onclick="filterLogs('all')">ALL</button>
+                            <button class="filter-btn" data-level="info" onclick="filterLogs('info')">INFO</button>
+                            <button class="filter-btn" data-level="warning" onclick="filterLogs('warning')">WARN</button>
+                            <button class="filter-btn" data-level="error" onclick="filterLogs('error')">ERR</button>
+                            <button class="filter-btn" data-level="success" onclick="filterLogs('success')">OK</button>
+                        </div>
+                    </div>
+                    <div class="logs-actions-right">
+                        <button class="clear-logs-btn" onclick="clearLogs()">
+                            <i data-lucide="trash-2" width="14" height="14"></i>
+                            Clear Logs
+                        </button>
+                    </div>
+                </div>
+
+                <div class="terminal-container" id="terminal-container">
+                    <div class="terminal-header">
+                        <div class="traffic-light" style="background-color: #ef4444;"></div>
+                        <div class="traffic-light" style="background-color: #f59e0b;"></div>
+                        <div class="traffic-light" style="background-color: #10b981;"></div>
+                        <span class="terminal-title">apex-sentinel-agent-01 ~ /var/log/mission.log</span>
+                    </div>
+                    <div class="logs-content" id="logs-content">
+                        <!-- Logs injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports Tab -->
+            <div id="reports" class="tab-pane">
+                <div class="reports-controls-bar">
+                    <div class="reports-controls-left">
+                        <div class="report-type-dropdown">
+                            <span>All Report Types</span>
+                            <i data-lucide="chevron-down" width="16" height="16"></i>
+                        </div>
+                        <div class="format-selector">
+                            <button class="format-btn active">PDF</button>
+                            <button class="format-btn">HTML</button>
+                            <button class="format-btn">JSON</button>
+                            <button class="format-btn">CSV</button>
+                        </div>
+                    </div>
+                    <button class="generate-report-btn">
+                        <i data-lucide="plus" width="16" height="16"></i>
+                        Generate New Report
+                    </button>
+                </div>
+
+                <div class="reports-grid">
+                    <!-- Report Card 1 -->
+                    <div class="report-card">
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="file-text" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn"><i data-lucide="more-horizontal" width="20" height="20"></i></button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">Mission Alpha Summary</span>
+                            <span class="report-date">Generated: Oct 24, 2023 • 14:30</span>
+                            <div class="report-tags">
+                                <span class="report-tag">Executive</span>
+                                <span class="report-tag">Critical</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn">
+                                <i data-lucide="download" width="14" height="14"></i> Download
+                            </button>
+                            <button class="report-preview-btn">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- AI Chat Tab -->
             <div id="ai-chat" class="tab-pane">
                 <div class="chat-interface-container">
