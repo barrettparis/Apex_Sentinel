@@ -26,8 +26,6 @@
 
         body {
             font-family: system-ui, -apple-system, sans-serif;
-
-        body {
             background-color: #0f172a;
             height: 100vh;
             overflow: hidden;
@@ -4832,8 +4830,8 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
 
         function initChart() {
             const ctx = document.getElementById('severityChart').getContext('2d');
+            console.log("Chart initialized: severityChart");
             severityChart = new Chart(ctx, {
-                console.log("Chart initialized: severityChart");
                 type: 'doughnut',
                 data: {
                     labels: ['Critical', 'High', 'Medium', 'Low'],
