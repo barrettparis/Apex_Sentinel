@@ -2,6 +2,7 @@ import logging
 import json
 import os
 import uuid
+import textwrap
 from datetime import datetime
 from typing import Dict, Any, Optional
 from pathlib import Path
@@ -35,100 +36,101 @@ class ReportGenerator:
 
     def _create_default_templates(self):
         """Create default Jinja2 templates if they don't exist"""
-        html_template = """
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Apex Sentinel Report - {{ target }}</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.6; }
-        h1, h2, h3 { color: #2c3e50; }
-        .section { margin-bottom: 30px; border: 1px solid #ddd; padding: 20px; border-radius: 5px; }
-        .critical { color: #e74c3c; font-weight: bold; }
-        .high { color: #e67e22; font-weight: bold; }
-        .medium { color: #f1c40f; font-weight: bold; }
-        .low { color: #2ecc71; font-weight: bold; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: left; }
-        th { background-color: #f8f9fa; }
-    </style>
-</head>
-<body>
-    <h1>Apex Sentinel Mission Report</h1>
-    <div class="section">
-        <h2>Mission Overview</h2>
-        <p><strong>Target:</strong> {{ target }}</p>
-        <p><strong>Date:</strong> {{ timestamp }}</p>
-        <p><strong>Mode:</strong> {{ mode }}</p>
-    </div>
+        html_template = textwrap.dedent("""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <title>Apex Sentinel Report - {{ target }}</title>
+                <style>
+                    body { font-family: Arial, sans-serif; margin: 40px; line-height: 1.6; }
+                    h1, h2, h3 { color: #2c3e50; }
+                    .section { margin-bottom: 30px; border: 1px solid #ddd; padding: 20px; border-radius: 5px; }
+                    .critical { color: #e74c3c; font-weight: bold; }
+                    .high { color: #e67e22; font-weight: bold; }
+                    .medium { color: #f1c40f; font-weight: bold; }
+                    .low { color: #2ecc71; font-weight: bold; }
+                    table { width: 100%; border-collapse: collapse; }
+                    th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: left; }
+                    th { background-color: #f8f9fa; }
+                </style>
+            </head>
+            <body>
+                <h1>Apex Sentinel Mission Report</h1>
+                <div class="section">
+                    <h2>Mission Overview</h2>
+                    <p><strong>Target:</strong> {{ target }}</p>
+                    <p><strong>Date:</strong> {{ timestamp }}</p>
+                    <p><strong>Mode:</strong> {{ mode }}</p>
+                </div>
 
-    {% if executive_summary %}
-    <div class="section">
-        <h2>Executive Summary</h2>
-        <div style="white-space: pre-wrap;">{{ executive_summary }}</div>
-    </div>
-    {% endif %}
+                {% if executive_summary %}
+                <div class="section">
+                    <h2>Executive Summary</h2>
+                    <div style="white-space: pre-wrap;">{{ executive_summary }}</div>
+                </div>
+                {% endif %}
 
-    {% if vulnerabilities %}
-    <div class="section">
-        <h2>Vulnerabilities Identified</h2>
-        <table>
-            <tr>
-                <th>Severity</th>
-                <th>ID</th>
-                <th>Description</th>
-            </tr>
-            {% for vuln in vulnerabilities %}
-            <tr>
-                <td class="{{ vuln.severity|lower }}">{{ vuln.severity }}</td>
-                <td>{{ vuln.id }}</td>
-                <td>{{ vuln.description }}</td>
-            </tr>
-            {% endfor %}
-        </table>
-    </div>
-    {% endif %}
+                {% if vulnerabilities %}
+                <div class="section">
+                    <h2>Vulnerabilities Identified</h2>
+                    <table>
+                        <tr>
+                            <th>Severity</th>
+                            <th>ID</th>
+                            <th>Description</th>
+                        </tr>
+                        {% for vuln in vulnerabilities %}
+                        <tr>
+                            <td class="{{ vuln.severity|lower }}">{{ vuln.severity }}</td>
+                            <td>{{ vuln.id }}</td>
+                            <td>{{ vuln.description }}</td>
+                        </tr>
+                        {% endfor %}
+                    </table>
+                </div>
+                {% endif %}
 
-    {% if attack_graph %}
-    <div class="section">
-        <h2>Attack Graph Analysis</h2>
-        <p>Nodes: {{ attack_graph.nodes }}</p>
-        <p>Edges: {{ attack_graph.edges }}</p>
-        <p>Critical Paths: {{ attack_graph.critical_paths|length }}</p>
-    </div>
-    {% endif %}
-    
-    {% if exploit_results %}
-    <div class="section">
-        <h2>Exploitation Results</h2>
-        <p><strong>Status:</strong> {{ exploit_results.status }}</p>
-        {% if exploit_results.success %}
-        <p class="critical">SUCCESSFUL EXPLOITATION CONFIRMED</p>
-        <p>Module: {{ exploit_results.module }}</p>
-        {% endif %}
-    </div>
-    {% endif %}
+                {% if attack_graph %}
+                <div class="section">
+                    <h2>Attack Graph Analysis</h2>
+                    <p>Nodes: {{ attack_graph.nodes }}</p>
+                    <p>Edges: {{ attack_graph.edges }}</p>
+                    <p>Critical Paths: {{ attack_graph.critical_paths|length }}</p>
+                </div>
+                {% endif %}
+                
+                {% if exploit_results %}
+                <div class="section">
+                    <h2>Exploitation Results</h2>
+                    <p><strong>Status:</strong> {{ exploit_results.status }}</p>
+                    {% if exploit_results.success %}
+                    <p class="critical">SUCCESSFUL EXPLOITATION CONFIRMED</p>
+                    <p>Module: {{ exploit_results.module }}</p>
+                    {% endif %}
+                </div>
+                {% endif %}
 
-    {% if remediation %}
-    <div class="section">
-        <h2>Remediation Plan</h2>
-        {% for item in remediation %}
-        <h3>{{ item.title }}</h3>
-        <ul>
-            {% for step in item.steps %}
-            <li>{{ step }}</li>
-            {% endfor %}
-        </ul>
-        {% endfor %}
-    </div>
-    {% endif %}
-</body>
-</html>
-        """
+                {% if remediation %}
+                <div class="section">
+                    <h2>Remediation Plan</h2>
+                    {% for item in remediation %}
+                    <h3>{{ item.title }}</h3>
+                    <ul>
+                        {% for step in item.steps %}
+                        <li>{{ step }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </body>
+            </html>
+        """).strip()
         
         template_path = self.template_dir / "report.html"
         if not template_path.exists():
-            with open(template_path, "w") as f:
+            with open(template_path, "w", encoding="utf-8") as f:
                 f.write(html_template)
 
     async def generate_executive_summary(self, results: Dict[str, Any]) -> str:
