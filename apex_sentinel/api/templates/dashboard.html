@@ -3500,42 +3500,40 @@
                     <div class="stat-card stat-card-1">
                         <div class="stat-icon-bg" style="background-color: #ef4444;"></div>
                         <i data-lucide="alert-triangle" class="stat-icon" width="32" height="32" style="color: #ef4444;"></i>
-                        <span class="stat-number">47</span>
+                        <span class="stat-number" id="stat-total-vuln">0</span>
                         <span class="stat-label">Total Vulnerabilities</span>
                         <div class="stat-change" style="color: #ef4444;">
-                            <i data-lucide="trending-up" width="14" height="14"></i>
-                            +12 since last scan
+                            --
                         </div>
                     </div>
                     <!-- Card 2 -->
                     <div class="stat-card stat-card-2">
                         <div class="stat-icon-bg" style="background-color: #eab308;"></div>
                         <i data-lucide="shield-alert" class="stat-icon" width="32" height="32" style="color: #eab308;"></i>
-                        <span class="stat-number">8</span>
+                        <span class="stat-number" id="stat-critical">0</span>
                         <span class="stat-label">Critical Issues</span>
                         <div class="stat-change" style="color: #eab308;">
-                            <i data-lucide="plus" width="14" height="14"></i>
-                            +3 new
+                            --
                         </div>
                     </div>
                     <!-- Card 3 -->
                     <div class="stat-card stat-card-3">
                         <div class="stat-icon-bg" style="background-color: #00f0ff;"></div>
                         <i data-lucide="activity" class="stat-icon" width="32" height="32" style="color: #00f0ff;"></i>
-                        <span class="stat-number">73%</span>
+                        <span class="stat-number" id="stat-progress">0%</span>
                         <span class="stat-label">Scan Progress</span>
                         <div class="stat-change" style="color: #00f0ff;">
-                            Estimated 2m remaining
+                            Ready
                         </div>
                     </div>
                     <!-- Card 4 -->
                     <div class="stat-card stat-card-4">
                         <div class="stat-icon-bg" style="background-color: #a855f7;"></div>
                         <i data-lucide="target" class="stat-icon" width="32" height="32" style="color: #a855f7;"></i>
-                        <span class="stat-number">8.7</span>
+                        <span class="stat-number" id="stat-risk">0.0</span>
                         <span class="stat-label">Risk Score</span>
-                        <div class="stat-change" style="color: #ef4444;">
-                            High Risk
+                        <div class="stat-change" style="color: #9ca3af;">
+                            Low Risk
                         </div>
                     </div>
                 </div>
@@ -3574,28 +3572,28 @@
                                     <div class="legend-dot" style="background-color: #ef4444;"></div>
                                     <span class="legend-text">Critical</span>
                                 </div>
-                                <span class="legend-count" style="color: #ef4444;">8</span>
+                                <span class="legend-count" style="color: #ef4444;">0</span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-left">
                                     <div class="legend-dot" style="background-color: #f59e0b;"></div>
                                     <span class="legend-text">High</span>
                                 </div>
-                                <span class="legend-count" style="color: #f59e0b;">15</span>
+                                <span class="legend-count" style="color: #f59e0b;">0</span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-left">
                                     <div class="legend-dot" style="background-color: #eab308;"></div>
                                     <span class="legend-text">Medium</span>
                                 </div>
-                                <span class="legend-count" style="color: #eab308;">18</span>
+                                <span class="legend-count" style="color: #eab308;">0</span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-left">
                                     <div class="legend-dot" style="background-color: #10b981;"></div>
                                     <span class="legend-text">Low</span>
                                 </div>
-                                <span class="legend-count" style="color: #10b981;">6</span>
+                                <span class="legend-count" style="color: #10b981;">0</span>
                             </div>
                         </div>
                     </div>
@@ -3607,66 +3605,9 @@
                         <span class="panel-title">Recent Findings</span>
                         <button class="view-all-btn">View All</button>
                     </div>
-                    <div class="activity-list">
-                        <!-- Item 1 -->
-                        <div class="activity-item">
-                            <div class="severity-bar" style="background-color: #ef4444;"></div>
-                            <div class="activity-icon" style="background-color: rgba(239,68,68,0.1);">
-                                <i data-lucide="database" width="20" height="20" style="color: #ef4444;"></i>
-                            </div>
-                            <div class="activity-content">
-                                <span class="activity-title">SQL Injection Found</span>
-                                <span class="activity-desc">Vulnerable parameter detected in /api/login endpoint</span>
-                            </div>
-                            <span class="activity-time">2m ago</span>
-                        </div>
-                        <!-- Item 2 -->
-                        <div class="activity-item">
-                            <div class="severity-bar" style="background-color: #f59e0b;"></div>
-                            <div class="activity-icon" style="background-color: rgba(245,158,11,0.1);">
-                                <i data-lucide="code" width="20" height="20" style="color: #f59e0b;"></i>
-                            </div>
-                            <div class="activity-content">
-                                <span class="activity-title">XSS Vulnerability</span>
-                                <span class="activity-desc">Reflected XSS in search functionality</span>
-                            </div>
-                            <span class="activity-time">5m ago</span>
-                        </div>
-                        <!-- Item 3 -->
-                        <div class="activity-item">
-                            <div class="severity-bar" style="background-color: #eab308;"></div>
-                            <div class="activity-icon" style="background-color: rgba(234,179,8,0.1);">
-                                <i data-lucide="lock" width="20" height="20" style="color: #eab308;"></i>
-                            </div>
-                            <div class="activity-content">
-                                <span class="activity-title">Weak SSL Configuration</span>
-                                <span class="activity-desc">TLS 1.0 enabled on web server</span>
-                            </div>
-                            <span class="activity-time">8m ago</span>
-                        </div>
-                        <!-- Item 4 -->
-                        <div class="activity-item">
-                            <div class="severity-bar" style="background-color: #10b981;"></div>
-                            <div class="activity-icon" style="background-color: rgba(16,185,129,0.1);">
-                                <i data-lucide="wifi" width="20" height="20" style="color: #10b981;"></i>
-                            </div>
-                            <div class="activity-content">
-                                <span class="activity-title">Open Port Detected</span>
-                                <span class="activity-desc">Port 8080 exposed with HTTP service</span>
-                            </div>
-                            <span class="activity-time">12m ago</span>
-                        </div>
-                        <!-- Item 5 -->
-                        <div class="activity-item">
-                            <div class="severity-bar" style="background-color: #10b981;"></div>
-                            <div class="activity-icon" style="background-color: rgba(16,185,129,0.1);">
-                                <i data-lucide="shield" width="20" height="20" style="color: #10b981;"></i>
-                            </div>
-                            <div class="activity-content">
-                                <span class="activity-title">Missing Security Header</span>
-                                <span class="activity-desc">X-Frame-Options header not set</span>
-                            </div>
-                            <span class="activity-time">15m ago</span>
+                    <div class="activity-list" id="recent-activity-list">
+                        <div style="padding: 20px; text-align: center; color: #6b7280; font-size: 13px;">
+                            No findings yet. Start a scan to see results.
                         </div>
                     </div>
                 </div>
@@ -3716,297 +3657,19 @@
                         <div>Actions</div>
                     </div>
 
-                    <!-- Row 1 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-critical">
-                                <i data-lucide="alert-circle" width="14" height="14"></i> Critical
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">SQL Injection in Login Form</span>
-                            <span class="vuln-subtitle">SQL Injection</span>
-                        </div>
-                        <div><span class="location-tag">/api/v1/auth/login</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">9.8</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 98%; background-color: #ef4444;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-new">New</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 2 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-high">
-                                <i data-lucide="alert-triangle" width="14" height="14"></i> High
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Reflected XSS in Search</span>
-                            <span class="vuln-subtitle">Cross-Site Scripting</span>
-                        </div>
-                        <div><span class="location-tag">/search?q=</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">7.5</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 75%; background-color: #f59e0b;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-confirmed">Confirmed</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 3 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-critical">
-                                <i data-lucide="alert-circle" width="14" height="14"></i> Critical
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Remote Code Execution</span>
-                            <span class="vuln-subtitle">RCE</span>
-                        </div>
-                        <div><span class="location-tag">/admin/upload.php</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">10.0</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 100%; background-color: #ef4444;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-new">New</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 4 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-medium">
-                                <i data-lucide="info" width="14" height="14"></i> Medium
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">CSRF Token Missing</span>
-                            <span class="vuln-subtitle">CSRF</span>
-                        </div>
-                        <div><span class="location-tag">/api/profile/update</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">6.5</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 65%; background-color: #eab308;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-progress">In Progress</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 5 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-high">
-                                <i data-lucide="alert-triangle" width="14" height="14"></i> High
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Authentication Bypass</span>
-                            <span class="vuln-subtitle">Auth Bypass</span>
-                        </div>
-                        <div><span class="location-tag">/admin/dashboard</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">8.2</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 82%; background-color: #f59e0b;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-confirmed">Confirmed</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 6 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-low">
-                                <i data-lucide="check-circle" width="14" height="14"></i> Low
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Missing Security Headers</span>
-                            <span class="vuln-subtitle">Configuration</span>
-                        </div>
-                        <div><span class="location-tag">/</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">3.1</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 31%; background-color: #10b981;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-resolved">Resolved</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 7 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-critical">
-                                <i data-lucide="alert-circle" width="14" height="14"></i> Critical
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">XML External Entity (XXE)</span>
-                            <span class="vuln-subtitle">XXE</span>
-                        </div>
-                        <div><span class="location-tag">/api/xml/parse</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">9.1</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 91%; background-color: #ef4444;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-new">New</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 8 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-medium">
-                                <i data-lucide="info" width="14" height="14"></i> Medium
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Insecure Direct Object Reference</span>
-                            <span class="vuln-subtitle">IDOR</span>
-                        </div>
-                        <div><span class="location-tag">/user/profile/123</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">5.8</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 58%; background-color: #eab308;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-progress">In Progress</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 9 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-high">
-                                <i data-lucide="alert-triangle" width="14" height="14"></i> High
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Server-Side Request Forgery</span>
-                            <span class="vuln-subtitle">SSRF</span>
-                        </div>
-                        <div><span class="location-tag">/api/fetch?url=</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">8.7</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 87%; background-color: #f59e0b;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-confirmed">Confirmed</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
-                    </div>
-
-                    <!-- Row 10 -->
-                    <div class="table-row">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
-                            <i data-lucide="check"></i>
-                        </div>
-                        <div>
-                            <span class="severity-badge severity-low">
-                                <i data-lucide="check-circle" width="14" height="14"></i> Low
-                            </span>
-                        </div>
-                        <div>
-                            <span class="vuln-title">Information Disclosure</span>
-                            <span class="vuln-subtitle">Info Leak</span>
-                        </div>
-                        <div><span class="location-tag">/api/version</span></div>
-                        <div class="cvss-score">
-                            <span class="score-num">2.5</span>
-                            <div class="score-bar-bg">
-                                <div class="score-bar-fill" style="width: 25%; background-color: #10b981;"></div>
-                            </div>
-                        </div>
-                        <div><span class="status-badge status-resolved">Resolved</span></div>
-                        <div class="row-actions">
-                            <button class="row-action-btn"><i data-lucide="eye" width="16" height="16"></i></button>
-                            <button class="row-action-btn"><i data-lucide="more-vertical" width="16" height="16"></i></button>
-                        </div>
+                    <!-- Empty State -->
+                    <div style="padding: 40px; text-align: center; color: #6b7280;">
+                        <i data-lucide="search" width="48" height="48" style="margin-bottom: 16px; opacity: 0.5;"></i>
+                        <p>No vulnerabilities found yet.</p>
                     </div>
 
                     <!-- Pagination -->
                     <div class="table-footer">
-                        <span class="pagination-info">Showing 1-10 of 47 vulnerabilities</span>
+                        <span class="pagination-info">Showing 0 of 0 vulnerabilities</span>
                         <div class="pagination-controls">
                             <button class="page-btn" disabled><i data-lucide="chevron-left" width="16" height="16"></i></button>
                             <button class="page-btn active">1</button>
-                            <button class="page-btn">2</button>
-                            <button class="page-btn">3</button>
-                            <button class="page-btn">4</button>
-                            <button class="page-btn">5</button>
-                            <button class="page-btn"><i data-lucide="chevron-right" width="16" height="16"></i></button>
+                            <button class="page-btn" disabled><i data-lucide="chevron-right" width="16" height="16"></i></button>
                         </div>
                     </div>
                 </div>
@@ -4018,239 +3681,35 @@
                 <div class="vuln-summary-grid">
                     <div class="vuln-summary-card">
                         <i data-lucide="database" class="vuln-summary-icon" width="28" height="28" style="color: #00f0ff;"></i>
-                        <span class="vuln-summary-number">23</span>
+                        <span class="vuln-summary-number">0</span>
                         <span class="vuln-summary-label">Total CVEs</span>
                     </div>
                     <div class="vuln-summary-card">
                         <i data-lucide="alert-circle" class="vuln-summary-icon" width="28" height="28" style="color: #ef4444;"></i>
-                        <span class="vuln-summary-number">5</span>
+                        <span class="vuln-summary-number">0</span>
                         <span class="vuln-summary-label">Critical</span>
                     </div>
                     <div class="vuln-summary-card">
                         <i data-lucide="zap" class="vuln-summary-icon" width="28" height="28" style="color: #f59e0b;"></i>
-                        <span class="vuln-summary-number">12</span>
+                        <span class="vuln-summary-number">0</span>
                         <span class="vuln-summary-label">Exploitable</span>
                     </div>
                     <div class="vuln-summary-card">
                         <i data-lucide="shield" class="vuln-summary-icon" width="28" height="28" style="color: #10b981;"></i>
-                        <span class="vuln-summary-number">8</span>
+                        <span class="vuln-summary-number">0</span>
                         <span class="vuln-summary-label">Patched</span>
                     </div>
                     <div class="vuln-summary-card">
                         <i data-lucide="trending-up" class="vuln-summary-icon" width="28" height="28" style="color: #a855f7;"></i>
-                        <span class="vuln-summary-number">7.8</span>
+                        <span class="vuln-summary-number">0.0</span>
                         <span class="vuln-summary-label">Avg CVSS Score</span>
                     </div>
                 </div>
 
                 <!-- CVE Cards Grid -->
-                <div class="cve-grid">
-                    <!-- Card 1 -->
-                    <div class="cve-card">
-                        <div class="cve-top">
-                            <div>
-                                <span class="cve-id">CVE-2024-3094</span>
-                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Mar 29, 2024</span>
-                            </div>
-                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
-                                <span class="cvss-score-text">10.0</span>
-                                <span class="cvss-label">Critical</span>
-                            </div>
-                        </div>
-                        <p class="cve-desc">Malicious code in xz-utils upstream tarballs allows unauthorized remote access via SSH.</p>
-                        <div class="cve-tags">
-                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Backdoor</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">RCE</span>
-                        </div>
-                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
-                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
-                            <span class="exploit-text">Public Exploit Available</span>
-                        </div>
-                        <div class="affected-systems">
-                            <i data-lucide="server" width="14" height="14"></i>
-                            <span>Affects: XZ Utils 5.6.0, 5.6.1</span>
-                        </div>
-                        <div class="cve-footer">
-                            <div class="cve-actions">
-                                <button class="cve-btn cve-btn-details">View Details</button>
-                                <button class="cve-btn cve-btn-exploit">View PoC</button>
-                            </div>
-                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
-                        </div>
-                    </div>
-
-                    <!-- Card 2 -->
-                    <div class="cve-card">
-                        <div class="cve-top">
-                            <div>
-                                <span class="cve-id">CVE-2023-44487</span>
-                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Oct 10, 2023</span>
-                            </div>
-                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(245,158,11,0.2), transparent); border: 3px solid #f59e0b;">
-                                <span class="cvss-score-text">7.5</span>
-                                <span class="cvss-label">High</span>
-                            </div>
-                        </div>
-                        <p class="cve-desc">HTTP/2 protocol allows DoS via rapid stream reset requests (Rapid Reset Attack).</p>
-                        <div class="cve-tags">
-                            <span class="cve-tag" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3);">High</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">DoS</span>
-                        </div>
-                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
-                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
-                            <span class="exploit-text">Public Exploit Available</span>
-                        </div>
-                        <div class="affected-systems">
-                            <i data-lucide="server" width="14" height="14"></i>
-                            <span>Affects: Multiple HTTP/2 implementations</span>
-                        </div>
-                        <div class="cve-footer">
-                            <div class="cve-actions">
-                                <button class="cve-btn cve-btn-details">View Details</button>
-                                <button class="cve-btn cve-btn-exploit">View PoC</button>
-                            </div>
-                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
-                        </div>
-                    </div>
-
-                    <!-- Card 3 -->
-                    <div class="cve-card">
-                        <div class="cve-top">
-                            <div>
-                                <span class="cve-id">CVE-2023-4863</span>
-                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Sep 25, 2023</span>
-                            </div>
-                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
-                                <span class="cvss-score-text">9.8</span>
-                                <span class="cvss-label">Critical</span>
-                            </div>
-                        </div>
-                        <p class="cve-desc">Heap buffer overflow in WebP image processing in Chrome allows RCE via crafted image.</p>
-                        <div class="cve-tags">
-                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Memory Corruption</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">RCE</span>
-                        </div>
-                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
-                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
-                            <span class="exploit-text">Public Exploit Available</span>
-                        </div>
-                        <div class="affected-systems">
-                            <i data-lucide="server" width="14" height="14"></i>
-                            <span>Affects: Chrome &lt; 116.0.5845.187</span>
-                        </div>
-                        <div class="cve-footer">
-                            <div class="cve-actions">
-                                <button class="cve-btn cve-btn-details">View Details</button>
-                                <button class="cve-btn cve-btn-exploit">View PoC</button>
-                            </div>
-                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
-                        </div>
-                    </div>
-
-                    <!-- Card 4 -->
-                    <div class="cve-card">
-                        <div class="cve-top">
-                            <div>
-                                <span class="cve-id">CVE-2023-38545</span>
-                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Oct 11, 2023</span>
-                            </div>
-                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(245,158,11,0.2), transparent); border: 3px solid #f59e0b;">
-                                <span class="cvss-score-text">7.5</span>
-                                <span class="cvss-label">High</span>
-                            </div>
-                        </div>
-                        <p class="cve-desc">Heap overflow in SOCKS5 proxy handshake in libcurl.</p>
-                        <div class="cve-tags">
-                            <span class="cve-tag" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3);">High</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Memory Corruption</span>
-                        </div>
-                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
-                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
-                            <span class="exploit-text">PoC Available</span>
-                        </div>
-                        <div class="affected-systems">
-                            <i data-lucide="server" width="14" height="14"></i>
-                            <span>Affects: cURL 7.69.0 to 8.3.0</span>
-                        </div>
-                        <div class="cve-footer">
-                            <div class="cve-actions">
-                                <button class="cve-btn cve-btn-details">View Details</button>
-                                <button class="cve-btn cve-btn-exploit">View PoC</button>
-                            </div>
-                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
-                        </div>
-                    </div>
-
-                    <!-- Card 5 -->
-                    <div class="cve-card">
-                        <div class="cve-top">
-                            <div>
-                                <span class="cve-id">CVE-2023-22527</span>
-                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Jan 16, 2024</span>
-                            </div>
-                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
-                                <span class="cvss-score-text">10.0</span>
-                                <span class="cvss-label">Critical</span>
-                            </div>
-                        </div>
-                        <p class="cve-desc">Template injection leading to remote code execution in Atlassian Confluence.</p>
-                        <div class="cve-tags">
-                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">RCE</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Template Injection</span>
-                        </div>
-                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
-                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
-                            <span class="exploit-text">Public Exploit Available</span>
-                        </div>
-                        <div class="affected-systems">
-                            <i data-lucide="server" width="14" height="14"></i>
-                            <span>Affects: Confluence 8.0.x to 8.5.3</span>
-                        </div>
-                        <div class="cve-footer">
-                            <div class="cve-actions">
-                                <button class="cve-btn cve-btn-details">View Details</button>
-                                <button class="cve-btn cve-btn-exploit">View PoC</button>
-                            </div>
-                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
-                        </div>
-                    </div>
-
-                    <!-- Card 6 -->
-                    <div class="cve-card">
-                        <div class="cve-top">
-                            <div>
-                                <span class="cve-id">CVE-2023-20198</span>
-                                <span class="cve-date"><i data-lucide="calendar" width="14" height="14"></i> Oct 16, 2023</span>
-                            </div>
-                            <div class="cvss-badge" style="background: radial-gradient(circle, rgba(239,68,68,0.2), transparent); border: 3px solid #ef4444;">
-                                <span class="cvss-score-text">10.0</span>
-                                <span class="cvss-label">Critical</span>
-                            </div>
-                        </div>
-                        <p class="cve-desc">Privilege escalation in web UI allows unauthorized admin access in Cisco IOS XE.</p>
-                        <div class="cve-tags">
-                            <span class="cve-tag" style="background-color: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3);">Critical</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Auth Bypass</span>
-                            <span class="cve-tag" style="background-color: rgba(0,240,255,0.15); color: #00f0ff; border: 1px solid rgba(0,240,255,0.3);">Privilege Escalation</span>
-                        </div>
-                        <div class="exploit-indicator" style="border-left-color: #ef4444;">
-                            <i data-lucide="alert-triangle" width="16" height="16" style="color: #ef4444;"></i>
-                            <span class="exploit-text">Public Exploit Available</span>
-                        </div>
-                        <div class="affected-systems">
-                            <i data-lucide="server" width="14" height="14"></i>
-                            <span>Affects: Cisco IOS XE</span>
-                        </div>
-                        <div class="cve-footer">
-                            <div class="cve-actions">
-                                <button class="cve-btn cve-btn-details">View Details</button>
-                                <button class="cve-btn cve-btn-exploit">View PoC</button>
-                            </div>
-                            <span class="patch-badge" style="background-color: rgba(16,185,129,0.15); color: #10b981;">Patch Available</span>
-                        </div>
+                <div class="cve-grid" id="cve-grid-container">
+                    <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: #6b7280;">
+                        No CVEs detected.
                     </div>
                 </div>
             </div>
@@ -4357,44 +3816,9 @@
                         </div>
                         <div class="conversation-list">
                             <div class="conversation-item active">
-                                <div class="conv-title">SQL Injection Analysis</div>
-                                <div class="conv-preview">Can you explain the impact of the SQL injection found in /api/login?</div>
-                                <span class="conv-time">2 hours ago</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">Remediation Steps</div>
-                                <div class="conv-preview">What's the priority order for fixing these vulnerabilities?</div>
-                                <span class="conv-time">5 hours ago</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">XSS in Comments</div>
-                                <div class="conv-preview">Help me understand the XSS vulnerability in the comment system</div>
-                                <span class="conv-time">Yesterday</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">Risk Assessment</div>
-                                <div class="conv-preview">What's the overall risk score and why?</div>
-                                <span class="conv-time">Yesterday</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">Authentication Bypass</div>
-                                <div class="conv-preview">Explain the auth bypass vulnerability found</div>
-                                <span class="conv-time">2 days ago</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">Compliance Mapping</div>
-                                <div class="conv-preview">Which findings affect PCI-DSS compliance?</div>
-                                <span class="conv-time">2 days ago</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">Exploitation Guide</div>
-                                <div class="conv-preview">Show me how to exploit the SSRF vulnerability</div>
-                                <span class="conv-time">3 days ago</span>
-                            </div>
-                            <div class="conversation-item">
-                                <div class="conv-title">False Positive Check</div>
-                                <div class="conv-preview">Is the header warning a false positive?</div>
-                                <span class="conv-time">4 days ago</span>
+                                <div class="conv-title">New Chat</div>
+                                <div class="conv-preview">Start a new conversation...</div>
+                                <span class="conv-time">Just now</span>
                             </div>
                         </div>
                     </div>
@@ -4425,111 +3849,16 @@
                         </div>
 
                         <div class="messages-container">
-                            <!-- User Message -->
-                            <div class="message-wrapper user">
-                                <div class="msg-bubble">
-                                    Can you explain the SQL injection vulnerability found in /api/login?
-                                </div>
-                                <span class="msg-timestamp">10:42 AM</span>
-                            </div>
-
-                            <!-- AI Message -->
+                            <!-- AI Welcome Message -->
                             <div class="message-wrapper ai">
                                 <div class="ai-msg-avatar">
                                     <i data-lucide="brain" width="18" height="18"></i>
                                 </div>
                                 <div class="ai-msg-content">
                                     <div class="msg-bubble">
-                                        I found a critical SQL injection vulnerability in the /api/login endpoint. Here's what's happening:
-                                        <br><br>
-                                        <strong>Vulnerability Details:</strong>
-                                        <ul style="margin-left: 20px; margin-top: 4px;">
-                                            <li>Type: Boolean-based Blind SQL Injection</li>
-                                            <li>CVSS Score: 9.8 (Critical)</li>
-                                            <li>Endpoint: /api/login</li>
-                                            <li>Parameter: username</li>
-                                        </ul>
-                                        <br>
-                                        <strong>The Attack:</strong><br>
-                                        When I tested with the payload <code>' OR '1'='1</code>, the application didn't properly sanitize input, allowing me to:
-                                        <div class="code-block">SELECT * FROM users WHERE username = '' OR '1'='1' AND password = 'anything'</div>
-                                        This bypasses authentication because '1'='1' is always true.
-                                        <br><br>
-                                        <strong>Impact:</strong>
-                                        <ul style="margin-left: 20px; margin-top: 4px;">
-                                            <li>Complete authentication bypass</li>
-                                            <li>Access to all user accounts</li>
-                                            <li>Database enumeration possible</li>
-                                            <li>Potential data exfiltration</li>
-                                        </ul>
-                                        <br>
-                                        <strong>Immediate Actions:</strong>
-                                        <ul style="margin-left: 20px; margin-top: 4px;">
-                                            <li>Use parameterized queries/prepared statements</li>
-                                            <li>Implement input validation</li>
-                                            <li>Add WAF rules to block SQLi patterns</li>
-                                            <li>Review all database queries in the codebase</li>
-                                        </ul>
-                                        <br>
-                                        Would you like me to show you the proper fix or explain the exploitation process in detail?
+                                        Hello. I am Apex Sentinel. I can assist you with vulnerability analysis, exploitation strategies, and remediation planning. Please configure your API key in Settings to begin.
                                     </div>
-                                    <div class="msg-actions">
-                                        <button class="msg-action-btn"><i data-lucide="copy" width="12" height="12"></i> Copy</button>
-                                        <button class="msg-action-btn"><i data-lucide="thumbs-up" width="12" height="12"></i> Good</button>
-                                        <button class="msg-action-btn"><i data-lucide="thumbs-down" width="12" height="12"></i> Bad</button>
-                                        <span class="msg-timestamp">10:42 AM</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- User Message -->
-                            <div class="message-wrapper user">
-                                <div class="msg-bubble">
-                                    Show me how to fix it properly
-                                </div>
-                                <span class="msg-timestamp">10:43 AM</span>
-                            </div>
-
-                            <!-- AI Message -->
-                            <div class="message-wrapper ai">
-                                <div class="ai-msg-avatar">
-                                    <i data-lucide="brain" width="18" height="18"></i>
-                                </div>
-                                <div class="ai-msg-content">
-                                    <div class="msg-bubble">
-                                        Here's the secure fix using parameterized queries:
-                                        <br><br>
-                                        <strong>Vulnerable Code (Current):</strong>
-                                        <div class="code-block">query = f"SELECT * FROM users WHERE username = '{username}' AND password = '{password}'"
-cursor.execute(query)</div>
-                                        <strong>Secure Fix:</strong>
-                                        <div class="code-block">query = "SELECT * FROM users WHERE username = %s AND password = %s"
-cursor.execute(query, (username, password))</div>
-                                        <strong>Why This Works:</strong>
-                                        <ul style="margin-left: 20px; margin-top: 4px;">
-                                            <li>Parameters are escaped automatically</li>
-                                            <li>SQL and data are kept separate</li>
-                                            <li>Injection attempts are treated as literal strings</li>
-                                        </ul>
-                                        <br>
-                                        <strong>Additional Hardening:</strong>
-                                        <br>
-                                        Input Validation:
-                                        <div class="code-block">import re
-if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
-    return error("Invalid username format")</div>
-                                        Rate Limiting: Limit login attempts to 5 per minute per IP<br>
-                                        Least Privilege: Use a database user with minimal permissions<br>
-                                        Monitoring: Log all failed SQL operations for security review
-                                        <br><br>
-                                        This fix will prevent all SQL injection variants. Want me to review other endpoints for similar issues?
-                                    </div>
-                                    <div class="msg-actions">
-                                        <button class="msg-action-btn"><i data-lucide="copy" width="12" height="12"></i> Copy</button>
-                                        <button class="msg-action-btn"><i data-lucide="thumbs-up" width="12" height="12"></i> Good</button>
-                                        <button class="msg-action-btn"><i data-lucide="thumbs-down" width="12" height="12"></i> Bad</button>
-                                        <span class="msg-timestamp">10:43 AM</span>
-                                    </div>
+                                    <span class="msg-timestamp">Now</span>
                                 </div>
                             </div>
                         </div>
@@ -4565,19 +3894,19 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             </div>
             <div class="stats-mini-grid">
                 <div class="stat-mini-card">
-                    <span class="stat-mini-value">1,247</span>
+                    <span class="stat-mini-value">0</span>
                     <span class="stat-mini-label">Ports Scanned</span>
                 </div>
                 <div class="stat-mini-card">
-                    <span class="stat-mini-value">14:32</span>
+                    <span class="stat-mini-value">00:00</span>
                     <span class="stat-mini-label">Time Elapsed</span>
                 </div>
                 <div class="stat-mini-card">
-                    <span class="stat-mini-value">127</span>
+                    <span class="stat-mini-value">0</span>
                     <span class="stat-mini-label">Requests/sec</span>
                 </div>
                 <div class="stat-mini-card">
-                    <span class="stat-mini-value">8</span>
+                    <span class="stat-mini-value">0</span>
                     <span class="stat-mini-label">Tools Active</span>
                 </div>
             </div>
@@ -4587,42 +3916,8 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                 <i data-lucide="alert-triangle" width="14" height="14"></i>
                 Critical Findings
             </div>
-            <div class="findings-list">
-                <div class="finding-card">
-                    <div class="finding-title">SQL Injection in Login</div>
-                    <div class="finding-meta">
-                        <span class="cvss-mini-badge">9.8</span>
-                        <span class="finding-location">/api/login</span>
-                    </div>
-                </div>
-                <div class="finding-card">
-                    <div class="finding-title">RCE in File Upload</div>
-                    <div class="finding-meta">
-                        <span class="cvss-mini-badge">10.0</span>
-                        <span class="finding-location">/admin/upload</span>
-                    </div>
-                </div>
-                <div class="finding-card">
-                    <div class="finding-title">Auth Bypass</div>
-                    <div class="finding-meta">
-                        <span class="cvss-mini-badge">8.2</span>
-                        <span class="finding-location">/admin</span>
-                    </div>
-                </div>
-                <div class="finding-card">
-                    <div class="finding-title">XXE in XML Parser</div>
-                    <div class="finding-meta">
-                        <span class="cvss-mini-badge">9.1</span>
-                        <span class="finding-location">/api/xml</span>
-                    </div>
-                </div>
-                <div class="finding-card">
-                    <div class="finding-title">SSRF in Fetch API</div>
-                    <div class="finding-meta">
-                        <span class="cvss-mini-badge">8.7</span>
-                        <span class="finding-location">/api/fetch</span>
-                    </div>
-                </div>
+            <div class="findings-list" id="critical-findings-list">
+                <div style="padding: 10px; color: #6b7280; font-size: 12px;">No critical findings.</div>
             </div>
 
             <!-- Section 3: AI Recommendations -->
@@ -4630,34 +3925,8 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                 <i data-lucide="brain" width="14" height="14"></i>
                 AI Recommendations
             </div>
-            <div class="recommendations-list">
-                <div class="rec-card">
-                    <span class="rec-priority">HIGH</span>
-                    <div class="rec-title">Test SQLi Exploitation</div>
-                    <p class="rec-desc">Based on the SQL injection found, attempt database enumeration to assess full impact</p>
-                    <button class="rec-action-btn">
-                        <i data-lucide="play" width="14" height="14"></i>
-                        Execute Test
-                    </button>
-                </div>
-                <div class="rec-card">
-                    <span class="rec-priority">HIGH</span>
-                    <div class="rec-title">Check Lateral Movement</div>
-                    <p class="rec-desc">Admin access gained. Test if attackers can pivot to internal systems</p>
-                    <button class="rec-action-btn">
-                        <i data-lucide="play" width="14" height="14"></i>
-                        Start Scan
-                    </button>
-                </div>
-                <div class="rec-card">
-                    <span class="rec-priority medium">MEDIUM</span>
-                    <div class="rec-title">Verify Patch Levels</div>
-                    <p class="rec-desc">Multiple outdated components detected. Verify patch availability</p>
-                    <button class="rec-action-btn">
-                        <i data-lucide="play" width="14" height="14"></i>
-                        Run Check
-                    </button>
-                </div>
+            <div class="recommendations-list" id="ai-recommendations-list">
+                <div style="padding: 10px; color: #6b7280; font-size: 12px;">No recommendations yet.</div>
             </div>
 
             <!-- Section 4: Quick Actions -->
@@ -4702,37 +3971,37 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                 <div class="resource-item">
                     <div class="resource-label-row">
                         <span class="resource-name">CPU Usage</span>
-                        <span class="resource-value">73%</span>
+                        <span class="resource-value">12%</span>
                     </div>
                     <div class="resource-bar-bg">
-                        <div class="resource-bar-fill" style="width: 73%; background: linear-gradient(90deg, #00f0ff, #0099ff);"></div>
+                        <div class="resource-bar-fill" style="width: 12%; background: linear-gradient(90deg, #00f0ff, #0099ff);"></div>
                     </div>
                 </div>
                 <div class="resource-item">
                     <div class="resource-label-row">
                         <span class="resource-name">Memory</span>
-                        <span class="resource-value">45%</span>
+                        <span class="resource-value">24%</span>
                     </div>
                     <div class="resource-bar-bg">
-                        <div class="resource-bar-fill" style="width: 45%; background: linear-gradient(90deg, #a855f7, #ec4899);"></div>
+                        <div class="resource-bar-fill" style="width: 24%; background: linear-gradient(90deg, #a855f7, #ec4899);"></div>
                     </div>
                 </div>
                 <div class="resource-item">
                     <div class="resource-label-row">
                         <span class="resource-name">Network</span>
-                        <span class="resource-value">89%</span>
+                        <span class="resource-value">5%</span>
                     </div>
                     <div class="resource-bar-bg">
-                        <div class="resource-bar-fill" style="width: 89%; background: linear-gradient(90deg, #10b981, #00f0ff);"></div>
+                        <div class="resource-bar-fill" style="width: 5%; background: linear-gradient(90deg, #10b981, #00f0ff);"></div>
                     </div>
                 </div>
                 <div class="resource-item">
                     <div class="resource-label-row">
                         <span class="resource-name">API Credits</span>
-                        <span class="resource-value">62%</span>
+                        <span class="resource-value">100%</span>
                     </div>
                     <div class="resource-bar-bg">
-                        <div class="resource-bar-fill" style="width: 62%; background: linear-gradient(90deg, #eab308, #f59e0b);"></div>
+                        <div class="resource-bar-fill" style="width: 100%; background: linear-gradient(90deg, #eab308, #f59e0b);"></div>
                     </div>
                 </div>
             </div>
@@ -4743,16 +4012,16 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
     <div class="status-bar" id="status-bar">
         <div class="status-left">
             <div class="scan-phase">
-                <div class="status-dot-pulse"></div>
-                <span class="status-text">Scanning...</span>
+                <div class="status-dot-pulse" style="background-color: #6b7280; animation: none;"></div>
+                <span class="status-text">Idle</span>
             </div>
             <div class="progress-section">
                 <div class="progress-label">
-                    <span>Port Scanning</span>
-                    <span>73%</span>
+                    <span>Ready</span>
+                    <span>0%</span>
                 </div>
                 <div class="progress-bar-bg">
-                    <div class="progress-bar-fill"></div>
+                    <div class="progress-bar-fill" style="width: 0%;"></div>
                 </div>
             </div>
         </div>
@@ -4760,17 +4029,17 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             <div class="stat-item">
                 <i data-lucide="clock" width="16" height="16" style="color: #00f0ff;"></i>
                 <span class="stat-label">Time:</span>
-                <span class="stat-value">14:32</span>
+                <span class="stat-value">00:00</span>
             </div>
             <div class="stat-item">
                 <i data-lucide="zap" width="16" height="16" style="color: #00f0ff;"></i>
                 <span class="stat-label">Speed:</span>
-                <span class="stat-value">127/s</span>
+                <span class="stat-value">0/s</span>
             </div>
             <div class="stat-item">
                 <i data-lucide="target" width="16" height="16" style="color: #00f0ff;"></i>
                 <span class="stat-label">Found:</span>
-                <span class="stat-value">47</span>
+                <span class="stat-value">0</span>
             </div>
         </div>
         <div class="status-right">

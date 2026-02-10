@@ -7,6 +7,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, AsyncGenerator
 
+import aiohttp
 from fastapi import FastAPI, WebSocket, HTTPException, Body
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -48,9 +49,66 @@ class MissionRequest(BaseModel):
 class ChatRequest(BaseModel):
     prompt: str
 
-# --- MOCK MISSION MANAGER ---
-# This simulates the backend logic to make the UI interactive immediately
-class MockMissionManager:
+# --- SETTINGS & AI SERVICE ---
+SYSTEM_SETTINGS = {
+    "ai_provider": "openrouter",
+    "api_key": "",
+    "model_name": "openai/gpt-3.5-turbo"
+}
+
+class AIChatService:
+    async def get_response(self, prompt: str) -> str:
+        provider = SYSTEM_SETTINGS.get("ai_provider")
+        api_key = SYSTEM_SETTINGS.get("api_key")
+        model = SYSTEM_SETTINGS.get("model_name")
+
+        if not api_key:
+            return "⚠️ Error: API Key not configured. Please click the Settings icon (top right) to configure your AI provider."
+
+        # Default to OpenRouter/OpenAI compatible endpoint
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "http://localhost:8000",
+            "X-Title": "Apex Sentinel"
+        }
+
+        if provider == "openai":
+            url = "https://api.openai.com/v1/chat/completions"
+            # Remove OpenRouter specific headers for OpenAI
+            if "HTTP-Referer" in headers: del headers["HTTP-Referer"]
+            if "X-Title" in headers: del headers["X-Title"]
+
+        payload = {
+            "model": model or "openai/gpt-3.5-turbo",
+            "messages": [
+                {"role": "system", "content": "You are Apex Sentinel, an advanced offensive security AI assistant. Provide concise, technical, and actionable security advice."},
+                {"role": "user", "content": prompt}
+            ]
+        }
+
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(url, json=payload, headers=headers) as resp:
+                    if resp.status != 200:
+                        err_text = await resp.text()
+                        logger.error(f"AI API Error: {resp.status} - {err_text}")
+                        return f"Error from AI Provider ({resp.status}): {err_text}"
+                    
+                    data = await resp.json()
+                    if "choices" in data and len(data["choices"]) > 0:
+                        return data["choices"][0]["message"]["content"]
+                    else:
+                        return "Error: No response content received from AI provider."
+        except Exception as e:
+            logger.error(f"AI Connection Error: {e}")
+            return f"Connection Error: {str(e)}"
+
+ai_service = AIChatService()
+
+# --- MISSION MANAGER ---
+class MissionManager:
     def __init__(self):
         self.active_missions = {}
 
@@ -61,96 +119,45 @@ class MockMissionManager:
             "status": "running",
             "start_time": datetime.now().isoformat()
         }
+        logger.info(f"Mission started: {mission_id} against {target}")
         return mission_id
 
     async def stop_mission(self, mission_id: str):
         if mission_id in self.active_missions:
             self.active_missions[mission_id]["status"] = "stopped"
+            logger.info(f"Mission stopped: {mission_id}")
             return True
         return False
 
     async def stream_mission(self, mission_id: str) -> AsyncGenerator[Dict[str, Any], None]:
-        """Generates simulated telemetry for the dashboard"""
+        """
+        Streams mission events.
+        Now stripped of mock data generation. It waits for real events (not yet implemented).
+        """
         target = self.active_missions.get(mission_id, {}).get("target", "Unknown")
         
-        # Initial log
+        # Initial connection log
         yield {
             "type": "log", 
             "time": datetime.now().strftime("%H:%M:%S"),
             "level": "INFO", 
             "message": f"Mission initialized against target: {target}"
         }
-        yield {"type": "progress", "phase": "Initializing", "percent": 5}
-        await asyncio.sleep(1)
+        yield {"type": "progress", "phase": "Ready", "percent": 0}
 
-        # Phase 1: Recon
-        yield {
-            "type": "log",
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "level": "INFO",
-            "message": "Starting Port Scan (Nmap -sS -T4)..."
-        }
-        yield {"type": "progress", "phase": "Port Scanning", "percent": 20}
-        await asyncio.sleep(1.5)
+        # Keep connection alive until stopped
+        while self.active_missions.get(mission_id, {}).get("status") == "running":
+            # In the future, this will pop events from a queue (Redis/ZMQ)
+            await asyncio.sleep(1)
         
         yield {
             "type": "log",
             "time": datetime.now().strftime("%H:%M:%S"),
-            "level": "SUCCESS",
-            "message": "Port 80/tcp OPEN (http-server)"
+            "level": "INFO", 
+            "message": "Mission stopped."
         }
-        yield {
-            "type": "log",
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "level": "SUCCESS",
-            "message": "Port 443/tcp OPEN (ssl/https)"
-        }
-        
-        # Phase 2: Vuln Scan
-        yield {"type": "progress", "phase": "Vulnerability Scan", "percent": 45}
-        await asyncio.sleep(1)
-        
-        yield {
-            "type": "log",
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "level": "WARNING",
-            "message": "Potential SQL Injection detected in /api/login"
-        }
-        
-        # Send a finding to the UI
-        yield {
-            "type": "finding",
-            "data": {
-                "title": "SQL Injection (Blind)",
-                "severity": "Critical",
-                "cvss": 9.8,
-                "location": "/api/login"
-            }
-        }
-        
-        yield {"type": "progress", "phase": "Exploitation", "percent": 70}
-        await asyncio.sleep(1.5)
-        
-        yield {
-            "type": "log",
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "level": "ERROR",
-            "message": "Exploit attempt CVE-2023-XXXX launched..."
-        }
-        
-        yield {"type": "progress", "phase": "Finalizing", "percent": 90}
-        await asyncio.sleep(1)
-        
-        yield {
-            "type": "log",
-            "time": datetime.now().strftime("%H:%M:%S"),
-            "level": "INFO",
-            "message": "Mission completed. Report generated."
-        }
-        yield {"type": "progress", "phase": "Complete", "percent": 100}
-        yield {"type": "status", "status": "completed"}
 
-manager = MockMissionManager()
+manager = MissionManager()
 
 # --- ENDPOINTS ---
 
@@ -191,25 +198,19 @@ async def mission_websocket(websocket: WebSocket, mission_id: str):
 
 @app.post("/ai/chat")
 async def ai_chat(request: ChatRequest):
-    """Simulated AI Chat response"""
-    # Simple keyword matching to make it feel responsive
-    prompt = request.prompt.lower()
-    response = "I am analyzing the target data. Please specify your request."
-    
-    if "sql" in prompt:
-        response = "The SQL Injection found in /api/login is a Boolean-based Blind injection. It allows an attacker to infer database content by asking true/false questions. \n\n**Remediation:** Use parameterized queries (Prepared Statements) instead of string concatenation."
-    elif "risk" in prompt:
-        response = "The overall risk score is **Critical (9.8)** due to the presence of an unauthenticated RCE vulnerability and multiple SQL injection points."
-    elif "exploit" in prompt:
-        response = "I can attempt to exploit the SQLi to dump the users table. However, this requires authorization. Shall I proceed with the `sqlmap` module?"
-    
-    await asyncio.sleep(0.5) # Simulate thinking
+    """Real AI Chat response"""
+    response = await ai_service.get_response(request.prompt)
     return {"response": response}
 
 @app.post("/settings")
 async def update_settings(settings: Dict[str, Any] = Body(...)):
-    """Handle settings updates (e.g. ShadowHawk mode)"""
-    logger.info(f"Settings updated: {settings}")
+    """Handle settings updates"""
+    # Update global settings
+    if "ai_provider" in settings: SYSTEM_SETTINGS["ai_provider"] = settings["ai_provider"]
+    if "api_key" in settings: SYSTEM_SETTINGS["api_key"] = settings["api_key"]
+    if "model_name" in settings: SYSTEM_SETTINGS["model_name"] = settings["model_name"]
+    
+    logger.info("Settings updated successfully")
     return {"status": "updated"}
 
 @app.get("/health")
