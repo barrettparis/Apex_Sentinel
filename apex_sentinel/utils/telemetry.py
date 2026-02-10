@@ -47,23 +47,27 @@ def setup_telemetry(service_name: str = "apex-sentinel"):
 
     if OPENTELEMETRY_AVAILABLE:
         try:
-            # Setup Tracing
-            resource = Resource(attributes={"service.name": service_name})
-            provider = TracerProvider(resource=resource)
+            # Check if a provider is already configured to avoid overriding error
+            current_provider = trace.get_tracer_provider()
+            if not isinstance(current_provider, TracerProvider):
+                # Setup Tracing
+                resource = Resource(attributes={"service.name": service_name})
+                provider = TracerProvider(resource=resource)
+                
+                # For now, export to console. In prod, use OTLPExporter
+                processor = BatchSpanProcessor(ConsoleSpanExporter())
+                provider.add_span_processor(processor)
+                trace.set_tracer_provider(provider)
             
-            # For now, export to console. In prod, use OTLPExporter
-            processor = BatchSpanProcessor(ConsoleSpanExporter())
-            provider.add_span_processor(processor)
-            trace.set_tracer_provider(provider)
             tracer = trace.get_tracer(service_name)
         except Exception as e:
             logger.warning(f"Failed to setup OpenTelemetry: {e}")
     
     if PROMETHEUS_AVAILABLE:
-        # Start Prometheus metrics server on port 8000
+        # Start Prometheus metrics server on port 8001 to avoid conflict with Uvicorn (8000)
         try:
-            start_http_server(8000)
-            logger.info("Prometheus metrics server started on port 8000")
+            start_http_server(8001)
+            logger.info("Prometheus metrics server started on port 8001")
         except Exception as e:
             logger.warning(f"Failed to start metrics server: {e}")
     else:
