@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import random
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +46,21 @@ class AdversarialDreamEngine:
 
     async def _dream_loop(self):
         """Main simulation loop"""
+        logger.info("Dream loop started. Processing background scenarios...")
         try:
             while self.running:
-                # In a real implementation, this would run self-play scenarios
-                await asyncio.sleep(3600) 
+                # Active simulation logic
+                if self.gnn_predictor and self.policy_net:
+                    scenario = await self.generate_scenario()
+                    if scenario:
+                        # Log the 'dream' - in production this would update weights
+                        node_count = len(scenario.get('nodes', []))
+                        logger.debug(f"Dreamt adversarial scenario with {node_count} nodes")
+                
+                # Sleep for a shorter interval to keep the engine active but not busy-wait
+                await asyncio.sleep(10) 
+                
         except asyncio.CancelledError:
-            pass
+            logger.info("Dream loop cancelled")
         except Exception as e:
             logger.error(f"Error in dream loop: {e}")
