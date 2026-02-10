@@ -18,17 +18,25 @@ try:
 except ImportError:
     PROMETHEUS_AVAILABLE = False
 
-# Dummy classes for when dependencies are missing
+# Dummy classes for when dependencies are missing or initialization fails
+class DummySpan:
+    def __enter__(self): return self
+    def __exit__(self, *args): pass
+    def set_attribute(self, *args, **kwargs): return self
+    def set_status(self, *args, **kwargs): return self
+    def record_exception(self, *args, **kwargs): return self
+    def end(self, *args, **kwargs): pass
+    def is_recording(self): return False
+
+class DummyTracer:
+    def start_span(self, *args, **kwargs): return DummySpan()
+    def start_as_current_span(self, *args, **kwargs): return DummySpan()
+
 class DummyMetric:
     def __init__(self, *args, **kwargs): pass
     def inc(self, *args, **kwargs): pass
     def observe(self, *args, **kwargs): pass
     def labels(self, *args, **kwargs): return self
-
-class DummyTracer:
-    def start_span(self, *args, **kwargs): return self
-    def __enter__(self): return self
-    def __exit__(self, *args): pass
 
 # Initialize Metrics (Real or Dummy)
 if PROMETHEUS_AVAILABLE:
@@ -69,7 +77,7 @@ def setup_telemetry(service_name: str = "apex-sentinel"):
             start_http_server(8001)
             logger.info("Prometheus metrics server started on port 8001")
         except Exception as e:
-            logger.warning(f"Failed to start metrics server: {e}")
+            logger.warning(f"Failed to start metrics server (port might be in use): {e}")
     else:
         logger.info("Prometheus client not found. Metrics will be disabled.")
 
