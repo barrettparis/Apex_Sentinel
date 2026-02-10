@@ -1,0 +1,2 @@
+[console_scripts]
+apex-sentinel = apex_sentinel.cli.main:main

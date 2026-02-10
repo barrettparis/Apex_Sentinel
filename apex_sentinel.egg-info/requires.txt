@@ -1,0 +1,6 @@
+langgraph
+pydantic>=2.0
+pydantic-settings
+docker
+networkx
+python-dotenv

@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: apex-sentinel
+Version: 0.1.0
+Requires-Dist: langgraph
+Requires-Dist: pydantic>=2.0
+Requires-Dist: pydantic-settings
+Requires-Dist: docker
+Requires-Dist: networkx
+Requires-Dist: python-dotenv
+Dynamic: requires-dist
