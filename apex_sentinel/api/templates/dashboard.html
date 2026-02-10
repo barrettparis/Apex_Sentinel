@@ -8,22 +8,9 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        /* Add CSS reset first */
+        /* CSS Reset */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
-        /* Temporary diagnostic styles */
-        body:before {
-            content: 'Viewport: ' attr(data-size);
-            position: fixed;
-            top: 0;
-            left: 0;
-            background: red;
-            color: white;
-            z-index: 9999;
-            padding: 5px;
-        }
-        * { outline: 1px solid rgba(255, 0, 0, 0.1); }
-
         body {
             font-family: system-ui, -apple-system, sans-serif;
             background-color: #0f172a;
@@ -164,7 +151,6 @@
             margin-left: 30px;
             display: flex;
             gap: 10px;
-            /* Align with input fields (offset by label height approx 16px) */
             margin-top: 18px; 
         }
 
@@ -407,7 +393,7 @@
         }
 
         .category-content.open {
-            max-height: 500px; /* Arbitrary large height */
+            max-height: 500px;
             padding: 8px 0;
         }
 
@@ -494,7 +480,7 @@
         /* Tooltip */
         .tooltip {
             position: fixed;
-            left: 290px; /* Sidebar width + 10px */
+            left: 290px;
             background-color: #1e293b;
             border: 1px solid #00f0ff;
             padding: 8px 12px;
@@ -4579,56 +4565,28 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
         console.log("Apex Sentinel UI Initialized");
 
         async function fullConnectionDiagnostics() {
-            const diag = {
-                websocket: false,
-                ping: false,
-                templates: false,
-                network: false,
-                ports: false
-            };
-
-            // Test normal API connection
+            // Simple non-blocking check
             try {
                 const resp = await fetch('/health');
-                diag.ping = resp.status === 200;
+                if (resp.status === 200) {
+                    console.log("API Connection: OK");
+                } else {
+                    console.warn("API Connection: Failed with status " + resp.status);
+                }
             } catch (e) {
                 console.error('API Ping failed:', e);
-            }
-
-            // Collect diagnostics
-            const status = Object.values(diag).every(v => v);
-            if (!status) {
-                const errorHTML = `
-                    <div class="connection-error" style="padding:2rem;color:white;background:#0a0e27;">
-                        <h2 style="color:#ef4444;">🛑 Connection Failure</h2>
-                        ${Object.entries(diag).map(([k,v]) => 
-                            `<div style="margin:10px 0;color:${v ? '#10b981' : '#ef4444'}">
-                                ${v ? '✓' : '✗'} ${k.toUpperCase()}
-                            </div>`
-                        ).join('')}
-                        <button onclick="location.reload()" style="margin-top:20px;padding:10px 20px;background:#00f0ff;border:none;border-radius:6px;">
-                            Retry Connection
-                        </button>
-                        <div style="margin-top:20px;">
-                            Need help? Check:
-                            <ul>
-                                <li>Server is running</li>
-                                <li>Port 8000 is open</li>
-                                <li>No firewall blocking</li>
-                                <li>Run \`curl localhost:8000/health\`</li>
-                            </ul>
-                        </div>
-                    </div>
-                `;
-                document.body.innerHTML = errorHTML;
             }
         }
 
         // Run diagnostics after load
         window.addEventListener('load', fullConnectionDiagnostics);
         
-        // Initialize Lucide Icons
-        lucide.createIcons();
+        // Initialize Lucide Icons safely
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        } else {
+            console.warn("Lucide icons library not loaded.");
+        }
 
         // Dropdown Logic
         function toggleDropdown() {
@@ -4674,7 +4632,7 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             } else {
                 icon.setAttribute('data-lucide', 'chevron-left');
             }
-            lucide.createIcons();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
         function toggleCategory(header) {
@@ -4788,7 +4746,7 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
                 mainContent.classList.add('with-right-sidebar');
                 statusBar.style.right = '320px';
             }
-            lucide.createIcons();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
         // ShadowHawk Mode Logic
@@ -4829,6 +4787,10 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
         });
 
         function initChart() {
+            if (typeof Chart === 'undefined') {
+                console.warn("Chart.js not loaded.");
+                return;
+            }
             const ctx = document.getElementById('severityChart').getContext('2d');
             console.log("Chart initialized: severityChart");
             severityChart = new Chart(ctx, {
@@ -5039,7 +5001,7 @@ if not re.match(r'^[a-zA-Z0-9_-]{3,20}$', username):
             wrapper.innerHTML = contentHtml;
             container.appendChild(wrapper);
             container.scrollTop = container.scrollHeight;
-            lucide.createIcons();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
         // --- LOGS ---
