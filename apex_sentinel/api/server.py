@@ -5,6 +5,8 @@ import shutil
 import aiohttp
 import os
 import socket
+import json
+import subprocess
 from datetime import datetime
 from typing import Dict, Any, AsyncGenerator, Optional, List, Union
 from pathlib import Path
@@ -19,6 +21,7 @@ from apex_sentinel.core.orchestrator import Orchestrator
 from apex_sentinel.utils.telemetry import setup_telemetry
 from apex_sentinel.core.config import settings
 from apex_sentinel.core.dream_engine import AdversarialDreamEngine
+from apex_sentinel.reporting.generator import ReportGenerator
 
 # Setup logging
 logger = logging.getLogger("api")
@@ -675,6 +678,113 @@ async def ai_chat(prompt: str = Body(..., embed=True)):
     # Dummy implementation for call_llm since it was removed earlier
     response = await call_llm(prompt, system_prompt)
     return {"response": response}
+
+# --- APPROVAL SYSTEM ENDPOINTS ---
+@app.get("/approvals/pending")
+async def get_pending_approvals():
+    """List all pending human approval requests for the UI"""
+    approval_dir = Path("./approvals")
+    if not approval_dir.exists():
+        return []
+    
+    pending = []
+    for f in approval_dir.glob("req_*.json"):
+        try:
+            with open(f, "r") as file:
+                data = json.load(file)
+                pending.append(data)
+        except Exception as e:
+            logger.error(f"Error reading approval file {f}: {e}")
+            
+    return pending
+
+@app.post("/approvals/{request_id}")
+async def submit_approval(request_id: str, decision: bool = Body(..., embed=True)):
+    """Handle Approve/Deny button clicks"""
+    approval_dir = Path("./approvals")
+    resp_file = approval_dir / f"resp_{request_id}.json"
+    
+    response_data = {
+        "id": request_id,
+        "approved": decision,
+        "user": "api_operator", 
+        "timestamp": datetime.now().isoformat()
+    }
+    
+    try:
+        with open(resp_file, "w") as f:
+            json.dump(response_data, f)
+        return {"status": "success", "decision": "approved" if decision else "denied"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+# --- REPORTING ENDPOINTS ---
+@app.get("/missions/{mission_id}/report")
+async def get_mission_report(mission_id: str, format: str = "html"):
+    """Generate and download a report for a completed mission"""
+    mission = manager.active_missions.get(mission_id)
+    if not mission:
+        raise HTTPException(status_code=404, detail="Mission not found")
+    
+    # Allow generating partial reports for running missions, or require completion
+    mission_result = mission.get("result") or {}
+    result = mission_result.get("full_report", {})
+    if not result and mission.get("status") == "completed":
+         raise HTTPException(status_code=400, detail="Mission completed but no results found")
+
+    generator = ReportGenerator()
+    
+    try:
+        if format == "html":
+            report_content = await generator.generate_html_report(result)
+            return HTMLResponse(content=report_content)
+        
+        elif format == "json":
+            report_content = await generator.generate_json_export(result)
+            return report_content
+            
+        elif format == "stix":
+            report_content = await generator.generate_stix_bundle(result)
+            return report_content
+            
+        else:
+            raise HTTPException(status_code=400, detail="Invalid format. Supported: html, json, stix")
+    except Exception as e:
+        logger.error(f"Report generation failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate report: {str(e)}")
+
+# --- TOOL VERIFICATION ENDPOINT ---
+@app.post("/tools/{tool_id}/test")
+async def test_tool_installation(tool_id: str):
+    """Verify a specific tool is installed and runnable"""
+    tool_map = {
+        "nmap": ["nmap", "--version"],
+        "nuclei": ["nuclei", "-version"],
+        "subfinder": ["subfinder", "-version"],
+        "httpx": ["httpx", "-version"],
+        "docker": ["docker", "--version"]
+    }
+    
+    if tool_id not in tool_map:
+        raise HTTPException(status_code=404, detail="Tool not supported for verification")
+        
+    cmd = tool_map[tool_id]
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        stdout, stderr = await process.communicate()
+        
+        if process.returncode == 0:
+            return {"status": "available", "version": stdout.decode().split('\n')[0]}
+        else:
+            return {"status": "error", "detail": stderr.decode()}
+    except FileNotFoundError:
+        return {"status": "missing", "detail": "Binary not found in PATH"}
+    except Exception as e:
+        return {"status": "error", "detail": str(e)}
 
 @app.on_event("startup")
 async def startup_event():
