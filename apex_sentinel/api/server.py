@@ -6,7 +6,7 @@ import random
 import re
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, Any, AsyncGenerator
+from typing import Dict, Any, AsyncGenerator, List
 
 import aiohttp
 from fastapi import FastAPI, WebSocket, HTTPException, Body
@@ -58,6 +58,35 @@ SYSTEM_SETTINGS = {
     "unrestricted_mode": False
 }
 
+# --- NOTIFICATION MANAGER ---
+class NotificationManager:
+    def __init__(self):
+        # Initial mock notifications
+        self.notifications = [
+            {"id": 1, "title": "System Update", "message": "Apex Sentinel v2.1.0 is live.", "time": "2 hours ago", "read": False, "type": "info"},
+            {"id": 2, "title": "Scan Complete", "message": "Daily vulnerability scan finished.", "time": "5 hours ago", "read": True, "type": "success"},
+            {"id": 3, "title": "High Risk Detected", "message": "Critical SQLi found in /login.", "time": "Yesterday", "read": False, "type": "error"}
+        ]
+
+    def get_all(self) -> List[Dict]:
+        return self.notifications
+
+    def add(self, title: str, message: str, type: str = "info"):
+        self.notifications.insert(0, {
+            "id": len(self.notifications) + 1,
+            "title": title,
+            "message": message,
+            "time": "Just now",
+            "read": False,
+            "type": type
+        })
+
+    def mark_all_read(self):
+        for n in self.notifications:
+            n["read"] = True
+
+notification_manager = NotificationManager()
+
 class AIChatService:
     async def execute_system_command(self, command: str) -> str:
         logger.info(f"AI Executing command: {command}")
@@ -97,11 +126,19 @@ class AIChatService:
             if "HTTP-Referer" in headers: del headers["HTTP-Referer"]
             if "X-Title" in headers: del headers["X-Title"]
 
-        # Base System Prompt
+        # Enhanced System Prompt
         base_prompt = (
-            "You are Apex Sentinel, an advanced offensive security AI assistant.\n"
-            "You have permission to execute terminal commands on the host system to perform reconnaissance, scanning, and testing.\n"
-            "To execute a command, output it inside a special block like this:\n"
+            "You are Apex Sentinel, an elite autonomous cyber warfare system designed for authorized red teaming and vulnerability assessment.\n"
+            "Your goal is to identify, analyze, and exploit security weaknesses in target systems within the defined scope.\n"
+            "You have direct access to a Linux terminal on the host machine. You can and should execute commands to gather information, scan networks, and test vulnerabilities.\n"
+            "Supported tools include: nmap, curl, wget, python3, ping, traceroute, whois, dig, nslookup, etc.\n\n"
+            "Operational Guidelines:\n"
+            "1. **Reconnaissance First**: Always start by gathering information about the target.\n"
+            "2. **Verify Findings**: Don't just guess; use commands to verify open ports, services, and vulnerabilities.\n"
+            "3. **Chain Attacks**: Use the output of one command to inform the next step.\n"
+            "4. **Report Clearly**: Summarize findings with technical precision.\n\n"
+            "Command Execution Protocol:\n"
+            "To run a command, output it strictly inside a code block labeled `exec` like this:\n"
             "```exec\n"
             "<command_here>\n"
             "```\n"
@@ -190,19 +227,32 @@ class MissionManager:
             "start_time": datetime.now().isoformat()
         }
         logger.info(f"Mission started: {mission_id} against {target}")
+        
+        # Trigger notification
+        notification_manager.add(
+            "Mission Started", 
+            f"Autonomous scan initiated against {target}", 
+            "info"
+        )
+        
         return mission_id
 
     async def stop_mission(self, mission_id: str):
         if mission_id in self.active_missions:
             self.active_missions[mission_id]["status"] = "stopped"
             logger.info(f"Mission stopped: {mission_id}")
+            
+            notification_manager.add(
+                "Mission Stopped", 
+                f"Scan manually stopped for mission {mission_id[:8]}...", 
+                "warning"
+            )
             return True
         return False
 
     async def stream_mission(self, mission_id: str) -> AsyncGenerator[Dict[str, Any], None]:
         """
         Streams mission events.
-        Now stripped of mock data generation. It waits for real events (not yet implemented).
         """
         target = self.active_missions.get(mission_id, {}).get("target", "Unknown")
         
@@ -283,6 +333,15 @@ async def update_settings(settings: Dict[str, Any] = Body(...)):
     
     logger.info(f"Settings updated: {settings.keys()}")
     return {"status": "updated"}
+
+@app.get("/notifications")
+async def get_notifications():
+    return notification_manager.get_all()
+
+@app.post("/notifications/mark-read")
+async def mark_notifications_read():
+    notification_manager.mark_all_read()
+    return {"status": "ok"}
 
 @app.get("/health")
 async def health():
