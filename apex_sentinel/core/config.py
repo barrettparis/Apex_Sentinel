@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     openrouter_api_key: Optional[str] = None
     openrouter_model: str = "openrouter/claude-3-5-sonnet"
     
+    # Ollama Configuration (Local)
+    ollama_enabled: bool = False
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3"
+    
     # =========================================================================
     # SECURITY TOOL CONFIGURATION
     # =========================================================================
@@ -116,7 +121,7 @@ class Settings(BaseSettings):
     @property
     def has_ai_configured(self) -> bool:
         """Check if AI API is configured."""
-        return bool(self.claude_api_key or self.openrouter_api_key)
+        return bool(self.claude_api_key or self.openrouter_api_key or self.ollama_enabled)
     
     @property
     def has_nmap(self) -> bool:
@@ -153,4 +158,5 @@ except Exception as e:
     print("\nOptional for AI features:")
     print("  CLAUDE_API_KEY=your_api_key_here")
     print("  OPENROUTER_API_KEY=your_api_key_here")
+    print("  OLLAMA_ENABLED=true")
     raise
