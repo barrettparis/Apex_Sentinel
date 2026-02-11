@@ -5,7 +5,7 @@ import uuid
 import random
 import re
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, Any, AsyncGenerator, List
 
 import aiohttp
@@ -13,14 +13,25 @@ from fastapi import FastAPI, WebSocket, HTTPException, Body, Depends
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from passlib.context import CryptContext
+from jose import JWTError, jwt
 
-from apex_sentinel.db import init_db, get_db, Target as DBTarget, Scan as DBScan
+from apex_sentinel.db import init_db, get_db, Target as DBTarget, Scan as DBScan, User as DBUser
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("api")
+
+# SECURITY CONFIG
+SECRET_KEY = "your-secret-key-keep-it-secret" # In prod, use env var
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 app = FastAPI(title="Apex Sentinel API")
 
@@ -48,6 +59,41 @@ STATIC_DIR.mkdir(exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+# --- AUTH UTILS ---
+def verify_password(plain_password, hashed_password):
+    return pwd_context.verify(plain_password, hashed_password)
+
+def get_password_hash(password):
+    return pwd_context.hash(password)
+
+def create_access_token(data: dict, expires_delta: timedelta = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=15)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    credentials_exception = HTTPException(
+        status_code=401,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise credentials_exception
+    except JWTError:
+        raise credentials_exception
+    user = db.query(DBUser).filter(DBUser.username == username).first()
+    if user is None:
+        raise credentials_exception
+    return user
+
 # --- MODELS ---
 class MissionRequest(BaseModel):
     target: str
@@ -56,6 +102,14 @@ class MissionRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     prompt: str
+
+class UserCreate(BaseModel):
+    username: str
+    password: str
+
+class Token(BaseModel):
+    access_token: str
+    token_type: str
 
 # --- SETTINGS & AI SERVICE ---
 SYSTEM_SETTINGS = {
@@ -138,7 +192,7 @@ class AIChatService:
             "You are Apex Sentinel, an elite autonomous cyber warfare system designed for authorized red teaming and vulnerability assessment.\n"
             "Your goal is to identify, analyze, and exploit security weaknesses in target systems within the defined scope.\n"
             "You have direct access to a Linux terminal on the host machine. You can and should execute commands to gather information, scan networks, and test vulnerabilities.\n"
-            "Supported tools include: nmap, curl, wget, python3, ping, traceroute, whois, dig, nslookup, etc.\n\n"
+            "Supported tools include: nmap, curl, wget, python3, ping, traceroute, whois, dig, nslookup, skipfish, etc.\n\n"
             "Operational Guidelines:\n"
             "1. **Reconnaissance First**: Always start by gathering information about the target.\n"
             "2. **Verify Findings**: Don't just guess; use commands to verify open ports, services, and vulnerabilities.\n"
@@ -394,6 +448,34 @@ manager = MissionManager()
 
 # --- ENDPOINTS ---
 
+@app.post("/register", response_model=Token)
+async def register(user: UserCreate, db: Session = Depends(get_db)):
+    db_user = db.query(DBUser).filter(DBUser.username == user.username).first()
+    if db_user:
+        raise HTTPException(status_code=400, detail="Username already registered")
+    hashed_password = get_password_hash(user.password)
+    new_user = DBUser(username=user.username, hashed_password=hashed_password)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    access_token = create_access_token(data={"sub": new_user.username})
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@app.post("/token", response_model=Token)
+async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    user = db.query(DBUser).filter(DBUser.username == form_data.username).first()
+    if not user or not verify_password(form_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={"sub": user.username}, expires_delta=access_token_expires
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
     """Serve the Dashboard"""
@@ -403,7 +485,11 @@ async def read_root():
     return HTMLResponse(dashboard_path.read_text(encoding="utf-8"))
 
 @app.post("/missions/")
-async def create_mission(request: MissionRequest, db: Session = Depends(get_db)):
+async def create_mission(
+    request: MissionRequest, 
+    db: Session = Depends(get_db),
+    current_user: DBUser = Depends(get_current_user)
+):
     """Start a mission"""
     # Persist Target
     db_target = db.query(DBTarget).filter((DBTarget.ip == request.target) | (DBTarget.domain == request.target)).first()
@@ -418,8 +504,13 @@ async def create_mission(request: MissionRequest, db: Session = Depends(get_db))
     # Start in Manager first to get ID
     mission_id = await manager.start_mission(request.target)
 
-    # Persist Scan
-    db_scan = DBScan(uuid=mission_id, target_id=db_target.id, status="running")
+    # Persist Scan linked to User
+    db_scan = DBScan(
+        uuid=mission_id, 
+        target_id=db_target.id, 
+        user_id=current_user.id,
+        status="running"
+    )
     db.add(db_scan)
     db.commit()
     

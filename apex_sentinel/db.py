@@ -16,6 +16,8 @@ class User(Base):
     hashed_password = Column(String)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+    
+    scans = relationship("Scan", back_populates="user")
 
 class Target(Base):
     __tablename__ = "targets"
@@ -30,10 +32,12 @@ class Scan(Base):
     id = Column(Integer, primary_key=True, index=True)
     uuid = Column(String, unique=True, index=True)
     target_id = Column(Integer, ForeignKey("targets.id"))
+    user_id = Column(Integer, ForeignKey("users.id"))
     status = Column(String, default="pending")
     created_at = Column(DateTime, default=datetime.utcnow)
     completed_at = Column(DateTime, nullable=True)
     
+    user = relationship("User", back_populates="scans")
     target = relationship("Target", back_populates="scans")
     findings = relationship("Finding", back_populates="scan")
 
