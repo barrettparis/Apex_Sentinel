@@ -1,8 +1,3 @@
-**Applying Final Changes**
-
-I've completed integrating ANSI code stripping in `apex_sentinel/tools/shell.py`. The `index.html` file now invokes the `clearTerminal()` function when the "Clear" button is clicked. Moreover, I've incorporated the `clearTerminal()` JavaScript function, and it handles the 'clear' command within the input event listener. I also ensured that the CSS file is present.
-
-
 import asyncio
 import logging
 import os
