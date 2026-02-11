@@ -1,6 +1,10 @@
 import logging
 import os
 import operator
+import atexit
+import signal
+import json
+from datetime import datetime
 from typing import Dict, Any, Optional, List, Annotated, Union
 
 from pydantic import BaseModel
@@ -338,7 +342,32 @@ class Orchestrator:
         self.sandbox: Any = None
         self.learning_system: Optional[Any] = None
         self.continuous_learning = ContinuousLearningSystem()
+        self.current_report: Dict[str, Any] = {}
+
+        # Autosave hooks
+        atexit.register(self._autosave)
+        signal.signal(signal.SIGTERM, self._handle_exit)
+        signal.signal(signal.SIGINT, self._handle_exit)
+
         self._init_sandbox_manager()
+
+    def _handle_exit(self, signum, frame):
+        logger.info(f"Received signal {signum}, autosaving...")
+        self._autosave()
+        exit(1)
+
+    def _autosave(self):
+        if not self.current_report:
+            return
+            
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"mission_autosave_{timestamp}.json"
+        try:
+            with open(filename, 'w') as f:
+                json.dump(self.current_report, f, indent=2, default=str)
+            logger.info(f"Mission state autosaved to {filename}")
+        except Exception as e:
+            logger.error(f"Failed to autosave mission state: {e}")
 
     def _init_sandbox_manager(self):
         logger.info(f"Initializing Orchestrator with sandbox mode: {self.sandbox_mode}")
@@ -622,23 +651,26 @@ class Orchestrator:
             span.set_attribute("mode", self.sandbox_mode)
 
             logger.info(f"Starting mission for target: {target} (Swarm: {use_swarm})")
-            mission_report: Dict[str, Any] = {
+            # Initialize report in self.current_report for autosave
+            self.current_report = {
                 "target": target,
-                "mode": self.sandbox_mode
+                "mode": self.sandbox_mode,
+                "start_time": datetime.now().isoformat(),
+                "status": "running"
             }
 
             try:
                 # Setup
                 target = await self._setup_sandbox(target)
-                mission_report["target"] = target
+                self.current_report["target_ip"] = target
 
                 # Phase 1: Explorer
                 explorer_results = await self._run_explorer(target)
-                mission_report["explorer"] = explorer_results
+                self.current_report["explorer"] = explorer_results
 
                 # Phase 2: Scanner
                 scanner_results = await self._run_scanner(target)
-                mission_report["scanner"] = scanner_results
+                self.current_report["scanner"] = scanner_results
 
                 # Phase 3: Attack Graph
                 try:
@@ -646,7 +678,7 @@ class Orchestrator:
                     scan_data = explorer_results.get("scan_results", {})
                     vulns = scanner_results.get("vulnerabilities", [])
                     attack_graph.build(target, scan_data, vulns)
-                    mission_report["attack_graph"] = {
+                    self.current_report["attack_graph"] = {
                         "nodes": attack_graph.graph.number_of_nodes(),
                         "edges": attack_graph.graph.number_of_edges(),
                         "critical_paths": attack_graph.get_critical_paths()
@@ -657,38 +689,40 @@ class Orchestrator:
                 # Phase 4: Attacker
                 vulns = scanner_results.get("vulnerabilities", [])
                 attacker_results = await self._run_attacker(target, vulns, use_swarm)
-                mission_report["attacker"] = attacker_results
+                self.current_report["attacker"] = attacker_results
                 if "swarm_data" in attacker_results:
-                    mission_report["swarm"] = attacker_results.pop("swarm_data")
+                    self.current_report["swarm"] = attacker_results.pop("swarm_data")
 
                 # Phase 4.5: Stealth
                 stealth_results = await self._run_stealth(target, attacker_results)
-                mission_report["stealth"] = stealth_results
+                self.current_report["stealth"] = stealth_results
 
                 # Phase 5: Remediator
                 remediator_results = await self._run_remediator(target, scanner_results, attacker_results)
-                mission_report["remediator"] = remediator_results
+                self.current_report["remediator"] = remediator_results
 
                 # Phase 6: Quantum
                 quantum_results = await self._run_quantum(target)
-                mission_report["quantum"] = quantum_results
+                self.current_report["quantum"] = quantum_results
 
                 MISSION_COUNTER.labels(status="success").inc()
+                self.current_report["status"] = "completed"
 
             except Exception as e:
                 span.record_exception(e)
                 MISSION_COUNTER.labels(status="failed").inc()
                 logger.critical(f"Critical Mission Failure: {e}", exc_info=True)
-                mission_report["error"] = str(e)
-                mission_report["status"] = "failed"
+                self.current_report["error"] = str(e)
+                self.current_report["status"] = "failed"
             finally:
+                self.current_report["end_time"] = datetime.now().isoformat()
                 await self._cleanup_sandbox()
 
             # Continuous Learning
             try:
-                self.continuous_learning.train_on_mission(mission_report)
+                self.continuous_learning.train_on_mission(self.current_report)
             except Exception as e:
                 logger.error(f"Continuous learning update failed: {e}")
 
             logger.info("Mission complete")
-            return mission_report
+            return self.current_report
