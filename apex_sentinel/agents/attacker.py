@@ -24,8 +24,8 @@ class AttackerState(BaseModel):
 
 class ScriptIntelligence:
     """
-    Deterministic logic to map vulnerabilities to attack scripts 
-    without relying on external AI services.
+    Deterministic logic to map vulnerabilities to attack scripts.
+    Acts as the 'Brain' for the Script Generator.
     """
     
     # Signature Database: (Regex Pattern -> Metasploit Module Config)
@@ -74,11 +74,8 @@ class ScriptIntelligence:
 
     @classmethod
     def analyze(cls, vulnerabilities: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-        """
-        Scans vulnerabilities against the signature database to find the best exploit match.
-        """
+        """Scans vulnerabilities against the signature database."""
         for vuln in vulnerabilities:
-            # Combine fields for searching
             search_text = f"{vuln.get('description', '')} {vuln.get('name', '')} {vuln.get('cve_id', '')}".lower()
             
             for pattern, config in cls.SIGNATURES.items():
@@ -88,45 +85,38 @@ class ScriptIntelligence:
                         "module": config['module'],
                         "payload": config['payload'],
                         "reason": f"Matched signature: {pattern}",
-                        "options": {
-                            "RPORT": config['port']
-                        }
+                        "options": {"RPORT": config['port']}
                     }
         return None
 
 async def attacker_agent(target: str, vulnerabilities: List[Dict[str, Any]], learning_system: Optional[Any] = None) -> Dict[str, Any]:
     """
-    Attacker Agent Workflow:
-    1. Script Intelligence (Heuristic) -> Select Exploit
-    2. Generate Attack Script -> Build Python script
-    3. Interactive Terminal -> User Review/Edit
-    4. Execute Attack Script -> Run subprocess
+    Script Generator Agent Workflow:
+    1. Analyze (ScriptIntelligence) -> Select Exploit
+    2. Generate -> Build Python script file
+    3. Execute -> Interactive Terminal (Run/Edit/Abort) -> Subprocess
     """
     
     async def analyze_node(state: AttackerState):
-        logger.info("Attacker analyzing vulnerabilities via Script Intelligence...")
+        logger.info("Script Generator: Analyzing vulnerabilities...")
         
         if not state.vulnerabilities:
             return {"log": ["No vulnerabilities to exploit"], "next_action": "done"}
             
-        # Use deterministic intelligence instead of AI
         plan = ScriptIntelligence.analyze(state.vulnerabilities)
         
         if not plan:
-            logger.warning("No matching exploit signatures found in database.")
-            return {
-                "log": ["No automated exploit match found."],
-                "next_action": "done"
-            }
+            logger.warning("Script Generator: No matching signatures found.")
+            return {"log": ["No automated exploit match found."], "next_action": "done"}
             
         return {
             "exploit_plan": plan,
-            "log": [f"Selected strategy: {plan.get('module')} ({plan.get('reason')})"],
+            "log": [f"Selected strategy: {plan.get('module')}"],
             "next_action": "generate"
         }
 
     async def generate_node(state: AttackerState):
-        logger.info("Generating attack script...")
+        logger.info("Script Generator: Building attack script...")
         plan = state.exploit_plan
         
         script_dir = "generated_attacks"
@@ -136,7 +126,7 @@ async def attacker_agent(target: str, vulnerabilities: List[Dict[str, Any]], lea
         filename = f"attack_{plan.get('cve_id', 'unknown').replace('-', '_')}_{timestamp}.py"
         filepath = os.path.join(script_dir, filename)
         
-        # Inject settings directly to make script standalone
+        # Inject configuration directly into the script
         script_content = f"""#!/usr/bin/env python3
 import sys
 import time
@@ -205,12 +195,10 @@ def run_attack():
 if __name__ == "__main__":
     run_attack()
 """
-        
         try:
             with open(filepath, "w") as f:
                 f.write(script_content)
             os.chmod(filepath, 0o755)
-            
             return {
                 "script_path": filepath,
                 "log": [f"Generated attack script: {filepath}"],
@@ -226,56 +214,42 @@ if __name__ == "__main__":
 
         # --- INTERACTIVE TERMINAL PROMPT ---
         print(f"\n{'='*60}")
-        print(f"Hey, attack script generated: {state.script_path}")
+        print(f"SCRIPT GENERATOR: Attack Ready")
+        print(f"Script: {state.script_path}")
         print(f"Target: {state.target}")
         print(f"Module: {state.exploit_plan.get('module')}")
         print(f"{'='*60}")
         
-        # Loop for user interaction
         while True:
             try:
-                # Flush stdout to ensure prompt appears immediately
                 sys.stdout.flush()
                 choice = input("\n[?] (R)un / (E)dit / (A)bort > ").lower().strip()
                 
                 if choice == 'r' or choice == '':
-                    break # Proceed to execution
-                
+                    break
                 elif choice == 'e':
-                    # Open system editor
                     editor = os.environ.get('EDITOR', 'nano')
-                    print(f"[*] Opening {editor}...")
                     subprocess.call([editor, state.script_path])
-                    print("[*] Script updated. Ready to run.")
-                    
+                    print("[*] Script updated.")
                 elif choice == 'a':
                     logger.info("Attack aborted by user.")
-                    return {
-                        "log": ["User aborted attack execution"],
-                        "next_action": "done"
-                    }
+                    return {"log": ["User aborted attack"], "next_action": "done"}
             except EOFError:
-                # Handle non-interactive environments gracefully
-                logger.warning("Non-interactive environment detected. Auto-running script.")
+                logger.warning("Non-interactive mode detected. Auto-running.")
                 break
 
         logger.info(f"Executing script: {state.script_path}")
-
         try:
             process = await asyncio.create_subprocess_exec(
                 sys.executable, state.script_path,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE
             )
-            
             stdout, stderr = await process.communicate()
             output = stdout.decode()
-            error_out = stderr.decode()
             
-            print(output) # Show output to user directly
-            if error_out:
-                print(f"ERROR: {error_out}")
-
+            print(output) # Stream output to user
+            
             # Parse result
             result = {}
             success = False
@@ -283,32 +257,24 @@ if __name__ == "__main__":
                 if line.startswith("JSON_RESULT:"):
                     try:
                         result = json.loads(line[12:])
-                        if "job_id" in result:
-                            success = True
-                    except:
-                        pass
+                        if "job_id" in result: success = True
+                    except: pass
 
             if learning_system:
                 await learning_system.stream_attack_telemetry({
                     "type": "exploitation",
                     "tool": "generated_script",
                     "target": state.target,
-                    "script": state.script_path,
                     "success": success
                 })
             
             return {
                 "exploit_result": result,
-                "log": [f"Script execution finished. Success: {success}"],
+                "log": [f"Execution finished. Success: {success}"],
                 "next_action": "done"
             }
-            
         except Exception as e:
-            return {
-                "exploit_result": {"error": str(e)},
-                "log": [f"Execution failed: {str(e)}"],
-                "next_action": "done"
-            }
+            return {"exploit_result": {"error": str(e)}, "log": [str(e)], "next_action": "done"}
 
     # Build Graph
     workflow = StateGraph(AttackerState)
@@ -316,27 +282,14 @@ if __name__ == "__main__":
     workflow.add_node("generate", generate_node)
     workflow.add_node("execute", execute_node)
     
-    workflow.add_conditional_edges(
-        "analyze",
-        lambda x: x.next_action,
-        {"generate": "generate", "done": END}
-    )
-    
-    workflow.add_conditional_edges(
-        "generate",
-        lambda x: x.next_action,
-        {"execute": "execute", "done": END}
-    )
-    
+    workflow.add_conditional_edges("analyze", lambda x: x.next_action, {"generate": "generate", "done": END})
+    workflow.add_conditional_edges("generate", lambda x: x.next_action, {"execute": "execute", "done": END})
     workflow.add_edge("execute", END)
     
     workflow.set_entry_point("analyze")
     app = workflow.compile()
     
-    final_state = await app.ainvoke({
-        "target": target,
-        "vulnerabilities": vulnerabilities
-    })
+    final_state = await app.ainvoke({"target": target, "vulnerabilities": vulnerabilities})
     
     return {
         "success": "job_id" in (final_state.get("exploit_result") or {}),

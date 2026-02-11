@@ -528,6 +528,7 @@ class Orchestrator:
                     if use_swarm:
                         return await self._run_swarm_attacker(target, vulns)
                     else:
+                        # Calls the Script Generator Agent
                         return await attacker_agent(
                             target,
                             vulns,
