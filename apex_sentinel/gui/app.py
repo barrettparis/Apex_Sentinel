@@ -158,7 +158,8 @@ class ApexSentinelGUI:
             # Update GUI safely
             self.root.after(0, lambda: self._show_execution_result(result))
         except Exception as e:
-            self.root.after(0, lambda: messagebox.showerror("Execution Error", str(e)))
+            error_msg = str(e)
+            self.root.after(0, lambda: messagebox.showerror("Execution Error", error_msg))
         finally:
             loop.close()
 
