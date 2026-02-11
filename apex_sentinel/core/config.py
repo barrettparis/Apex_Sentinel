@@ -1,20 +1,23 @@
 """
 Apex Sentinel Configuration Management
 
-Uses Pydantic v2 with proper settings handling.
+Real settings for API keys, tools, and penetration testing configuration.
 """
 
 from pydantic_settings import BaseSettings
 from pydantic import ConfigDict
 from pathlib import Path
+from typing import Optional
 
 
 class Settings(BaseSettings):
     """
-    Application settings loaded from environment and .env file.
-    
-    Pydantic v2 compatible configuration with proper extra field handling.
+    Application settings with real API configuration.
     """
+    
+    # =========================================================================
+    # CORE APPLICATION SETTINGS
+    # =========================================================================
     
     # Database Configuration
     database_url: str = "sqlite:///apex_sentinel.db"
@@ -37,24 +40,106 @@ class Settings(BaseSettings):
     timeout_seconds: int = 300
     max_requests_per_minute: int = 60
     
-    # Paths
+    # =========================================================================
+    # AI API CONFIGURATION (Claude, OpenRouter, etc.)
+    # =========================================================================
+    
+    # Claude/Anthropic API
+    claude_api_key: Optional[str] = None
+    claude_model: str = "claude-3-5-sonnet-20241022"
+    claude_max_tokens: int = 2048
+    
+    # OpenRouter API (alternative/additional)
+    openrouter_api_key: Optional[str] = None
+    openrouter_model: str = "openrouter/claude-3-5-sonnet"
+    
+    # =========================================================================
+    # SECURITY TOOL CONFIGURATION
+    # =========================================================================
+    
+    # Nmap settings
+    nmap_enabled: bool = True
+    nmap_path: str = "/usr/bin/nmap"
+    nmap_timeout: int = 300
+    
+    # Nuclei settings (vulnerability scanner)
+    nuclei_enabled: bool = False
+    nuclei_path: str = "/root/nuclei"
+    nuclei_templates_path: str = "/root/nuclei-templates"
+    
+    # Metasploit settings
+    metasploit_enabled: bool = False
+    metasploit_host: str = "localhost"
+    metasploit_port: int = 55553
+    metasploit_password: Optional[str] = None
+    
+    # =========================================================================
+    # SCANNING CONFIGURATION
+    # =========================================================================
+    
+    # Scan behavior
+    scan_timeout: int = 600
+    max_concurrent_scans: int = 2
+    save_scan_results: bool = True
+    
+    # Target validation
+    allow_private_ips: bool = True
+    allow_localhost: bool = False
+    
+    # =========================================================================
+    # DIRECTORIES AND PATHS
+    # =========================================================================
+    
     base_dir: Path = Path(__file__).parent.parent.parent
     data_dir: Path = Path.home() / ".apex_sentinel" / "data"
     tools_dir: Path = Path.home() / ".apex_sentinel" / "tools"
+    results_dir: Path = Path.home() / ".apex_sentinel" / "results"
     
-    # Pydantic v2 configuration - THIS IS THE KEY FIX
+    # =========================================================================
+    # PYDANTIC V2 CONFIGURATION
+    # =========================================================================
+    
     model_config = ConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        extra="ignore",  # ← THIS FIXES THE ERROR - ignores unknown env vars
+        extra="ignore",
+        case_sensitive=False,
     )
     
     def __init__(self, **data):
         """Initialize settings and create required directories."""
         super().__init__(**data)
-        # Ensure data directories exist
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.tools_dir.mkdir(parents=True, exist_ok=True)
+        # Ensure all directories exist
+        for directory in [self.data_dir, self.tools_dir, self.results_dir]:
+            directory.mkdir(parents=True, exist_ok=True)
+    
+    @property
+    def has_ai_configured(self) -> bool:
+        """Check if AI API is configured."""
+        return bool(self.claude_api_key or self.openrouter_api_key)
+    
+    @property
+    def has_nmap(self) -> bool:
+        """Check if nmap is available."""
+        if not self.nmap_enabled:
+            return False
+        return Path(self.nmap_path).exists()
+    
+    @property
+    def has_nuclei(self) -> bool:
+        """Check if nuclei is available."""
+        if not self.nuclei_enabled:
+            return False
+        return Path(self.nuclei_path).exists()
+    
+    def get_configured_tools(self) -> dict:
+        """Get list of configured and available tools."""
+        tools = {
+            'nmap': self.has_nmap,
+            'nuclei': self.has_nuclei,
+            'metasploit': self.metasploit_enabled,
+        }
+        return {k: v for k, v in tools.items() if v}
 
 
 # Create global settings instance
@@ -62,7 +147,10 @@ try:
     settings = Settings()
 except Exception as e:
     print(f"ERROR: Failed to load settings: {e}")
-    print("\nYour .env file needs these variables (at minimum):")
+    print("\nYour .env file needs at least:")
     print("  DATABASE_URL=sqlite:///apex_sentinel.db")
     print("  LOG_LEVEL=INFO")
+    print("\nOptional for AI features:")
+    print("  CLAUDE_API_KEY=your_api_key_here")
+    print("  OPENROUTER_API_KEY=your_api_key_here")
     raise
