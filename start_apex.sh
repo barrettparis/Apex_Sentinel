@@ -11,9 +11,25 @@ fi
 # Set PYTHONPATH to current directory so imports work
 export PYTHONPATH=$PYTHONPATH:.
 
+# Find an available port starting from 8000
+echo "Finding available port..."
+PORT=$(python3 -c '
+import socket
+port = 8000
+while True:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", port))
+            print(port)
+            break
+    except OSError:
+        port += 1
+')
+echo "Selected port: $PORT"
+
 # Start Uvicorn server in the background
 echo "--- INITIALIZING APEX SENTINEL ---"
-uvicorn apex_sentinel.api.server:app --reload &
+uvicorn apex_sentinel.api.server:app --reload --port $PORT &
 SERVER_PID=$!
 
 # Wait a moment for the server to spin up
@@ -22,14 +38,15 @@ sleep 3
 
 # Open the default web browser
 echo "Opening Command Center..."
+URL="http://127.0.0.1:$PORT"
 if which xdg-open > /dev/null; then
-    xdg-open http://127.0.0.1:8001
+    xdg-open "$URL"
 elif which open > /dev/null; then
-    open http://127.0.0.1:8001
+    open "$URL"
 elif which gnome-open > /dev/null; then
-    gnome-open http://127.0.0.1:8001
+    gnome-open "$URL"
 else
-    echo "Could not detect browser. Please open http://127.0.0.1:8000 manually."
+    echo "Could not detect browser. Please open $URL manually."
 fi
 
 # Handle cleanup on exit (CTRL+C)
