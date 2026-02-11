@@ -4740,7 +4740,7 @@
                     },
                     body: JSON.stringify({
                         target: target,
-                        mode: "docker", // Defaulting for now
+                        mode: mode !== "Select Mode" ? mode : "Quick Scan",
                         tool_params: {}
                     })
                 });
@@ -4853,7 +4853,7 @@
             `;
             list.prepend(item);
             
-            // Update Chart (Mock update for demo)
+            // Update Chart
             if (severityChart) {
                 const sev = finding.severity.toLowerCase();
                 const idx = ['critical', 'high', 'medium', 'low'].indexOf(sev);

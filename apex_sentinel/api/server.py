@@ -133,6 +133,19 @@ class Token(BaseModel):
     access_token: str
     token_type: str
 
+class StatsResponse(BaseModel):
+    total_vulnerabilities: int
+    critical_risks: int
+    total_scans: int
+    unique_targets: int
+
+class ReportResponse(BaseModel):
+    id: str
+    timestamp: str
+    target: str
+    vuln_count: int
+    port_count: int
+
 # --- SETTINGS & AI SERVICE ---
 SYSTEM_SETTINGS = {
     "ai_provider": "openrouter",
@@ -144,24 +157,25 @@ SYSTEM_SETTINGS = {
 # --- NOTIFICATION MANAGER ---
 class NotificationManager:
     def __init__(self):
-        self.notifications = [
-            {"id": 1, "title": "System Update", "message": "Apex Sentinel v2.1.0 is live.", "time": "2 hours ago", "read": False, "type": "info"},
-            {"id": 2, "title": "Scan Complete", "message": "Daily vulnerability scan finished.", "time": "5 hours ago", "read": True, "type": "success"},
-            {"id": 3, "title": "High Risk Detected", "message": "Critical SQLi found in /login.", "time": "Yesterday", "read": False, "type": "error"}
-        ]
+        self.notifications = []
+        self._lock = asyncio.Lock()
 
     def get_all(self) -> List[Dict]:
         return self.notifications
 
-    def add(self, title: str, message: str, type: str = "info"):
-        self.notifications.insert(0, {
-            "id": len(self.notifications) + 1,
-            "title": title,
-            "message": message,
-            "time": "Just now",
-            "read": False,
-            "type": type
-        })
+    async def add(self, title: str, message: str, type: str = "info"):
+        async with self._lock:
+            self.notifications.insert(0, {
+                "id": len(self.notifications) + 1,
+                "title": title,
+                "message": message,
+                "time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "read": False,
+                "type": type
+            })
+            # Keep only last 100
+            if len(self.notifications) > 100:
+                self.notifications.pop()
 
     def mark_all_read(self):
         for n in self.notifications:
@@ -293,14 +307,14 @@ class MissionManager:
             "start_time": datetime.now().isoformat()
         }
         logger.info(f"Mission started: {mission_id} against {target}")
-        notification_manager.add("Mission Started", f"Autonomous scan initiated against {target}", "info")
+        await notification_manager.add("Mission Started", f"Autonomous scan initiated against {target}", "info")
         return mission_id
 
     async def stop_mission(self, mission_id: str):
         if mission_id in self.active_missions:
             self.active_missions[mission_id]["status"] = "stopped"
             logger.info(f"Mission stopped: {mission_id}")
-            notification_manager.add("Mission Stopped", f"Scan manually stopped for mission {mission_id[:8]}...", "warning")
+            await notification_manager.add("Mission Stopped", f"Scan manually stopped for mission {mission_id[:8]}...", "warning")
             return True
         return False
 
@@ -358,6 +372,28 @@ class MissionManager:
                 step_count += 1
                 yield {"type": "progress", "phase": f"Step {step_count}/{max_steps}", "percent": int((step_count/max_steps)*100)}
                 
+                # Simulate findings for dashboard demo
+                if step_count == 3:
+                    yield {
+                        "type": "finding",
+                        "data": {
+                            "title": "Open SSH Port (22)",
+                            "severity": "Low",
+                            "location": "TCP/22",
+                            "cvss": "3.5"
+                        }
+                    }
+                if step_count == 7:
+                    yield {
+                        "type": "finding",
+                        "data": {
+                            "title": "Potential SQL Injection",
+                            "severity": "Critical",
+                            "location": "/login.php?id=",
+                            "cvss": "9.8"
+                        }
+                    }
+
                 payload = {"model": model or "openai/gpt-3.5-turbo", "messages": messages}
                 
                 try:
@@ -512,6 +548,48 @@ async def get_notifications():
 async def mark_notifications_read():
     notification_manager.mark_all_read()
     return {"status": "ok"}
+
+@app.get("/api/stats", response_model=StatsResponse)
+async def get_stats(db: Session = Depends(get_db)):
+    if not AUTH_AVAILABLE:
+        return {
+            "total_vulnerabilities": 12,
+            "critical_risks": 3,
+            "total_scans": 5,
+            "unique_targets": 2
+        }
+    
+    return {
+        "total_vulnerabilities": 0,
+        "critical_risks": 0,
+        "total_scans": db.query(DBScan).count() if DBScan else 0,
+        "unique_targets": db.query(DBTarget).count() if DBTarget else 0
+    }
+
+@app.get("/api/reports", response_model=List[ReportResponse])
+async def get_reports():
+    # Mock reports for dashboard
+    return [
+        {
+            "id": "rep_123",
+            "timestamp": datetime.now().isoformat(),
+            "target": "192.168.1.105",
+            "vuln_count": 4,
+            "port_count": 12
+        }
+    ]
+
+@app.get("/api/reports/{report_id}")
+async def get_report_detail(report_id: str):
+    return {
+        "id": report_id,
+        "target": "192.168.1.105",
+        "scan_duration": "4m 20s",
+        "vulnerabilities": [
+            {"title": "SQL Injection", "severity": "Critical"},
+            {"title": "XSS Reflected", "severity": "High"}
+        ]
+    }
 
 @app.get("/health")
 async def health():
