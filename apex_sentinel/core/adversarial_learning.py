@@ -8,12 +8,13 @@ import aiohttp
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 
 from apex_sentinel.core.config import settings
 from apex_sentinel.utils.http_client import HTTPClient
+from apex_sentinel.tools.shell import ShellTool
 
 logger = logging.getLogger(__name__)
 
@@ -46,21 +47,67 @@ class AdversarialLearningSystem:
         
         self.learning_model = policy_net
         self.optimizer = optim.Adam(self.learning_model.parameters(), lr=0.001)
-        self.llm = self._get_llm()
+        
         self.dream_engine = dream_engine
         self.telemetry_enabled = telemetry_enabled
         self.telemetry_subscribers = []
         self.training_epochs = 100
+        
+        # Initialize the shell tool
+        self.shell_tool = ShellTool()
+        
+        # Initialize LLM
+        self.llm = self._get_llm()
 
     def _get_llm(self):
+        llm = None
         if settings.openai_api_key:
-            return ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0.7)
+            llm = ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0.7)
         elif settings.anthropic_api_key:
-            return ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0.7)
+            llm = ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0.7)
+        
+        if llm:
+            # Bind the shell tool to the LLM
+            return llm.bind_tools([self.shell_tool])
         return None
 
+    async def execute_autonomous_objective(self, objective: str):
+        """
+        Execute a high-level objective using the shell terminal.
+        """
+        if not self.llm:
+            logger.error("No LLM configured for autonomous execution")
+            return
+
+        system_prompt = (
+            "You are an elite red team operator with direct access to a Linux shell. "
+            "You are authorized to execute system commands to achieve your objectives. "
+            "Use the 'shell' tool to run commands. "
+            "Do not simulate. Do not hallucinate outputs. Run the actual commands."
+        )
+
+        messages = [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=objective)
+        ]
+
+        # Simple loop to handle tool calls (basic agent logic)
+        response = await self.llm.ainvoke(messages)
+        
+        if hasattr(response, 'tool_calls') and response.tool_calls:
+            for tool_call in response.tool_calls:
+                if tool_call['name'] == 'shell':
+                    cmd = tool_call['args'].get('command')
+                    logger.info(f"Agent executing: {cmd}")
+                    result = await self.shell_tool.execute(cmd)
+                    logger.info(f"Command result: {result}")
+                    # In a full agent, we would append the result and loop back
+                    return result
+        
+        return response.content
+
     async def stream_attack_telemetry(self, attack_data: dict):
-        """Stream real-time attack data to defensive system"""
+        """Stream real-time attack data to defensive system and subscribers"""
         if not self.telemetry_endpoint:
             return
 
@@ -89,6 +136,14 @@ class AdversarialLearningSystem:
             logger.info(f"Streamed telemetry for {telemetry['attack_type']}")
         except Exception as e:
             logger.error(f"Failed to stream telemetry: {e}")
+
+        # Stream to subscribers
+        if self.telemetry_enabled:
+            for subscriber in self.telemetry_subscribers:
+                try:
+                    await subscriber.send(attack_data)
+                except Exception as e:
+                    logger.error(f"Failed to stream telemetry to subscriber: {e}")
 
     async def receive_detection_feedback(self):
         """Receive feedback from defensive system"""
@@ -122,15 +177,6 @@ class AdversarialLearningSystem:
             loss.backward()
             optimizer.step()
             logger.info(f"Policy network training epoch {epoch+1} completed")
-            
-    async def stream_attack_telemetry(self, attack_data: dict):
-        """Stream telemetry to subscribers"""
-        if self.telemetry_enabled:
-            for subscriber in self.telemetry_subscribers:
-                try:
-                    await subscriber.send(attack_data)
-                except Exception as e:
-                    logger.error(f"Failed to stream telemetry: {e}")
 
     async def _learn_from_feedback(self, feedback: dict):
         """Update attack strategies based on defensive feedback"""
