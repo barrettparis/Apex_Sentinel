@@ -24,12 +24,21 @@ class ScannerState(BaseModel):
     next_action: Optional[str] = None
 
 def get_llm():
-    if settings.openai_api_key:
-        return ChatOpenAI(api_key=settings.openai_api_key.get_secret_value(), model="gpt-4o-mini", temperature=0)
-    elif settings.anthropic_api_key:
-        return ChatAnthropic(api_key=settings.anthropic_api_key.get_secret_value(), model="claude-3-sonnet-20240229", temperature=0)
+    if settings.claude_api_key:
+        return ChatAnthropic(
+            api_key=settings.claude_api_key, 
+            model=settings.claude_model, 
+            temperature=0
+        )
+    elif settings.openrouter_api_key:
+        return ChatOpenAI(
+            api_key=settings.openrouter_api_key,
+            base_url="https://openrouter.ai/api/v1",
+            model=settings.openrouter_model,
+            temperature=0
+        )
     else:
-        raise ValueError("No LLM API key configured. Please set OPENAI_API_KEY or ANTHROPIC_API_KEY.")
+        raise ValueError("No LLM API key configured. Please set CLAUDE_API_KEY or OPENROUTER_API_KEY.")
 
 async def scanner_agent(target: str) -> Dict[str, Any]:
     """

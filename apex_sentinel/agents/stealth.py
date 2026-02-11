@@ -23,12 +23,21 @@ class StealthState(BaseModel):
     log: List[str] = []
 
 def get_llm():
-    if settings.openai_api_key:
-        return ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0)
-    elif settings.anthropic_api_key:
-        return ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0)
+    if settings.claude_api_key:
+        return ChatAnthropic(
+            api_key=settings.claude_api_key, 
+            model=settings.claude_model, 
+            temperature=0
+        )
+    elif settings.openrouter_api_key:
+        return ChatOpenAI(
+            api_key=settings.openrouter_api_key,
+            base_url="https://openrouter.ai/api/v1",
+            model=settings.openrouter_model,
+            temperature=0
+        )
     else:
-        raise ValueError("No LLM API key configured.")
+        raise ValueError("No LLM API key configured. Please set CLAUDE_API_KEY or OPENROUTER_API_KEY.")
 
 async def stealth_agent(target: str, session_id: Optional[int] = None) -> Dict[str, Any]:
     """
