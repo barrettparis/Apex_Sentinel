@@ -345,7 +345,7 @@ class Orchestrator:
         self.current_report: Dict[str, Any] = {}
 
         # Autosave hooks
-        atexit.register(self._autosave)
+        atexit.register(self.save_mission_state)
         signal.signal(signal.SIGTERM, self._handle_exit)
         signal.signal(signal.SIGINT, self._handle_exit)
 
@@ -353,10 +353,11 @@ class Orchestrator:
 
     def _handle_exit(self, signum, frame):
         logger.info(f"Received signal {signum}, autosaving...")
-        self._autosave()
+        self.save_mission_state()
         exit(1)
 
-    def _autosave(self):
+    def save_mission_state(self):
+        """Saves the current mission state to a JSON file."""
         if not self.current_report:
             return
             
