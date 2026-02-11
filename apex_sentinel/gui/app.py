@@ -8,6 +8,7 @@ from datetime import datetime
 
 from apex_sentinel.core.orchestrator import Orchestrator
 from apex_sentinel.agents.attacker import ScriptIntelligence, AttackToolchain
+from apex_sentinel.agents.scanner import scanner_agent
 
 # Configure logging to show in console
 logging.basicConfig(level=logging.INFO)
@@ -23,6 +24,7 @@ class ApexSentinelGUI:
         self.orchestrator = Orchestrator(sandbox_mode="docker")
         self.current_target = "172.18.0.2" # Default/Placeholder until scan
         self.generated_script_path = None
+        self.scan_results = {}
         
         # Setup UI
         self._setup_ui()
@@ -40,7 +42,7 @@ class ApexSentinelGUI:
         self.target_entry.insert(0, self.current_target)
         self.target_entry.pack(side="left", padx=5)
         
-        self.scan_btn = ttk.Button(top_frame, text="Run Scan (Simulate)", command=self.run_scan)
+        self.scan_btn = ttk.Button(top_frame, text="Run Full Scan", command=self.run_scan)
         self.scan_btn.pack(side="left", padx=5)
 
         # Middle Frame: Vulnerabilities & Selection
@@ -80,29 +82,55 @@ class ApexSentinelGUI:
         self.selected_vuln = None
 
     def run_scan(self):
-        """Populates list with real signatures for demonstration."""
-        self.status_lbl.config(text="Scanning...")
-        # In a real run, we'd call orchestrator._run_scanner
-        # Here we populate with data that matches ScriptIntelligence signatures
-        self.vulnerabilities = [
-            {"cve_id": "CVE-2011-2523", "name": "VSFTPD 2.3.4 Backdoor", "description": "vsftpd 2.3.4 malicious backdoor"},
-            {"cve_id": "CVE-2004-2687", "name": "DistCC Exec", "description": "distcc v1 remote command execution"},
-            {"cve_id": "CVE-2017-0144", "name": "EternalBlue", "description": "MS17-010 EternalBlue SMB Remote Code Execution"}
-        ]
+        """Executes the actual scanner agent in a background thread."""
+        target = self.target_entry.get()
+        self.status_lbl.config(text="Scanning Target (Real)...")
+        self.scan_btn.config(state="disabled")
+        
+        # Run in thread to keep GUI responsive
+        threading.Thread(target=self._scan_thread, args=(target,), daemon=True).start()
+
+    def _scan_thread(self, target):
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            # Call the REAL scanner agent
+            results = loop.run_until_complete(scanner_agent(target))
+            self.root.after(0, lambda: self._on_scan_complete(results))
+        except Exception as e:
+            self.root.after(0, lambda: self._on_scan_error(str(e)))
+        finally:
+            loop.close()
+
+    def _on_scan_complete(self, results):
+        self.scan_results = results
+        self.vulnerabilities = results.get("vulnerabilities", [])
         
         self.vuln_list.delete(0, tk.END)
-        for v in self.vulnerabilities:
-            self.vuln_list.insert(tk.END, f"{v['cve_id']} - {v['name']}")
+        if not self.vulnerabilities:
+            self.vuln_list.insert(tk.END, "No vulnerabilities detected")
+        else:
+            for v in self.vulnerabilities:
+                cve = v.get('cve_id') or v.get('id') or 'N/A'
+                name = v.get('name') or v.get('description') or 'Unknown'
+                label = f"{cve} - {name}"
+                self.vuln_list.insert(tk.END, label)
         
-        self.status_lbl.config(text="Scan Complete. Select a vulnerability.")
+        self.status_lbl.config(text="Scan Complete")
+        self.scan_btn.config(state="normal")
+
+    def _on_scan_error(self, error_msg):
+        messagebox.showerror("Scan Failed", error_msg)
+        self.status_lbl.config(text="Scan Failed")
+        self.scan_btn.config(state="normal")
 
     def on_vuln_select(self, event):
         selection = self.vuln_list.curselection()
-        if selection:
+        if selection and self.vulnerabilities:
             index = selection[0]
             self.selected_vuln = self.vulnerabilities[index]
             self.gen_btn.config(state="normal")
-            self.status_lbl.config(text=f"Selected: {self.selected_vuln['cve_id']}")
+            self.status_lbl.config(text=f"Selected: {self.selected_vuln.get('cve_id', 'Unknown')}")
 
     def generate_attack(self):
         if not self.selected_vuln:
@@ -180,9 +208,11 @@ class ApexSentinelGUI:
             # Populate report for saving
             self.orchestrator.current_report = {
                 "target": self.target_entry.get(),
+                "scan_results": self.scan_results,
                 "vulnerabilities": self.vulnerabilities,
                 "last_script": self.generated_script_path,
-                "timestamp": datetime.now().isoformat()
+                "timestamp": datetime.now().isoformat(),
+                "status": "gui_closed"
             }
             
             # Call the backend autosave
