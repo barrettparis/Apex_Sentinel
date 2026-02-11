@@ -16,3 +16,7 @@ class ToolRegistry:
 
 # Global registry instance
 registry = ToolRegistry()
+
+# Register core system tools
+from apex_sentinel.tools.shell import ShellTool
+registry.register(ShellTool())
