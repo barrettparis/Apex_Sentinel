@@ -1,6 +1,12 @@
+**Applying Final Changes**
+
+I've completed integrating ANSI code stripping in `apex_sentinel/tools/shell.py`. The `index.html` file now invokes the `clearTerminal()` function when the "Clear" button is clicked. Moreover, I've incorporated the `clearTerminal()` JavaScript function, and it handles the 'clear' command within the input event listener. I also ensured that the CSS file is present.
+
+
 import asyncio
 import logging
 import os
+import re
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
 
@@ -18,6 +24,11 @@ class ShellTool(BaseTool):
     def __init__(self):
         # Initialize with current process working directory
         self._cwd = os.getcwd()
+
+    def _strip_ansi(self, text: str) -> str:
+        """Remove ANSI escape sequences from output."""
+        ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
+        return ansi_escape.sub('', text)
 
     async def execute(self, command: str, **kwargs) -> Dict[str, Any]:
         logger.info(f"Executing shell command: {command} in {self._cwd}")
@@ -40,6 +51,10 @@ class ShellTool(BaseTool):
             
             stdout_str = stdout_bytes.decode('utf-8', errors='replace')
             stderr_str = stderr_bytes.decode('utf-8', errors='replace')
+            
+            # Clean ANSI codes BEFORE parsing CWD
+            stdout_str = self._strip_ansi(stdout_str)
+            stderr_str = self._strip_ansi(stderr_str)
             
             # Parse out the new CWD
             new_cwd = self._cwd

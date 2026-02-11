@@ -49,6 +49,13 @@ input.addEventListener('keydown', async function(e) {
         const cmd = this.value;
         if (!cmd.trim()) return;
         
+        // INTERCEPT CLEAR COMMAND
+        if (cmd.trim() === 'clear') {
+            clearTerminal();
+            this.value = '';
+            return;
+        }
+        
         // Add command to history
         addToHistory(cmd, true);
         this.value = '';
@@ -180,4 +187,9 @@ async function updateSystemStats() {
     } catch (e) {
         console.error("Stats error", e);
     }
+}
+
+function clearTerminal() {
+    historyDiv.innerHTML = '';
+    input.focus();
 }
