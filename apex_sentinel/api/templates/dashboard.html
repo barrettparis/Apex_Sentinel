@@ -3845,31 +3845,7 @@
                 </div>
 
                 <div class="reports-grid">
-                    <!-- Report Card 1 -->
-                    <div class="report-card">
-                        <div class="report-card-header">
-                            <div class="report-icon-box">
-                                <i data-lucide="file-text" width="24" height="24"></i>
-                            </div>
-                            <button class="report-menu-btn"><i data-lucide="more-horizontal" width="20" height="20"></i></button>
-                        </div>
-                        <div class="report-content">
-                            <span class="report-title">Mission Alpha Summary</span>
-                            <span class="report-date">Generated: Oct 24, 2023 • 14:30</span>
-                            <div class="report-tags">
-                                <span class="report-tag">Executive</span>
-                                <span class="report-tag">Critical</span>
-                            </div>
-                        </div>
-                        <div class="report-card-footer">
-                            <button class="report-download-btn">
-                                <i data-lucide="download" width="14" height="14"></i> Download
-                            </button>
-                            <button class="report-preview-btn">
-                                <i data-lucide="eye" width="16" height="16"></i>
-                            </button>
-                        </div>
-                    </div>
+                    <!-- Reports will be injected here by JS -->
                 </div>
             </div>
 
@@ -4218,6 +4194,7 @@
             checkAuth();
             fullConnectionDiagnostics();
             loadNotifications();
+            loadDashboardStats();
             // Poll for notifications every 30 seconds
             setInterval(loadNotifications, 30000);
         });
@@ -4573,6 +4550,14 @@
                 } else {
                     statusBar.style.right = '0';
                 }
+            }
+
+            // Load specific tab data
+            if (tabId === 'reports') {
+                loadReports();
+            }
+            if (tabId === 'dashboard') {
+                loadDashboardStats();
             }
         }
 
@@ -5004,6 +4989,118 @@
             
             logsContent.appendChild(entry);
             scrollToBottom();
+        }
+
+        // --- REPORTING & STATS INTEGRATION ---
+
+        async function loadDashboardStats() {
+            try {
+                const response = await fetch('/api/stats');
+                if (!response.ok) return;
+                const stats = await response.json();
+                
+                // Update Cards
+                document.getElementById('stat-total-vuln').innerText = stats.total_vulnerabilities;
+                document.getElementById('stat-critical').innerText = stats.critical_risks;
+                
+                // Calculate a mock risk score
+                const risk = (stats.critical_risks * 10) + (stats.total_vulnerabilities * 1);
+                document.getElementById('stat-risk').innerText = risk > 100 ? '9.9' : (risk / 10).toFixed(1);
+                
+                // Update Chart if exists
+                if (severityChart) {
+                    // We only have aggregate critical vs total, so we'll approximate for the chart
+                    const others = stats.total_vulnerabilities - stats.critical_risks;
+                    severityChart.data.datasets[0].data = [stats.critical_risks, 0, others, 0]; 
+                    severityChart.update();
+                }
+                
+                // Update Recent Activity
+                const activityList = document.getElementById('recent-activity-list');
+                if (stats.total_scans > 0) {
+                    activityList.innerHTML = `
+                        <div class="activity-item">
+                            <div class="activity-icon" style="background-color: rgba(0, 240, 255, 0.1); color: #00f0ff;">
+                                <i data-lucide="target"></i>
+                            </div>
+                            <div class="activity-content">
+                                <div class="activity-title">System Stats Updated</div>
+                                <div class="activity-desc">${stats.total_scans} scans performed across ${stats.unique_targets} targets.</div>
+                            </div>
+                            <div class="activity-time">Just now</div>
+                        </div>
+                    `;
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                }
+
+            } catch (e) {
+                console.error("Failed to load stats:", e);
+            }
+        }
+
+        async function loadReports() {
+            try {
+                const response = await fetch('/api/reports');
+                if (!response.ok) return;
+                const reports = await response.json();
+                
+                const grid = document.querySelector('.reports-grid');
+                grid.innerHTML = '';
+                
+                if (reports.length === 0) {
+                    grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #6b7280; padding: 40px;">No reports generated yet.</div>';
+                    return;
+                }
+
+                reports.forEach(report => {
+                    const card = document.createElement('div');
+                    card.className = 'report-card';
+                    card.innerHTML = `
+                        <div class="report-card-header">
+                            <div class="report-icon-box">
+                                <i data-lucide="file-json" width="24" height="24"></i>
+                            </div>
+                            <button class="report-menu-btn"><i data-lucide="more-horizontal" width="20" height="20"></i></button>
+                        </div>
+                        <div class="report-content">
+                            <span class="report-title">${report.target || 'Unknown Target'}</span>
+                            <span class="report-date">${new Date(report.timestamp).toLocaleString()}</span>
+                            <div class="report-tags">
+                                <span class="report-tag">${report.vuln_count} Vulns</span>
+                                <span class="report-tag">${report.port_count} Ports</span>
+                            </div>
+                        </div>
+                        <div class="report-card-footer">
+                            <button class="report-download-btn" onclick="downloadReport('${report.id}')">
+                                <i data-lucide="download" width="14" height="14"></i> JSON
+                            </button>
+                            <button class="report-preview-btn" onclick="viewReport('${report.id}')">
+                                <i data-lucide="eye" width="16" height="16"></i>
+                            </button>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+                
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+
+            } catch (e) {
+                console.error("Failed to load reports:", e);
+            }
+        }
+
+        async function downloadReport(id) {
+            window.open(`/api/reports/${id}`, '_blank');
+        }
+
+        async function viewReport(id) {
+            try {
+                const response = await fetch(`/api/reports/${id}`);
+                const data = await response.json();
+                alert(JSON.stringify(data, null, 2));
+            } catch (e) {
+                alert("Failed to load report details");
+            }
         }
     </script>
 </body>
