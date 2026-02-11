@@ -142,3 +142,42 @@ async function saveToolSettings() {
         loadSettings();
     } catch (error) { alert('Error: ' + error.message); }
 }
+
+// System Stats Polling
+setInterval(updateSystemStats, 2000);
+
+async function updateSystemStats() {
+    // Only update if dashboard is visible to save resources
+    if (document.getElementById('dashboard-tab').classList.contains('hidden')) return;
+
+    try {
+        const response = await axios.get('/api/system/stats');
+        const data = response.data;
+        
+        // Update CPU
+        const cpuBar = document.getElementById('cpu-bar');
+        const cpuText = document.getElementById('cpu-text');
+        if (cpuBar && cpuText) {
+            cpuBar.style.width = `${data.cpu}%`;
+            cpuText.textContent = `${data.cpu}%`;
+            
+            // Dynamic Color
+            const cpuColor = data.cpu > 80 ? 'bg-red-500' : (data.cpu > 50 ? 'bg-yellow-500' : 'bg-green-500');
+            cpuBar.className = `h-2 rounded-full transition-all duration-500 ${cpuColor}`;
+            cpuText.className = `font-mono ${data.cpu > 80 ? 'text-red-500' : 'text-green-500'}`;
+        }
+
+        // Update Memory
+        const memBar = document.getElementById('mem-bar');
+        const memText = document.getElementById('mem-text');
+        if (memBar && memText) {
+            memBar.style.width = `${data.memory}%`;
+            memText.textContent = `${data.memory}%`;
+            
+            const memColor = data.memory > 80 ? 'bg-red-500' : 'bg-blue-500';
+            memBar.className = `h-2 rounded-full transition-all duration-500 ${memColor}`;
+        }
+    } catch (e) {
+        console.error("Stats error", e);
+    }
+}

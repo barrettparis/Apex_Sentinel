@@ -70,9 +70,29 @@
                     <p class="text-xs text-gray-500 mt-2">Click to scan</p>
                 </div>
                 <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
-                    <p class="text-gray-400 text-sm">System Health</p>
-                    <p class="text-3xl font-bold text-green-500 mt-2">Healthy</p>
-                    <p class="text-xs text-gray-500 mt-2">All services running</p>
+                    <p class="text-gray-400 text-sm mb-4">System Resources</p>
+                    
+                    <!-- CPU Meter -->
+                    <div class="mb-4">
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-400">CPU Load</span>
+                            <span id="cpu-text" class="text-green-500 font-mono">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2">
+                            <div id="cpu-bar" class="bg-green-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Memory Meter -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-gray-400">Memory Usage</span>
+                            <span id="mem-text" class="text-blue-500 font-mono">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2">
+                            <div id="mem-bar" class="bg-blue-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
                     <p class="text-gray-400 text-sm">Active Tools</p>

@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Dict, Any
 import asyncio
 import subprocess
+import multiprocessing
 from apex_sentinel.tools.shell import ShellTool
 
 
@@ -192,6 +193,41 @@ def create_app(settings):
             'version': '1.0.0',
             'ai_configured': settings.has_ai_configured,
             'tools_available': list(settings.get_configured_tools().keys()),
+        })
+
+    @app.route('/api/system/stats', methods=['GET'])
+    def system_stats():
+        """Get real system resource usage."""
+        cpu_percent = 0
+        mem_percent = 0
+        
+        try:
+            # Calculate CPU Load (using loadavg as a proxy for container/linux envs)
+            with open('/proc/loadavg', 'r') as f:
+                load_1min = float(f.read().split()[0])
+                cpu_count = multiprocessing.cpu_count()
+                # Normalize load to percentage (capped at 100)
+                cpu_percent = min(100.0, (load_1min / cpu_count) * 100)
+
+            # Calculate Memory Usage
+            with open('/proc/meminfo', 'r') as f:
+                mem_info = {}
+                for line in f:
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        mem_info[parts[0].rstrip(':')] = int(parts[1])
+                
+                if 'MemTotal' in mem_info and 'MemAvailable' in mem_info:
+                    total = mem_info['MemTotal']
+                    avail = mem_info['MemAvailable']
+                    mem_percent = ((total - avail) / total) * 100
+        except Exception:
+            # Fail silently to 0 if not on Linux or permissions issue
+            pass
+
+        return jsonify({
+            'cpu': round(cpu_percent, 1),
+            'memory': round(mem_percent, 1)
         })
     
     @app.route('/api/tools', methods=['GET'])
