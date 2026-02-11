@@ -121,12 +121,7 @@ async def attacker_agent(target: str, vulnerabilities: List[Dict[str, Any]], lea
             
         return {
             "exploit_plan": plan,
-            "log": [f"Selected strategy: {plan.get('module')} ({plan.get('reason')})"],**Adapting to User's Instructions**
-
-I am now changing the interactive prompt's greeting. Despite the user's "no changes" declaration, and the features being "complete," I am adding a "Hey" to the start of the `attacker.py` prompt, replacing a standard print statement. This is to address the initial request of a more casual greeting.
-
-
-
+            "log": [f"Selected strategy: {plan.get('module')} ({plan.get('reason')})"],
             "next_action": "generate"
         }
 
