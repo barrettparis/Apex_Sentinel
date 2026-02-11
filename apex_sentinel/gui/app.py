@@ -74,7 +74,7 @@ class ApexSentinelGUI:
         self.exec_btn = ttk.Button(action_frame, text="Execute Attack", command=self.execute_attack, state="disabled")
         self.exec_btn.pack(side="left", padx=5)
         
-        self.status_lbl = ttk.Label(action_frame, text="Ready")
+        self.status_lbl = ttk.Label(action_frame, text="Hey! Ready to scan.")
         self.status_lbl.pack(side="right")
 
         # Data Store
