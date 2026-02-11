@@ -1,63 +1,85 @@
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, Text, Boolean
-from sqlalchemy.orm import declarative_base, sessionmaker, relationship
-from datetime import datetime
 import os
+from datetime import datetime
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./apex_sentinel.db")
+try:
+    from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, Text, Boolean
+    from sqlalchemy.orm import declarative_base, sessionmaker, relationship
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    SQLALCHEMY_AVAILABLE = False
+    # Dummy classes to prevent NameError before runtime check
+    Base = object
+    Column = Integer = String = DateTime = ForeignKey = Text = Boolean = lambda *a, **k: None
+    relationship = lambda *a, **k: None
+    declarative_base = lambda: object
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+if SQLALCHEMY_AVAILABLE:
+    DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./apex_sentinel.db")
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base = declarative_base()
+else:
+    Base = object
 
 class User(Base):
-    __tablename__ = "users"
-    id = Column(Integer, primary_key=True, index=True)
-    username = Column(String, unique=True, index=True)
-    hashed_password = Column(String)
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    
-    scans = relationship("Scan", back_populates="user")
+    if SQLALCHEMY_AVAILABLE:
+        __tablename__ = "users"
+        id = Column(Integer, primary_key=True, index=True)
+        username = Column(String, unique=True, index=True)
+        hashed_password = Column(String)
+        is_active = Column(Boolean, default=True)
+        created_at = Column(DateTime, default=datetime.utcnow)
+        
+        scans = relationship("Scan", back_populates="user")
 
 class Target(Base):
-    __tablename__ = "targets"
-    id = Column(Integer, primary_key=True, index=True)
-    ip = Column(String, index=True, nullable=True)
-    domain = Column(String, index=True, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    scans = relationship("Scan", back_populates="target")
+    if SQLALCHEMY_AVAILABLE:
+        __tablename__ = "targets"
+        id = Column(Integer, primary_key=True, index=True)
+        ip = Column(String, index=True, nullable=True)
+        domain = Column(String, index=True, nullable=True)
+        created_at = Column(DateTime, default=datetime.utcnow)
+        scans = relationship("Scan", back_populates="target")
 
 class Scan(Base):
-    __tablename__ = "scans"
-    id = Column(Integer, primary_key=True, index=True)
-    uuid = Column(String, unique=True, index=True)
-    target_id = Column(Integer, ForeignKey("targets.id"))
-    user_id = Column(Integer, ForeignKey("users.id"))
-    status = Column(String, default="pending")
-    created_at = Column(DateTime, default=datetime.utcnow)
-    completed_at = Column(DateTime, nullable=True)
-    
-    user = relationship("User", back_populates="scans")
-    target = relationship("Target", back_populates="scans")
-    findings = relationship("Finding", back_populates="scan")
+    if SQLALCHEMY_AVAILABLE:
+        __tablename__ = "scans"
+        id = Column(Integer, primary_key=True, index=True)
+        uuid = Column(String, unique=True, index=True)
+        target_id = Column(Integer, ForeignKey("targets.id"))
+        user_id = Column(Integer, ForeignKey("users.id"))
+        status = Column(String, default="pending")
+        created_at = Column(DateTime, default=datetime.utcnow)
+        completed_at = Column(DateTime, nullable=True)
+        
+        user = relationship("User", back_populates="scans")
+        target = relationship("Target", back_populates="scans")
+        findings = relationship("Finding", back_populates="scan")
 
 class Finding(Base):
-    __tablename__ = "findings"
-    id = Column(Integer, primary_key=True, index=True)
-    scan_id = Column(Integer, ForeignKey("scans.id"))
-    title = Column(String)
-    severity = Column(String)
-    description = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    
-    scan = relationship("Scan", back_populates="findings")
+    if SQLALCHEMY_AVAILABLE:
+        __tablename__ = "findings"
+        id = Column(Integer, primary_key=True, index=True)
+        scan_id = Column(Integer, ForeignKey("scans.id"))
+        title = Column(String)
+        severity = Column(String)
+        description = Column(Text)
+        created_at = Column(DateTime, default=datetime.utcnow)
+        
+        scan = relationship("Scan", back_populates="findings")
 
 def init_db():
-    Base.metadata.create_all(bind=engine)
+    if SQLALCHEMY_AVAILABLE:
+        Base.metadata.create_all(bind=engine)
+    else:
+        print("⚠️ SQLAlchemy not installed. Database features disabled.")
 
 def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    if SQLALCHEMY_AVAILABLE:
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+    else:
+        yield None
