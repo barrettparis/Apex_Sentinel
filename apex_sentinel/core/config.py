@@ -7,7 +7,7 @@ Real settings for API keys, tools, and penetration testing configuration.
 from pydantic_settings import BaseSettings
 from pydantic import ConfigDict
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List, Dict
 
 
 class Settings(BaseSettings):
@@ -57,6 +57,15 @@ class Settings(BaseSettings):
     ollama_enabled: bool = False
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3"
+    
+    # Gemini Configuration
+    gemini_api_key: Optional[str] = None
+    gemini_safety_settings: List[Dict[str, str]] = [
+        {'category': 'HARM_CATEGORY_HARASSMENT', 'threshold': 'BLOCK_NONE'},
+        {'category': 'HARM_CATEGORY_HATE_SPEECH', 'threshold': 'BLOCK_NONE'},
+        {'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'threshold': 'BLOCK_NONE'},
+        {'category': 'HARM_CATEGORY_DANGEROUS_CONTENT', 'threshold': 'BLOCK_NONE'},
+    ]
     
     # =========================================================================
     # SECURITY TOOL CONFIGURATION
@@ -121,7 +130,12 @@ class Settings(BaseSettings):
     @property
     def has_ai_configured(self) -> bool:
         """Check if AI API is configured."""
-        return bool(self.claude_api_key or self.openrouter_api_key or self.ollama_enabled)
+        return bool(
+            self.claude_api_key or 
+            self.openrouter_api_key or 
+            self.ollama_enabled or 
+            self.gemini_api_key
+        )
     
     @property
     def has_nmap(self) -> bool:
