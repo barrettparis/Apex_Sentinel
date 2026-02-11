@@ -98,7 +98,8 @@ class ApexSentinelGUI:
             results = loop.run_until_complete(scanner_agent(target))
             self.root.after(0, lambda: self._on_scan_complete(results))
         except Exception as e:
-            self.root.after(0, lambda: self._on_scan_error(str(e)))
+            error_msg = str(e)
+            self.root.after(0, lambda: self._on_scan_error(error_msg))
         finally:
             loop.close()
 
