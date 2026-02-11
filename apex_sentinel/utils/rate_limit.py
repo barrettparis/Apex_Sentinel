@@ -26,4 +26,11 @@ class RateLimiter:
             else:
                 self._tokens -= 1
 
+    async def __aenter__(self):
+        await self.acquire()
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        pass
+
 global_rate_limiter = RateLimiter()

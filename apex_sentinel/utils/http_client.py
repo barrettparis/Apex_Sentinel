@@ -1,5 +1,5 @@
 import aiohttp
-from typing import Optional
+from typing import Optional, Any
 
 class HTTPClient:
     _session: Optional[aiohttp.ClientSession] = None
@@ -17,3 +17,13 @@ class HTTPClient:
         if cls._session:
             await cls._session.close()
             cls._session = None
+
+    @classmethod
+    async def fetch(cls, url: str, method: str = "GET", **kwargs) -> Any:
+        """Helper to perform a request and return parsed data (JSON or text)."""
+        session = await cls.get_session()
+        async with session.request(method, url, **kwargs) as response:
+            response.raise_for_status()
+            if "application/json" in response.headers.get("Content-Type", ""):
+                return await response.json()
+            return await response.text()

@@ -4,7 +4,7 @@ import asyncio
 import functools
 from docker.errors import DockerException, APIError
 from docker.types import IPAMConfig, IPAMPool
-from typing import Any, List
+from typing import Any, List, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +142,19 @@ class DockerSandboxManager:
             return container
         except APIError as e:
             logger.error(f"Failed to spawn attacker: {e}")
+            raise
+
+    async def execute_command(self, container_name: str, command: str) -> Tuple[int, str]:
+        """Execute command in a container and return (exit_code, output)"""
+        try:
+            container = await self._run_blocking(self.client.containers.get, container_name)
+            logger.info(f"Executing in {container_name}: {command}")
+            
+            exec_result = await self._run_blocking(container.exec_run, command)
+            output = exec_result.output.decode('utf-8') if exec_result.output else ""
+            return exec_result.exit_code, output
+        except Exception as e:
+            logger.error(f"Command execution failed: {e}")
             raise
 
     async def cleanup(self):
