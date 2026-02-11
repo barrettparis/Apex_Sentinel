@@ -4160,11 +4160,11 @@
             <div class="modal-body">
                 <div class="form-group">
                     <label class="form-label">AI Provider</label>
-                    <select class="form-select" id="ai-provider-select">
+                    <select class="form-select" id="ai-provider-select" onchange="handleProviderChange()">
                         <option value="openai">OpenAI (GPT-4)</option>
                         <option value="anthropic">Anthropic (Claude 3)</option>
                         <option value="openrouter">OpenRouter</option>
-                        <option value="local">Local LLM (Ollama)</option>
+                        <option value="ollama">Local LLM (Ollama)</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -4630,6 +4630,20 @@
             if (modal.classList.contains('show')) {
                 // Re-initialize icons inside modal if needed, though lucide usually handles it if called globally
                 if (typeof lucide !== 'undefined') lucide.createIcons();
+                handleProviderChange(); // Ensure UI state is correct
+            }
+        }
+
+        function handleProviderChange() {
+            const provider = document.getElementById('ai-provider-select').value;
+            const apiKeyInput = document.getElementById('ai-api-key');
+            
+            if (provider === 'ollama') {
+                apiKeyInput.disabled = true;
+                apiKeyInput.placeholder = "Not required for Ollama";
+            } else {
+                apiKeyInput.disabled = false;
+                apiKeyInput.placeholder = "sk-...";
             }
         }
 
