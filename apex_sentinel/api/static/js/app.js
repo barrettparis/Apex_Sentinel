@@ -1,0 +1,144 @@
+// State
+let currentCwd = '/app';
+const input = document.getElementById('cmd-input');
+const output = document.getElementById('terminal-output');
+const historyDiv = document.getElementById('history');
+const promptCwd = document.getElementById('prompt-cwd');
+
+// Initialization
+document.addEventListener('DOMContentLoaded', () => {
+    loadSettings();
+    
+    // Focus terminal input if on terminal tab
+    if (!document.getElementById('terminal-tab').classList.contains('hidden')) {
+        input.focus();
+    }
+});
+
+// Tab Switching Logic
+function switchTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    
+    // Show selected tab
+    const selectedTab = document.getElementById(tabName + '-tab');
+    if (selectedTab) {
+        selectedTab.classList.remove('hidden');
+    }
+
+    // Update Sidebar Active State
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('active-nav');
+        if (btn.getAttribute('onclick').includes(tabName)) {
+            btn.classList.add('active-nav');
+        }
+    });
+
+    // Special handling for terminal
+    if (tabName === 'terminal') {
+        setTimeout(() => {
+            input.focus();
+            output.scrollTop = output.scrollHeight;
+        }, 50);
+    }
+}
+
+// Terminal Logic
+input.addEventListener('keydown', async function(e) {
+    if (e.key === 'Enter') {
+        const cmd = this.value;
+        if (!cmd.trim()) return;
+        
+        // Add command to history
+        addToHistory(cmd, true);
+        this.value = '';
+        
+        // Scroll to bottom
+        output.scrollTop = output.scrollHeight;
+
+        try {
+            const response = await axios.post('/api/terminal', { command: cmd });
+            const result = response.data;
+            
+            if (result.stdout) addToHistory(result.stdout, false, 'text-gray-300');
+            if (result.stderr) addToHistory(result.stderr, false, 'text-red-400');
+            if (result.error) addToHistory(result.error, false, 'text-red-500 font-bold');
+            
+            // Update CWD
+            if (result.cwd) {
+                currentCwd = result.cwd;
+                const displayPath = result.cwd.split('/').pop() || '/';
+                promptCwd.textContent = `${displayPath} $`;
+            }
+        } catch (error) {
+            addToHistory(`Error: ${error.message}`, false, 'text-red-500');
+        }
+        
+        output.scrollTop = output.scrollHeight;
+    }
+});
+
+function addToHistory(text, isCommand, colorClass = 'text-gray-300') {
+    const div = document.createElement('div');
+    if (isCommand) {
+        div.className = 'mt-2 text-white font-bold';
+        div.innerHTML = `<span class="text-green-500 mr-2">${promptCwd.textContent}</span>${text}`;
+    } else {
+        div.className = `whitespace-pre-wrap ${colorClass}`;
+        div.textContent = text;
+    }
+    historyDiv.appendChild(div);
+}
+
+function insertCmd(cmd) {
+    input.value = cmd;
+    input.focus();
+}
+
+// Settings Logic
+async function loadSettings() {
+    try {
+        const response = await axios.get('/api/settings');
+        const data = response.data;
+        
+        // Update Status Cards
+        const aiStatus = document.getElementById('ai-status');
+        if (aiStatus) aiStatus.textContent = data.ai.claude_configured ? '✅' : '❌';
+        
+        const nmapStatus = document.getElementById('nmap-status');
+        if (nmapStatus) nmapStatus.textContent = data.tools.nmap_available ? '✅' : '❌';
+        
+        // Update Tools Count
+        const toolsResponse = await axios.get('/api/tools');
+        const toolsCount = document.getElementById('tools-count');
+        if (toolsCount) toolsCount.textContent = Object.keys(toolsResponse.data.available).length;
+
+        // Update Settings Inputs
+        const nmapCheckbox = document.getElementById('nmap-enabled');
+        if (nmapCheckbox) nmapCheckbox.checked = data.tools.nmap_enabled;
+
+    } catch (error) {
+        console.error('Error loading settings:', error);
+    }
+}
+
+async function saveAISettings() {
+    const key = document.getElementById('claude-key').value;
+    if (!key) { alert('Enter API key'); return; }
+    try {
+        await axios.post('/api/settings/ai', { claude_api_key: key });
+        alert('Settings Saved!');
+        loadSettings();
+        document.getElementById('claude-key').value = ''; // Clear for security
+    } catch (error) { alert('Error: ' + error.message); }
+}
+
+async function saveToolSettings() {
+    try {
+        await axios.post('/api/settings/tools', {
+            nmap_enabled: document.getElementById('nmap-enabled').checked
+        });
+        alert('Settings Saved!');
+        loadSettings();
+    } catch (error) { alert('Error: ' + error.message); }
+}

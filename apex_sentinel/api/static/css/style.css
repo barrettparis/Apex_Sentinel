@@ -1,0 +1,33 @@
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+
+/* Terminal Cursor Effect */
+.terminal-cursor::after { 
+    content: "▋"; 
+    animation: blink 1s step-start infinite; 
+}
+
+@keyframes blink { 
+    50% { opacity: 0; } 
+}
+
+/* Active Navigation State */
+.active-nav {
+    background-color: #1f2937; /* bg-gray-800 */
+    border-right: 2px solid #ef4444; /* red-500 */
+    color: white;
+}
+
+/* Custom Scrollbar for Terminal */
+#terminal-output::-webkit-scrollbar {
+    width: 8px;
+}
+#terminal-output::-webkit-scrollbar-track {
+    background: #000; 
+}
+#terminal-output::-webkit-scrollbar-thumb {
+    background: #374151; 
+    border-radius: 4px;
+}
+#terminal-output::-webkit-scrollbar-thumb:hover {
+    background: #4b5563; 
+}

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apex Sentinel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="bg-gray-900 text-white h-screen flex overflow-hidden">
+    
+    <!-- Sidebar -->
+    <aside class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col">
+        <div class="p-4 border-b border-gray-700">
+            <h1 class="text-xl font-bold text-red-500 flex items-center gap-2">
+                <span>⚔️</span> Apex Sentinel
+            </h1>
+        </div>
+        
+        <nav class="flex-1 overflow-y-auto py-4">
+            <div class="px-4 mb-2 text-xs text-gray-500 uppercase font-semibold">Main</div>
+            <button onclick="switchTab('dashboard')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors active-nav">
+                Dashboard
+            </button>
+            <button onclick="switchTab('terminal')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Terminal
+            </button>
+
+            <div class="px-4 mt-6 mb-2 text-xs text-gray-500 uppercase font-semibold">Tools</div>
+            <button onclick="switchTab('nmap')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Nmap Scanner
+            </button>
+            <button onclick="switchTab('nuclei')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Nuclei Vulnerability
+            </button>
+            <button onclick="switchTab('metasploit')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Metasploit
+            </button>
+
+            <div class="px-4 mt-6 mb-2 text-xs text-gray-500 uppercase font-semibold">System</div>
+            <button onclick="switchTab('settings')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Settings
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-gray-700">
+            <div class="flex items-center gap-2 text-sm text-gray-400">
+                <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                Connected
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col overflow-hidden relative">
+        
+        <!-- Dashboard Tab -->
+        <div id="dashboard-tab" class="tab-content h-full overflow-y-auto p-8">
+            <h2 class="text-3xl font-bold mb-6">System Overview</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div onclick="switchTab('settings')" class="bg-gray-800 p-6 rounded-lg border border-gray-700 cursor-pointer hover:border-red-500 transition-colors">
+                    <p class="text-gray-400 text-sm">AI Engine</p>
+                    <p id="ai-status" class="text-3xl font-bold text-red-500 mt-2">❌</p>
+                    <p class="text-xs text-gray-500 mt-2">Click to configure</p>
+                </div>
+                <div onclick="switchTab('nmap')" class="bg-gray-800 p-6 rounded-lg border border-gray-700 cursor-pointer hover:border-blue-500 transition-colors">
+                    <p class="text-gray-400 text-sm">Nmap Status</p>
+                    <p id="nmap-status" class="text-3xl font-bold text-red-500 mt-2">❌</p>
+                    <p class="text-xs text-gray-500 mt-2">Click to scan</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                    <p class="text-gray-400 text-sm">System Health</p>
+                    <p class="text-3xl font-bold text-green-500 mt-2">Healthy</p>
+                    <p class="text-xs text-gray-500 mt-2">All services running</p>
+                </div>
+                <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                    <p class="text-gray-400 text-sm">Active Tools</p>
+                    <p id="tools-count" class="text-3xl font-bold text-blue-500 mt-2">0</p>
+                    <p class="text-xs text-gray-500 mt-2">Available modules</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Terminal Tab -->
+        <div id="terminal-tab" class="tab-content h-full flex flex-col hidden">
+            <div class="bg-gray-800 p-2 border-b border-gray-700 flex justify-between items-center">
+                <div class="text-sm font-mono text-gray-400 px-2">root@apex-sentinel:~</div>
+                <div class="flex gap-2">
+                    <button onclick="insertCmd('clear')" class="text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded">Clear</button>
+                </div>
+            </div>
+            
+            <div class="flex-1 bg-black p-4 font-mono text-sm overflow-y-auto" id="terminal-output" onclick="document.getElementById('cmd-input').focus()">
+                <div class="text-green-500 mb-2">Apex Sentinel Shell v1.0.0 initialized...</div>
+                <div class="text-gray-500 mb-4">Type commands directly.</div>
+                <div id="history"></div>
+            </div>
+            
+            <div class="bg-gray-800 p-2 border-t border-gray-700 flex items-center">
+                <span id="prompt-cwd" class="text-green-500 font-mono mr-2">/app $</span>
+                <input type="text" id="cmd-input" class="flex-1 bg-transparent border-none text-white font-mono focus:ring-0 focus:outline-none" autocomplete="off" spellcheck="false">
+            </div>
+        </div>
+
+        <!-- Settings Tab -->
+        <div id="settings-tab" class="tab-content h-full overflow-y-auto p-8 hidden">
+            <h2 class="text-3xl font-bold mb-6">Configuration</h2>
+            <div class="max-w-2xl space-y-6">
+                <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                    <h3 class="text-xl font-bold mb-4 text-red-400">AI Integration</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-1">Claude API Key</label>
+                            <input type="password" id="claude-key" class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:border-red-500 focus:outline-none">
+                        </div>
+                        <button onclick="saveAISettings()" class="px-6 py-2 bg-red-600 hover:bg-red-700 rounded font-bold transition-colors">Save API Key</button>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 p-6 rounded-lg border border-gray-700">
+                    <h3 class="text-xl font-bold mb-4 text-blue-400">Tool Management</h3>
+                    <div class="space-y-3">
+                        <label class="flex items-center p-3 bg-gray-900 rounded border border-gray-700">
+                            <input type="checkbox" id="nmap-enabled" class="mr-3 w-4 h-4 text-blue-600 rounded focus:ring-0">
+                            <span>Enable Nmap Scanner</span>
+                        </label>
+                        <button onclick="saveToolSettings()" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded font-bold transition-colors">Save Configuration</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Placeholder Tabs for Tools -->
+        <div id="nmap-tab" class="tab-content h-full p-8 hidden">
+            <h2 class="text-3xl font-bold mb-4">Nmap Scanner</h2>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 max-w-2xl">
+                <p class="text-gray-400 mb-4">Run network scans directly from the terminal or use this interface (Coming Soon).</p>
+                <button onclick="switchTab('terminal'); insertCmd('nmap --help')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded">Go to Terminal</button>
+            </div>
+        </div>
+
+        <div id="nuclei-tab" class="tab-content h-full p-8 hidden">
+            <h2 class="text-3xl font-bold mb-4">Nuclei Scanner</h2>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 max-w-2xl">
+                <p class="text-gray-400 mb-4">Template-based vulnerability scanner.</p>
+                <button onclick="switchTab('terminal'); insertCmd('nuclei -h')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded">Go to Terminal</button>
+            </div>
+        </div>
+
+        <div id="metasploit-tab" class="tab-content h-full p-8 hidden">
+            <h2 class="text-3xl font-bold mb-4">Metasploit Framework</h2>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 max-w-2xl">
+                <p class="text-gray-400 mb-4">Exploitation framework integration.</p>
+                <button onclick="switchTab('terminal'); insertCmd('msfconsole')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded">Go to Terminal</button>
+            </div>
+        </div>
+
+    </main>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
