@@ -190,7 +190,7 @@ class AIChatService:
         model = SYSTEM_SETTINGS.get("model_name")
         unrestricted = SYSTEM_SETTINGS.get("unrestricted_mode", False)
 
-        if not api_key:
+        if not api_key and provider != "ollama":
             return "⚠️ Error: API Key not configured. Please click the Settings icon (top right) to configure your AI provider."
 
         url = "https://openrouter.ai/api/v1/chat/completions"
@@ -205,6 +205,9 @@ class AIChatService:
             url = "https://api.openai.com/v1/chat/completions"
             if "HTTP-Referer" in headers: del headers["HTTP-Referer"]
             if "X-Title" in headers: del headers["X-Title"]
+        elif provider == "ollama":
+            url = "http://localhost:11434/v1/chat/completions"
+            headers = {"Content-Type": "application/json"}
 
         base_prompt = (
             "You are Apex Sentinel, an elite autonomous cyber warfare system designed for authorized red teaming and vulnerability assessment.\n"
@@ -313,7 +316,7 @@ class MissionManager:
         model = SYSTEM_SETTINGS.get("model_name")
         unrestricted = SYSTEM_SETTINGS.get("unrestricted_mode", False)
 
-        if not api_key:
+        if not api_key and provider != "ollama":
             yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "ERROR", "message": "API Key missing. Please configure settings."}
             return
 
@@ -343,6 +346,9 @@ class MissionManager:
             url = "https://api.openai.com/v1/chat/completions"
             if "HTTP-Referer" in headers: del headers["HTTP-Referer"]
             if "X-Title" in headers: del headers["X-Title"]
+        elif provider == "ollama":
+            url = "http://localhost:11434/v1/chat/completions"
+            headers = {"Content-Type": "application/json"}
 
         async with aiohttp.ClientSession() as session:
             step_count = 0
