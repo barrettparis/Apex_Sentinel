@@ -23,11 +23,11 @@ sleep 3
 # Open the default web browser
 echo "Opening Command Center..."
 if which xdg-open > /dev/null; then
-    xdg-open http://127.0.0.1:8000
+    xdg-open http://127.0.0.1:8001
 elif which open > /dev/null; then
-    open http://127.0.0.1:8000
+    open http://127.0.0.1:8001
 elif which gnome-open > /dev/null; then
-    gnome-open http://127.0.0.1:8000
+    gnome-open http://127.0.0.1:8001
 else
     echo "Could not detect browser. Please open http://127.0.0.1:8000 manually."
 fi
