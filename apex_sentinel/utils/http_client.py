@@ -1,5 +1,6 @@
 import aiohttp
 from typing import Optional, Any
+from apex_sentinel.utils.retry import retry_with_backoff
 
 class HTTPClient:
     _session: Optional[aiohttp.ClientSession] = None
@@ -19,6 +20,7 @@ class HTTPClient:
             cls._session = None
 
     @classmethod
+    @retry_with_backoff(retries=3, backoff_in_seconds=0.5)
     async def fetch(cls, url: str, method: str = "GET", **kwargs) -> Any:
         """Helper to perform a request and return parsed data (JSON or text)."""
         session = await cls.get_session()
@@ -27,3 +29,19 @@ class HTTPClient:
             if "application/json" in response.headers.get("Content-Type", ""):
                 return await response.json()
             return await response.text()
+
+    @classmethod
+    async def get(cls, url: str, **kwargs) -> Any:
+        return await cls.fetch(url, method="GET", **kwargs)
+
+    @classmethod
+    async def post(cls, url: str, **kwargs) -> Any:
+        return await cls.fetch(url, method="POST", **kwargs)
+
+    @classmethod
+    async def put(cls, url: str, **kwargs) -> Any:
+        return await cls.fetch(url, method="PUT", **kwargs)
+
+    @classmethod
+    async def delete(cls, url: str, **kwargs) -> Any:
+        return await cls.fetch(url, method="DELETE", **kwargs)

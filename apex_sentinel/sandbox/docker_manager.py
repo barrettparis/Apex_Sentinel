@@ -2,6 +2,9 @@ import logging
 import docker
 import asyncio
 import functools
+import tarfile
+import io
+import os
 from docker.errors import DockerException, APIError
 from docker.types import IPAMConfig, IPAMPool
 from typing import Any, List, Tuple
@@ -58,6 +61,14 @@ class DockerSandboxManager:
             logger.error(f"Failed to create network: {e}")
             raise
 
+    async def _ensure_image(self, image: str):
+        """Ensure Docker image exists locally"""
+        try:
+            await self._run_blocking(self.client.images.get, image)
+        except docker.errors.ImageNotFound:
+            logger.info(f"Pulling image {image}...")
+            await self._run_blocking(self.client.images.pull, image)
+
     async def spawn_vulnerable_target(self, vuln_type: str = "web") -> Any:
         """
         Spawn a vulnerable container for testing
@@ -74,11 +85,7 @@ class DockerSandboxManager:
             logger.info(f"Spawning vulnerable target: {name} ({image})")
             
             # Check if image exists locally, pull if not
-            try:
-                await self._run_blocking(self.client.images.get, image)
-            except docker.errors.ImageNotFound:
-                logger.info(f"Pulling image {image}...")
-                await self._run_blocking(self.client.images.pull, image)
+            await self._ensure_image(image)
 
             # Remove existing container if present
             try:
@@ -117,11 +124,7 @@ class DockerSandboxManager:
         try:
             logger.info(f"Spawning attacker container: {name}")
             
-            try:
-                await self._run_blocking(self.client.images.get, image)
-            except docker.errors.ImageNotFound:
-                logger.info(f"Pulling image {image}...")
-                await self._run_blocking(self.client.images.pull, image)
+            await self._ensure_image(image)
 
             try:
                 old = await self._run_blocking(self.client.containers.get, name)
@@ -142,6 +145,28 @@ class DockerSandboxManager:
             return container
         except APIError as e:
             logger.error(f"Failed to spawn attacker: {e}")
+            raise
+
+    async def copy_to_container(self, container_name: str, src_content: bytes, dest_path: str):
+        """Copy bytes content to a file inside the container"""
+        try:
+            container = await self._run_blocking(self.client.containers.get, container_name)
+            
+            # Create tar archive in memory
+            tar_stream = io.BytesIO()
+            with tarfile.open(fileobj=tar_stream, mode='w') as tar:
+                tar_info = tarfile.TarInfo(name=os.path.basename(dest_path))
+                tar_info.size = len(src_content)
+                tar.addfile(tar_info, io.BytesIO(src_content))
+            
+            tar_stream.seek(0)
+            
+            # Docker API expects a tar archive
+            dir_path = os.path.dirname(dest_path)
+            await self._run_blocking(container.put_archive, dir_path, tar_stream)
+            logger.info(f"Copied file to {container_name}:{dest_path}")
+        except Exception as e:
+            logger.error(f"Failed to copy file to container: {e}")
             raise
 
     async def execute_command(self, container_name: str, command: str) -> Tuple[int, str]:
