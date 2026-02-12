@@ -7,12 +7,14 @@ from flask_cors import CORS
 from pathlib import Path
 import json
 from datetime import datetime
-from typing import Dict, Any
+from typing import Dict, Any, List
 import asyncio
 import subprocess
 import multiprocessing
 import requests
 import uuid
+import threading
+import os
 from apex_sentinel.tools.shell import ShellTool
 
 
@@ -57,6 +59,45 @@ SCAN_HISTORY = []
 VULNERABILITIES = []
 REPORTS = []
 
+# ====================================================================
+# PERSISTENCE LAYER
+# ====================================================================
+
+DATA_DIR = Path(__file__).resolve().parent.parent / 'data'
+
+def ensure_data_dir():
+    if not DATA_DIR.exists():
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+def save_data():
+    """Save in-memory lists to JSON files."""
+    ensure_data_dir()
+    try:
+        (DATA_DIR / 'scans.json').write_text(json.dumps(SCAN_HISTORY, indent=2))
+        (DATA_DIR / 'vulns.json').write_text(json.dumps(VULNERABILITIES, indent=2))
+        (DATA_DIR / 'reports.json').write_text(json.dumps(REPORTS, indent=2))
+    except Exception as e:
+        print(f"Error saving data: {e}")
+
+def load_data():
+    """Load data from JSON files into memory."""
+    global SCAN_HISTORY, VULNERABILITIES, REPORTS
+    ensure_data_dir()
+    try:
+        if (DATA_DIR / 'scans.json').exists():
+            content = (DATA_DIR / 'scans.json').read_text()
+            if content.strip(): SCAN_HISTORY[:] = json.loads(content)
+            
+        if (DATA_DIR / 'vulns.json').exists():
+            content = (DATA_DIR / 'vulns.json').read_text()
+            if content.strip(): VULNERABILITIES[:] = json.loads(content)
+            
+        if (DATA_DIR / 'reports.json').exists():
+            content = (DATA_DIR / 'reports.json').read_text()
+            if content.strip(): REPORTS[:] = json.loads(content)
+    except Exception as e:
+        print(f"Error loading data: {e}")
+
 
 def generate_ai_command(prompt: str, api_key: str) -> str:
     """Convert natural language to shell command using Claude."""
@@ -95,6 +136,155 @@ def generate_ai_command(prompt: str, api_key: str) -> str:
     except Exception as e:
         return f"echo 'AI Connection Failed: {str(e)}'"
 
+# ====================================================================
+# AI ORCHESTRATION LOGIC
+# ====================================================================
+
+class AutonomousMission:
+    """
+    The AI 'Brain' that orchestrates the attack flow.
+    Delegates tasks between Recon, Analysis, and Execution phases.
+    """
+    def __init__(self, target, settings, shell_tool):
+        self.target = target
+        self.settings = settings
+        self.shell_tool = shell_tool
+        self.mission_id = str(uuid.uuid4())[:8]
+        
+    async def run(self):
+        """Execute the full mission lifecycle."""
+        print(f"[*] Starting Mission {self.mission_id} against {self.target}")
+        
+        # PHASE 1: RECONNAISSANCE (Delegated to Nmap)
+        scan_output = await self._phase_recon()
+        
+        # PHASE 2: STRATEGIC ANALYSIS (Delegated to AI)
+        attack_plan = self._phase_analyze(scan_output)
+        
+        # PHASE 3: EXECUTION (Delegated to Shell/Tools)
+        if attack_plan:
+            await self._phase_execute(attack_plan)
+        
+        # PHASE 4: REPORTING
+        self._phase_report()
+        
+        save_data() # Persist all changes
+        print(f"[*] Mission {self.mission_id} Completed")
+
+    async def _phase_recon(self):
+        """Run Nmap and record results."""
+        # Use nmap path from settings or default to nmap
+        nmap_cmd = self.settings.nmap_path if self.settings.nmap_path else 'nmap'
+        cmd = f"{nmap_cmd} -sV -T4 --open {self.target}"
+        
+        # Execute via shell tool
+        result = await self.shell_tool.execute(cmd)
+        output = result.get('stdout', '') + result.get('stderr', '')
+        
+        # Record Scan
+        scan_entry = {
+            'id': str(uuid.uuid4())[:8],
+            'tool': 'nmap (auto)',
+            'target': self.target,
+            'status': 'Completed' if not result.get('error') else 'Failed',
+            'output': output,
+            'timestamp': datetime.now().isoformat()
+        }
+        SCAN_HISTORY.append(scan_entry)
+        return output
+
+    def _phase_analyze(self, scan_output):
+        """Ask AI to analyze open ports and suggest next steps."""
+        if not self.settings.claude_api_key:
+            return []
+
+        prompt = (
+            f"Target: {self.target}\n"
+            f"Scan Results:\n{scan_output}\n\n"
+            "Analyze these results. Identify potential vulnerabilities.\n"
+            "Then, generate a JSON list of up to 3 specific shell commands to verify these vulnerabilities.\n"
+            "Format: JSON ONLY. List of strings. Example: [\"curl -I http://target\", \"nc -zv target 22\"]\n"
+            "Do not include explanations. Do not include markdown formatting."
+        )
+        
+        try:
+            # We use a direct request here instead of generate_ai_command because the system prompt differs
+            headers = {
+                "x-api-key": self.settings.claude_api_key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json"
+            }
+            
+            payload = {
+                "model": "claude-3-haiku-20240307",
+                "max_tokens": 500,
+                "system": "You are a security automation engine. Output valid JSON only.",
+                "messages": [{"role": "user", "content": prompt}]
+            }
+            
+            response = requests.post(
+                "https://api.anthropic.com/v1/messages", 
+                headers=headers, 
+                json=payload,
+                timeout=20
+            )
+            
+            if response.status_code == 200:
+                content = response.json()['content'][0]['text'].strip()
+                # Attempt to extract JSON list if wrapped in text
+                start = content.find('[')
+                end = content.rfind(']') + 1
+                if start != -1 and end != -1:
+                    return json.loads(content[start:end])
+            return []
+        except Exception as e:
+            print(f"AI Analysis failed: {e}")
+            return []
+
+    async def _phase_execute(self, commands):
+        """Execute the AI-suggested commands."""
+        for cmd in commands:
+            # Safety check
+            if "rm " in cmd or "mkfs" in cmd or "dd " in cmd: continue
+            
+            # Replace placeholders if AI left them (basic check)
+            cmd = cmd.replace("target", self.target)
+            
+            result = await self.shell_tool.execute(cmd)
+            output = result.get('stdout', '')
+            
+            # Log as a 'Probe' scan
+            SCAN_HISTORY.append({
+                'id': str(uuid.uuid4())[:8],
+                'tool': 'ai_probe',
+                'target': self.target,
+                'status': 'Completed',
+                'output': f"CMD: {cmd}\n\n{output}\n\nSTDERR: {result.get('stderr', '')}",
+                'timestamp': datetime.now().isoformat()
+            })
+            
+            # Simple heuristic: If output contains specific keywords, flag vuln
+            lower_out = output.lower()
+            if '200 ok' in lower_out or 'vulnerable' in lower_out or 'root:' in lower_out or 'admin' in lower_out:
+                VULNERABILITIES.append({
+                    'id': str(uuid.uuid4())[:8],
+                    'title': f"AI Detected Anomaly via {cmd.split()[0]}",
+                    'severity': 'HIGH',
+                    'target': self.target,
+                    'description': f"Command '{cmd}' returned suspicious output indicating potential vulnerability.",
+                    'timestamp': datetime.now().isoformat()
+                })
+
+    def _phase_report(self):
+        """Generate a mission summary."""
+        REPORTS.append({
+            'id': self.mission_id,
+            'title': f'Autonomous Mission Report - {self.target}',
+            'timestamp': datetime.now().isoformat(),
+            'content': f"Mission {self.mission_id} completed. Analyzed {self.target}. See Vulnerabilities tab for details.",
+            'type': 'Mission'
+        })
+
 
 def create_app(settings):
     """Create Flask app with real endpoints."""
@@ -105,6 +295,9 @@ def create_app(settings):
     
     # Initialize Shell Tool globally for the app context
     shell_tool = ShellTool()
+    
+    # Load persisted data
+    load_data()
     
     # ====================================================================
     # SETTINGS ENDPOINTS
@@ -262,6 +455,7 @@ def create_app(settings):
         }
         
         REPORTS.append(report)
+        save_data()
         return jsonify(report)
     
     # ====================================================================
@@ -364,6 +558,7 @@ def create_app(settings):
                             'timestamp': timestamp
                         })
             
+            save_data()
             return jsonify({
                 'success': success,
                 'tool': 'nmap',
@@ -388,7 +583,7 @@ def create_app(settings):
     
     @app.route('/api/scan/ai', methods=['POST'])
     def ai_scan():
-        """Run AI-powered vulnerability scan."""
+        """Run AI-powered Autonomous Mission."""
         data = request.get_json()
         target = data.get('target')
         
@@ -402,12 +597,24 @@ def create_app(settings):
                 'tool': 'ai_scanner'
             })
         
+        # Start Mission in Background Thread
+        def run_async_mission():
+            # Create new event loop for this thread
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            mission = AutonomousMission(target, settings, shell_tool)
+            loop.run_until_complete(mission.run())
+            loop.close()
+
+        thread = threading.Thread(target=run_async_mission)
+        thread.start()
+        
         return jsonify({
             'success': True,
             'tool': 'ai_scanner',
             'target': target,
-            'status': 'ready',
-            'message': 'AI scanner initialized. API key is configured.',
+            'status': 'started',
+            'message': 'Autonomous Mission Started. Check Dashboard for updates.',
             'timestamp': datetime.now().isoformat()
         })
     

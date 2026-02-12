@@ -324,23 +324,38 @@ async function runScan() {
     const targetInput = document.getElementById('scan-target');
     const target = targetInput ? targetInput.value : '';
     
+    // Check for Autonomous Mode
+    const autoMode = document.getElementById('auto-mode-checkbox');
+    const isAuto = autoMode ? autoMode.checked : false;
+    
     if (!target) { alert('Please enter a target IP/Domain'); return; }
     
     const btn = document.getElementById('btn-start-scan');
     const originalText = btn.textContent;
-    btn.textContent = 'Scanning...';
+    btn.textContent = isAuto ? 'Initializing Mission...' : 'Scanning...';
     btn.disabled = true;
     
     try {
         // Switch to results tab immediately to show we are working
         switchTab('scan-results');
         
-        const response = await axios.post('/api/scan/nmap', { target: target });
+        // Determine Endpoint
+        const endpoint = isAuto ? '/api/scan/ai' : '/api/scan/nmap';
+        
+        const response = await axios.post(endpoint, { target: target });
         const data = response.data;
         
         if (data.success) {
-            showSaveToast('Scan Completed');
-            loadScanResults(); // Refresh table
+            if (isAuto) {
+                showSaveToast('Mission Started (Background)');
+                // Poll for updates
+                setTimeout(loadScanResults, 2000);
+                setTimeout(loadVulnerabilities, 5000);
+                setTimeout(loadDashboardData, 5000);
+            } else {
+                showSaveToast('Scan Completed');
+                loadScanResults(); // Refresh table
+            }
         } else {
             alert('Scan Failed: ' + (data.error || 'Unknown error'));
         }
