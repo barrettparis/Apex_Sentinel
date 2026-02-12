@@ -8,6 +8,7 @@ const promptCwd = document.getElementById('prompt-cwd');
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
     loadSettings();
+    setupAutosave();
     
     // Focus terminal input if on terminal tab
     if (!document.getElementById('terminal-tab').classList.contains('hidden')) {
@@ -129,25 +130,65 @@ async function loadSettings() {
     }
 }
 
-async function saveAISettings() {
+async function saveAISettings(silent = false) {
     const key = document.getElementById('claude-key').value;
-    if (!key) { alert('Enter API key'); return; }
+    if (!key) { 
+        if (!silent) alert('Enter API key'); 
+        return; 
+    }
     try {
         await axios.post('/api/settings/ai', { claude_api_key: key });
-        alert('Settings Saved!');
+        if (!silent) alert('Settings Saved!');
+        else showSaveToast('AI Settings Saved');
+        
         loadSettings();
         document.getElementById('claude-key').value = ''; // Clear for security
-    } catch (error) { alert('Error: ' + error.message); }
+    } catch (error) { 
+        if (!silent) alert('Error: ' + error.message); 
+    }
 }
 
-async function saveToolSettings() {
+async function saveToolSettings(silent = false) {
     try {
         await axios.post('/api/settings/tools', {
             nmap_enabled: document.getElementById('nmap-enabled').checked
         });
-        alert('Settings Saved!');
+        if (!silent) alert('Settings Saved!');
+        else showSaveToast('Tool Settings Saved');
+        
         loadSettings();
-    } catch (error) { alert('Error: ' + error.message); }
+    } catch (error) { 
+        if (!silent) alert('Error: ' + error.message); 
+    }
+}
+
+function setupAutosave() {
+    // Autosave Nmap toggle on change
+    const nmapCheckbox = document.getElementById('nmap-enabled');
+    if (nmapCheckbox) {
+        nmapCheckbox.addEventListener('change', () => saveToolSettings(true));
+    }
+
+    // Autosave API Key on blur (focus lost)
+    const claudeKey = document.getElementById('claude-key');
+    if (claudeKey) {
+        claudeKey.addEventListener('blur', () => {
+            if (claudeKey.value.trim()) saveAISettings(true);
+        });
+    }
+}
+
+function showSaveToast(message) {
+    const toast = document.createElement('div');
+    toast.className = 'fixed bottom-5 right-5 bg-green-600 text-white px-4 py-2 rounded shadow-lg transition-opacity duration-500 z-50';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    // Fade out and remove
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 500);
+    }, 2000);
 }
 
 // System Stats Polling
