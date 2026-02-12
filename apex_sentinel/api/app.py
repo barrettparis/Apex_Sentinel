@@ -136,6 +136,25 @@ def generate_ai_command(prompt: str, api_key: str) -> str:
     except Exception as e:
         return f"echo 'AI Connection Failed: {str(e)}'"
 
+def parse_nmap_output(target, output, timestamp):
+    """Helper to extract vulns from nmap output."""
+    new_vulns = []
+    for line in output.splitlines():
+        if '/tcp' in line and 'open' in line:
+            parts = line.split()
+            port = parts[0]
+            service = parts[2] if len(parts) > 2 else 'unknown'
+            
+            new_vulns.append({
+                'id': str(uuid.uuid4())[:8],
+                'title': f"Open Port {port} ({service})",
+                'severity': 'MEDIUM',
+                'target': target,
+                'description': f"Port {port} is open running {service}. Potential entry point.",
+                'timestamp': timestamp
+            })
+    return new_vulns
+
 # ====================================================================
 # AI ORCHESTRATION LOGIC
 # ====================================================================
@@ -191,6 +210,12 @@ class AutonomousMission:
             'timestamp': datetime.now().isoformat()
         }
         SCAN_HISTORY.append(scan_entry)
+        
+        # Parse vulns immediately
+        vulns = parse_nmap_output(self.target, output, scan_entry['timestamp'])
+        VULNERABILITIES.extend(vulns)
+        
+        save_data() # Persist immediately
         return output
 
     def _phase_analyze(self, scan_output):
@@ -274,6 +299,8 @@ class AutonomousMission:
                     'description': f"Command '{cmd}' returned suspicious output indicating potential vulnerability.",
                     'timestamp': datetime.now().isoformat()
                 })
+            
+            save_data() # Persist after every command
 
     def _phase_report(self):
         """Generate a mission summary."""
@@ -489,6 +516,32 @@ def create_app(settings):
         # Execute using the persistent shell tool
         result = await shell_tool.execute(command)
         
+        # Intelligent Output Capture
+        # If the command was a scan tool, save it to history automatically
+        cmd_base = command.split()[0]
+        if cmd_base in ['nmap', 'masscan', 'nikto']:
+            timestamp = datetime.now().isoformat()
+            # Naive target extraction (usually last arg)
+            parts = command.split()
+            target = parts[-1] if len(parts) > 1 else "unknown"
+
+            # Save Scan
+            SCAN_HISTORY.append({
+                'id': str(uuid.uuid4())[:8],
+                'tool': cmd_base,
+                'target': target,
+                'status': 'Completed' if not result.get('error') else 'Failed',
+                'output': result.get('stdout', '') + result.get('stderr', ''),
+                'timestamp': timestamp
+            })
+            
+            # Parse Vulns (specifically for nmap)
+            if cmd_base == 'nmap':
+                vulns = parse_nmap_output(target, result.get('stdout', ''), timestamp)
+                VULNERABILITIES.extend(vulns)
+            
+            save_data()
+        
         # Attach the generated command to response if applicable
         if ai_generated:
             result['ai_command'] = ai_generated
@@ -540,23 +593,10 @@ def create_app(settings):
             }
             SCAN_HISTORY.append(scan_entry)
 
-            # 2. Parse for Vulnerabilities (Simple Logic)
+            # 2. Parse for Vulnerabilities (Use Helper)
             if success:
-                for line in output.splitlines():
-                    if '/tcp' in line and 'open' in line:
-                        parts = line.split()
-                        port = parts[0]
-                        service = parts[2] if len(parts) > 2 else 'unknown'
-                        
-                        # Add vulnerability entry
-                        VULNERABILITIES.append({
-                            'id': str(uuid.uuid4())[:8],
-                            'title': f"Open Port {port} ({service})",
-                            'severity': 'MEDIUM', # Default
-                            'target': target,
-                            'description': f"Port {port} is open running {service}. Potential entry point.",
-                            'timestamp': timestamp
-                        })
+                vulns = parse_nmap_output(target, output, timestamp)
+                VULNERABILITIES.extend(vulns)
             
             save_data()
             return jsonify({

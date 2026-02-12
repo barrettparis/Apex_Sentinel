@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadSettings();
     loadDashboardData();
     setupAutosave();
+    startLiveUpdates();
     
     // Bind Scan Button
     const scanBtn = document.getElementById('btn-start-scan');
@@ -277,6 +278,26 @@ function clearTerminal() {
 // NEW DATA LOADING FUNCTIONS
 // ====================================================================
 
+function startLiveUpdates() {
+    // Poll for data updates every 3 seconds
+    setInterval(() => {
+        // Don't refresh if we are currently saving settings or typing
+        if (isSaving) return;
+        
+        // Determine active tab
+        const activeTab = document.querySelector('.tab-content:not(.hidden)');
+        if (!activeTab) return;
+        const tabId = activeTab.id;
+
+        // Refresh data based on active view
+        if (tabId === 'dashboard-tab') loadDashboardData();
+        else if (tabId === 'scan-results-tab') loadScanResults();
+        else if (tabId === 'vulnerabilities-tab') loadVulnerabilities();
+        else if (tabId === 'reports-tab') loadReports();
+        
+    }, 3000);
+}
+
 async function loadDashboardData() {
     try {
         const response = await axios.get('/api/dashboard/summary');
@@ -348,10 +369,7 @@ async function runScan() {
         if (data.success) {
             if (isAuto) {
                 showSaveToast('Mission Started (Background)');
-                // Poll for updates
-                setTimeout(loadScanResults, 2000);
-                setTimeout(loadVulnerabilities, 5000);
-                setTimeout(loadDashboardData, 5000);
+                // Live updates will handle the rest
             } else {
                 showSaveToast('Scan Completed');
                 loadScanResults(); // Refresh table
