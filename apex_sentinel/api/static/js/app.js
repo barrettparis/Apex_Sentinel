@@ -9,6 +9,7 @@ let isSaving = false;
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
     loadSettings();
+    loadDashboardData();
     setupAutosave();
     
     // Bind Scan Button
@@ -45,6 +46,7 @@ function switchTab(tabName) {
     });
 
     // Load data based on tab
+    if (tabName === 'dashboard') loadDashboardData();
     if (tabName === 'scan-results') loadScanResults();
     if (tabName === 'vulnerabilities') loadVulnerabilities();
     if (tabName === 'reports') loadReports();
@@ -274,6 +276,49 @@ function clearTerminal() {
 // ====================================================================
 // NEW DATA LOADING FUNCTIONS
 // ====================================================================
+
+async function loadDashboardData() {
+    try {
+        const response = await axios.get('/api/dashboard/summary');
+        const data = response.data;
+        
+        // Update Counts (using defensive checks for IDs)
+        const scanCountEl = document.getElementById('total-scans-count');
+        if (scanCountEl) scanCountEl.textContent = data.stats.total_scans;
+        
+        const vulnCountEl = document.getElementById('vuln-count');
+        if (vulnCountEl) vulnCountEl.textContent = data.stats.total_vulns;
+        
+        const highSevEl = document.getElementById('high-severity-count');
+        if (highSevEl) highSevEl.textContent = data.stats.high_severity;
+
+        // Update Recent Activity List
+        const activityList = document.getElementById('recent-activity-list');
+        if (activityList) {
+            activityList.innerHTML = '';
+            if (data.recent_activity.length === 0) {
+                activityList.innerHTML = '<div class="text-gray-500 text-sm italic p-2">No recent activity</div>';
+            } else {
+                data.recent_activity.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'flex justify-between items-center py-2 border-b border-gray-700 last:border-0';
+                    div.innerHTML = `
+                        <div>
+                            <div class="text-sm text-white font-medium">${item.title}</div>
+                            <div class="text-xs text-gray-500">${item.timestamp.split('T')[0]}</div>
+                        </div>
+                        <span class="text-xs px-2 py-1 rounded font-bold ${item.type === 'scan' ? 'bg-blue-900 text-blue-200' : 'bg-purple-900 text-purple-200'}">
+                            ${item.type.toUpperCase()}
+                        </span>
+                    `;
+                    activityList.appendChild(div);
+                });
+            }
+        }
+    } catch (e) {
+        console.error("Failed to load dashboard data", e);
+    }
+}
 
 async function runScan() {
     const targetInput = document.getElementById('scan-target');

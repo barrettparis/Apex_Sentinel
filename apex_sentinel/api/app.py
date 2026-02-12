@@ -164,6 +164,51 @@ def create_app(settings):
         })
 
     # ====================================================================
+    # DASHBOARD ENDPOINTS (NEW)
+    # ====================================================================
+
+    @app.route('/api/dashboard/summary', methods=['GET'])
+    def get_dashboard_summary():
+        """Get aggregated summary stats for dashboard."""
+        
+        # Count vulnerabilities by severity
+        severity_counts = {'HIGH': 0, 'MEDIUM': 0, 'LOW': 0, 'INFO': 0}
+        for v in VULNERABILITIES:
+            sev = v.get('severity', 'INFO')
+            if sev in severity_counts:
+                severity_counts[sev] += 1
+        
+        # Get recent activity (combine scans and reports)
+        activity = []
+        for s in SCAN_HISTORY:
+            activity.append({
+                'type': 'scan',
+                'title': f"Scan: {s['target']}",
+                'status': s['status'],
+                'timestamp': s['timestamp']
+            })
+        for r in REPORTS:
+            activity.append({
+                'type': 'report',
+                'title': r['title'],
+                'status': 'Generated',
+                'timestamp': r['timestamp']
+            })
+            
+        # Sort by timestamp desc and take top 5
+        recent_activity = sorted(activity, key=lambda x: x['timestamp'], reverse=True)[:5]
+
+        return jsonify({
+            'stats': {
+                'total_scans': len(SCAN_HISTORY),
+                'total_vulns': len(VULNERABILITIES),
+                'high_severity': severity_counts['HIGH'],
+                'reports_generated': len(REPORTS)
+            },
+            'recent_activity': recent_activity
+        })
+
+    # ====================================================================
     # DATA RETRIEVAL ENDPOINTS (NEW)
     # ====================================================================
 
