@@ -30,12 +30,7 @@ def update_env(key: str, value: Any):
         if isinstance(value, bool):
             str_val = str(value).lower()
         else:
-            str_val = str(**Integrating Frontend and Backend**
-
-I'm presently building the `app.js` file, adding the code to incorporate the ai_command response from the backend. I've finished the frontend logic, adding the conditional check for `ai_command`, including the new UI element within the history. Testing will be next.
-
-
-value)
+            str_val = str(value)
         
         for line in lines:
             if line.strip().startswith(f"{key}="):
