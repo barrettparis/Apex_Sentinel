@@ -26,6 +26,15 @@
             <button onclick="switchTab('terminal')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
                 Terminal
             </button>
+            <button onclick="switchTab('scan-results')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Scan Results
+            </button>
+            <button onclick="switchTab('vulnerabilities')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Vulnerabilities
+            </button>
+            <button onclick="switchTab('reports')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
+                Reports
+            </button>
 
             <div class="px-4 mt-6 mb-2 text-xs text-gray-500 uppercase font-semibold">Tools</div>
             <button onclick="switchTab('nmap')" class="nav-btn w-full text-left px-4 py-2 hover:bg-gray-700 text-gray-300 hover:text-white transition-colors">
@@ -153,10 +162,25 @@
 
         <!-- Placeholder Tabs for Tools -->
         <div id="nmap-tab" class="tab-content h-full p-8 hidden">
-            <h2 class="text-3xl font-bold mb-4">Nmap Scanner</h2>
-            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 max-w-2xl">
-                <p class="text-gray-400 mb-4">Run network scans directly from the terminal or use this interface (Coming Soon).</p>
-                <button onclick="switchTab('terminal'); insertCmd('nmap --help')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded">Go to Terminal</button>
+            <h2 class="text-3xl font-bold mb-6">Network Scanner</h2>
+            <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 max-w-3xl">
+                <div class="mb-4">
+                    <label class="block text-sm text-gray-400 mb-2">Target IP or Domain</label>
+                    <div class="flex gap-4">
+                        <input type="text" id="scan-target" placeholder="e.g. 192.168.1.1 or example.com" class="flex-1 px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:border-blue-500 focus:outline-none text-white">
+                        <button id="btn-start-scan" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 rounded font-bold transition-colors text-white">Start Scan</button>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4 p-4 bg-gray-900 rounded border border-gray-700">
+                    <div class="flex items-center h-5">
+                        <input id="auto-mode-checkbox" type="checkbox" class="w-4 h-4 text-red-600 bg-gray-700 border-gray-600 rounded focus:ring-red-500">
+                    </div>
+                    <div class="ml-2 text-sm">
+                        <label for="auto-mode-checkbox" class="font-medium text-white">Enable Autonomous Mission Mode (AI)</label>
+                        <p class="text-gray-500 text-xs">AI will analyze scan results and automatically execute verification commands.</p>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -173,6 +197,49 @@
             <div class="bg-gray-800 p-6 rounded-lg border border-gray-700 max-w-2xl">
                 <p class="text-gray-400 mb-4">Exploitation framework integration.</p>
                 <button onclick="switchTab('terminal'); insertCmd('msfconsole')" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded">Go to Terminal</button>
+            </div>
+        </div>
+
+        <!-- Scan Results Tab -->
+        <div id="scan-results-tab" class="tab-content h-full p-8 hidden overflow-y-auto">
+            <h2 class="text-3xl font-bold mb-6">Scan History</h2>
+            <div class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
+                <table class="w-full text-left text-sm text-gray-400">
+                    <thead class="bg-gray-900 text-gray-200 uppercase font-medium">
+                        <tr>
+                            <th class="px-4 py-3">Date</th>
+                            <th class="px-4 py-3">Target</th>
+                            <th class="px-4 py-3">Tool</th>
+                            <th class="px-4 py-3">Status</th>
+                            <th class="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scan-results-body" class="divide-y divide-gray-700">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Vulnerabilities Tab -->
+        <div id="vulnerabilities-tab" class="tab-content h-full p-8 hidden overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold">Detected Vulnerabilities</h2>
+                <span class="bg-red-900 text-red-200 text-xs font-bold px-2 py-1 rounded">LIVE UPDATES</span>
+            </div>
+            <div id="vuln-list" class="max-w-4xl">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- Reports Tab -->
+        <div id="reports-tab" class="tab-content h-full p-8 hidden overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold">Executive Reports</h2>
+                <button id="btn-generate-report" class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded text-white font-bold text-sm">Generate New Report</button>
+            </div>
+            <div id="reports-list" class="max-w-4xl">
+                <!-- Populated by JS -->
             </div>
         </div>
 
