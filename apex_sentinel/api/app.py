@@ -12,6 +12,7 @@ import asyncio
 import subprocess
 import multiprocessing
 import requests
+import uuid
 from apex_sentinel.tools.shell import ShellTool
 
 
@@ -45,6 +46,12 @@ def update_env(key: str, value: Any):
         env_path.write_text('\n'.join(new_lines) + '\n')
     except Exception as e:
         print(f"Failed to save to .env: {e}")
+
+
+# In-memory storage for the session
+SCAN_HISTORY = []
+VULNERABILITIES = []
+REPORTS = []
 
 
 def generate_ai_command(prompt: str, api_key: str) -> str:
@@ -151,6 +158,62 @@ def create_app(settings):
             'message': 'Tool settings updated',
             'tools_available': settings.get_configured_tools()
         })
+
+    # ====================================================================
+    # DATA RETRIEVAL ENDPOINTS (NEW)
+    # ====================================================================
+
+    @app.route('/api/scans', methods=['GET'])
+    def get_scans():
+        """Get scan history."""
+        return jsonify(sorted(SCAN_HISTORY, key=lambda x: x['timestamp'], reverse=True))
+
+    @app.route('/api/vulnerabilities', methods=['GET'])
+    def get_vulnerabilities():
+        """Get detected vulnerabilities."""
+        return jsonify(VULNERABILITIES)
+
+    @app.route('/api/reports', methods=['GET'])
+    def get_reports():
+        """Get generated reports."""
+        return jsonify(sorted(REPORTS, key=lambda x: x['timestamp'], reverse=True))
+
+    @app.route('/api/reports/generate', methods=['POST'])
+    def generate_report():
+        """Generate a new executive report based on current data."""
+        report_id = str(uuid.uuid4())[:8]
+        timestamp = datetime.now().isoformat()
+        
+        # Calculate stats
+        total_scans = len(SCAN_HISTORY)
+        high_severity = len([v for v in VULNERABILITIES if v['severity'] == 'HIGH'])
+        
+        # Simple HTML Report Generation
+        content = f"""
+        <h1>Security Assessment Report #{report_id}</h1>
+        <p><strong>Date:</strong> {timestamp}</p>
+        <p><strong>Scans Performed:</strong> {total_scans}</p>
+        <p><strong>Critical Issues:</strong> {high_severity}</p>
+        <hr>
+        <h3>Vulnerability Summary</h3>
+        <ul>
+        """
+        
+        for vuln in VULNERABILITIES:
+            content += f"<li>[{vuln['severity']}] {vuln['title']} ({vuln['target']})</li>"
+        
+        content += "</ul>"
+        
+        report = {
+            'id': report_id,
+            'title': f'Executive Summary - {datetime.now().strftime("%Y-%m-%d %H:%M")}',
+            'timestamp': timestamp,
+            'content': content,
+            'type': 'Executive'
+        }
+        
+        REPORTS.append(report)
+        return jsonify(report)
     
     # ====================================================================
     # TERMINAL ENDPOINTS
@@ -219,12 +282,45 @@ def create_app(settings):
                 timeout=settings.nmap_timeout
             )
             
-            return jsonify({
-                'success': result.returncode == 0,
+            success = result.returncode == 0
+            output = result.stdout
+            timestamp = datetime.now().isoformat()
+
+            # 1. Save to History
+            scan_entry = {
+                'id': str(uuid.uuid4())[:8],
                 'tool': 'nmap',
                 'target': target,
-                'output': result.stdout,
-                'timestamp': datetime.now().isoformat(),
+                'status': 'Completed' if success else 'Failed',
+                'output': output,
+                'timestamp': timestamp
+            }
+            SCAN_HISTORY.append(scan_entry)
+
+            # 2. Parse for Vulnerabilities (Simple Logic)
+            if success:
+                for line in output.splitlines():
+                    if '/tcp' in line and 'open' in line:
+                        parts = line.split()
+                        port = parts[0]
+                        service = parts[2] if len(parts) > 2 else 'unknown'
+                        
+                        # Add vulnerability entry
+                        VULNERABILITIES.append({
+                            'id': str(uuid.uuid4())[:8],
+                            'title': f"Open Port {port} ({service})",
+                            'severity': 'MEDIUM', # Default
+                            'target': target,
+                            'description': f"Port {port} is open running {service}. Potential entry point.",
+                            'timestamp': timestamp
+                        })
+            
+            return jsonify({
+                'success': success,
+                'tool': 'nmap',
+                'target': target,
+                'output': output,
+                'timestamp': timestamp,
             })
         except subprocess.TimeoutExpired:
             return jsonify({

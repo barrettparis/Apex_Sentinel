@@ -11,6 +11,14 @@ document.addEventListener('DOMContentLoaded', () => {
     loadSettings();
     setupAutosave();
     
+    // Bind Scan Button
+    const scanBtn = document.getElementById('btn-start-scan');
+    if (scanBtn) scanBtn.addEventListener('click', runScan);
+
+    // Bind Report Button
+    const reportBtn = document.getElementById('btn-generate-report');
+    if (reportBtn) reportBtn.addEventListener('click', generateReport);
+    
     // Focus terminal input if on terminal tab
     if (!document.getElementById('terminal-tab').classList.contains('hidden')) {
         input.focus();
@@ -35,6 +43,11 @@ function switchTab(tabName) {
             btn.classList.add('active-nav');
         }
     });
+
+    // Load data based on tab
+    if (tabName === 'scan-results') loadScanResults();
+    if (tabName === 'vulnerabilities') loadVulnerabilities();
+    if (tabName === 'reports') loadReports();
 
     // Special handling for terminal
     if (tabName === 'terminal') {
@@ -249,4 +262,131 @@ async function updateSystemStats() {
 function clearTerminal() {
     historyDiv.innerHTML = '';
     input.focus();
+}
+
+// ====================================================================
+// NEW DATA LOADING FUNCTIONS
+// ====================================================================
+
+async function runScan() {
+    const targetInput = document.getElementById('scan-target');
+    const target = targetInput ? targetInput.value : '';
+    
+    if (!target) { alert('Please enter a target IP/Domain'); return; }
+    
+    const btn = document.getElementById('btn-start-scan');
+    const originalText = btn.textContent;
+    btn.textContent = 'Scanning...';
+    btn.disabled = true;
+    
+    try {
+        // Switch to results tab immediately to show we are working
+        switchTab('scan-results');
+        
+        const response = await axios.post('/api/scan/nmap', { target: target });
+        const data = response.data;
+        
+        if (data.success) {
+            showSaveToast('Scan Completed');
+            loadScanResults(); // Refresh table
+        } else {
+            alert('Scan Failed: ' + (data.error || 'Unknown error'));
+        }
+    } catch (e) {
+        alert('Error: ' + e.message);
+    } finally {
+        btn.textContent = originalText;
+        btn.disabled = false;
+    }
+}
+
+async function loadScanResults() {
+    const tbody = document.getElementById('scan-results-body');
+    if (!tbody) return;
+    
+    try {
+        const response = await axios.get('/api/scans');
+        tbody.innerHTML = ''; // Clear current
+        
+        response.data.forEach(scan => {
+            const row = document.createElement('tr');
+            row.className = 'border-b border-gray-700 hover:bg-gray-800';
+            row.innerHTML = `
+                <td class="py-3 px-4">${scan.timestamp.split('T')[0]}</td>
+                <td class="py-3 px-4 text-blue-400">${scan.target}</td>
+                <td class="py-3 px-4">${scan.tool}</td>
+                <td class="py-3 px-4">
+                    <span class="px-2 py-1 rounded text-xs ${scan.status === 'Completed' ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'}">
+                        ${scan.status}
+                    </span>
+                </td>
+                <td class="py-3 px-4 text-right">
+                    <button onclick="alert(\`${scan.output.replace(/`/g, '\\`')}\`)" class="text-gray-400 hover:text-white">View Log</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    } catch (e) { console.error("Failed to load scans", e); }
+}
+
+async function loadVulnerabilities() {
+    const container = document.getElementById('vuln-list');
+    if (!container) return;
+    
+    try {
+        const response = await axios.get('/api/vulnerabilities');
+        container.innerHTML = '';
+        
+        response.data.forEach(vuln => {
+            const card = document.createElement('div');
+            card.className = 'bg-gray-800 p-4 rounded border-l-4 border-yellow-500 mb-3';
+            card.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h4 class="font-bold text-white">${vuln.title}</h4>
+                        <p class="text-sm text-gray-400 mt-1">${vuln.description}</p>
+                        <div class="mt-2 text-xs text-gray-500">Target: ${vuln.target} | Detected: ${vuln.timestamp.split('T')[0]}</div>
+                    </div>
+                    <span class="bg-yellow-900 text-yellow-200 text-xs px-2 py-1 rounded uppercase">${vuln.severity}</span>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    } catch (e) { console.error("Failed to load vulns", e); }
+}
+
+async function loadReports() {
+    const container = document.getElementById('reports-list');
+    if (!container) return;
+    
+    try {
+        const response = await axios.get('/api/reports');
+        container.innerHTML = '';
+        
+        response.data.forEach(report => {
+            const item = document.createElement('div');
+            item.className = 'flex items-center justify-between bg-gray-800 p-4 rounded mb-2';
+            item.innerHTML = `
+                <div class="flex items-center">
+                    <div class="bg-blue-900 p-2 rounded mr-3">📄</div>
+                    <div>
+                        <div class="font-bold text-white">${report.title}</div>
+                        <div class="text-xs text-gray-500">${report.id} • ${report.timestamp.split('T')[0]}</div>
+                    </div>
+                </div>
+                <button class="text-blue-400 hover:text-blue-300 text-sm">Download PDF</button>
+            `;
+            container.appendChild(item);
+        });
+    } catch (e) { console.error("Failed to load reports", e); }
+}
+
+async function generateReport() {
+    try {
+        await axios.post('/api/reports/generate');
+        showSaveToast('Report Generated');
+        loadReports();
+    } catch (e) {
+        alert('Failed to generate report');
+    }
 }
