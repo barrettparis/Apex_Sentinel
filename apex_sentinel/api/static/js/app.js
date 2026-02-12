@@ -178,6 +178,9 @@ async function saveAISettings(silent = false) {
 }
 
 async function saveToolSettings(silent = false) {
+    if (isSaving) return; // Add lock
+    isSaving = true;
+
     try {
         await axios.post('/api/settings/tools', {
             nmap_enabled: document.getElementById('nmap-enabled').checked
@@ -188,6 +191,10 @@ async function saveToolSettings(silent = false) {
         loadSettings();
     } catch (error) { 
         if (!silent) alert('Error: ' + error.message); 
+        // Revert checkbox on error if needed
+        loadSettings();
+    } finally {
+        isSaving = false;
     }
 }
 

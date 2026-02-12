@@ -17,9 +17,12 @@ from apex_sentinel.tools.shell import ShellTool
 
 
 def update_env(key: str, value: Any):
-    """Helper to persist settings to .env file"""
+    """Helper to persist settings to .env file in project root"""
     try:
-        env_path = Path('.env')
+        # Resolve path relative to this file: api/app.py -> api -> apex_sentinel -> ROOT
+        root_dir = Path(__file__).resolve().parent.parent.parent
+        env_path = root_dir / '.env'
+        
         if not env_path.exists():
             env_path.touch()
             
@@ -44,6 +47,7 @@ def update_env(key: str, value: Any):
             new_lines.append(f"{key}={str_val}")
             
         env_path.write_text('\n'.join(new_lines) + '\n')
+        print(f"Saved {key} to {env_path}") # Debug log
     except Exception as e:
         print(f"Failed to save to .env: {e}")
 
