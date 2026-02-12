@@ -4,6 +4,7 @@ const input = document.getElementById('cmd-input');
 const output = document.getElementById('terminal-output');
 const historyDiv = document.getElementById('history');
 const promptCwd = document.getElementById('prompt-cwd');
+let isSaving = false;
 
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
@@ -131,11 +132,16 @@ async function loadSettings() {
 }
 
 async function saveAISettings(silent = false) {
+    if (isSaving) return;
+
     const key = document.getElementById('claude-key').value;
     if (!key) { 
         if (!silent) alert('Enter API key'); 
         return; 
     }
+
+    isSaving = true;
+
     try {
         await axios.post('/api/settings/ai', { claude_api_key: key });
         if (!silent) alert('Settings Saved!');
@@ -145,6 +151,8 @@ async function saveAISettings(silent = false) {
         document.getElementById('claude-key').value = ''; // Clear for security
     } catch (error) { 
         if (!silent) alert('Error: ' + error.message); 
+    } finally {
+        isSaving = false;
     }
 }
 

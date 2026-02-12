@@ -14,6 +14,38 @@ import multiprocessing
 from apex_sentinel.tools.shell import ShellTool
 
 
+def update_env(key: str, value: Any):
+    """Helper to persist settings to .env file"""
+    try:
+        env_path = Path('.env')
+        if not env_path.exists():
+            env_path.touch()
+            
+        lines = env_path.read_text().splitlines()
+        new_lines = []
+        key_found = False
+        
+        # Convert value to string
+        if isinstance(value, bool):
+            str_val = str(value).lower()
+        else:
+            str_val = str(value)
+        
+        for line in lines:
+            if line.strip().startswith(f"{key}="):
+                new_lines.append(f"{key}={str_val}")
+                key_found = True
+            else:
+                new_lines.append(line)
+        
+        if not key_found:
+            new_lines.append(f"{key}={str_val}")
+            
+        env_path.write_text('\n'.join(new_lines) + '\n')
+    except Exception as e:
+        print(f"Failed to save to .env: {e}")
+
+
 def create_app(settings):
     """Create Flask app with real endpoints."""
     
@@ -53,10 +85,12 @@ def create_app(settings):
         
         if 'claude_api_key' in data:
             settings.claude_api_key = data['claude_api_key']
+            update_env('CLAUDE_API_KEY', data['claude_api_key'])
             print(f"Claude API key set (length: {len(data['claude_api_key'])})")
         
         if 'openrouter_api_key' in data:
             settings.openrouter_api_key = data['openrouter_api_key']
+            update_env('OPENROUTER_API_KEY', data['openrouter_api_key'])
         
         return jsonify({
             'success': True,
@@ -71,6 +105,7 @@ def create_app(settings):
         
         if 'nmap_enabled' in data:
             settings.nmap_enabled = data['nmap_enabled']
+            update_env('NMAP_ENABLED', data['nmap_enabled'])
         
         return jsonify({
             'success': True,
