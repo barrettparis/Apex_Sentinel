@@ -69,6 +69,14 @@ input.addEventListener('keydown', async function(e) {
             const response = await axios.post('/api/terminal', { command: cmd });
             const result = response.data;
             
+            // Display AI Translation if present
+            if (result.ai_command) {
+                const aiMsg = document.createElement('div');
+                aiMsg.className = 'text-purple-400 font-mono text-sm opacity-80 mb-1';
+                aiMsg.innerHTML = `🤖 Generated: <span class="text-yellow-300">${result.ai_command}</span>`;
+                historyDiv.appendChild(aiMsg);
+            }
+            
             if (result.stdout) addToHistory(result.stdout, false, 'text-gray-300');
             if (result.stderr) addToHistory(result.stderr, false, 'text-red-400');
             if (result.error) addToHistory(result.error, false, 'text-red-500 font-bold');

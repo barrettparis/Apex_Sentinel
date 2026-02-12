@@ -11,6 +11,7 @@ from typing import Dict, Any
 import asyncio
 import subprocess
 import multiprocessing
+import requests
 from apex_sentinel.tools.shell import ShellTool
 
 
@@ -29,7 +30,12 @@ def update_env(key: str, value: Any):
         if isinstance(value, bool):
             str_val = str(value).lower()
         else:
-            str_val = str(value)
+            str_val = str(**Integrating Frontend and Backend**
+
+I'm presently building the `app.js` file, adding the code to incorporate the ai_command response from the backend. I've finished the frontend logic, adding the conditional check for `ai_command`, including the new UI element within the history. Testing will be next.
+
+
+value)
         
         for line in lines:
             if line.strip().startswith(f"{key}="):
@@ -44,6 +50,44 @@ def update_env(key: str, value: Any):
         env_path.write_text('\n'.join(new_lines) + '\n')
     except Exception as e:
         print(f"Failed to save to .env: {e}")
+
+
+def generate_ai_command(prompt: str, api_key: str) -> str:
+    """Convert natural language to shell command using Claude."""
+    try:
+        headers = {
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json"
+        }
+        
+        system_prompt = (
+            "You are an expert Linux security engineer. "
+            "Convert the user's natural language request into a single, executable bash command. "
+            "Output ONLY the raw command string. Do not use markdown, backticks, or explanations. "
+            "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
+        )
+        
+        payload = {
+            "model": "claude-3-haiku-20240307",
+            "max_tokens": 200,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": prompt}]
+        }
+        
+        response = requests.post(
+            "https://api.anthropic.com/v1/messages", 
+            headers=headers, 
+            json=payload,
+            timeout=10
+        )
+        
+        if response.status_code != 200:
+            return f"echo 'AI Error: {response.text}'"
+            
+        return response.json()['content'][0]['text'].strip()
+    except Exception as e:
+        return f"echo 'AI Connection Failed: {str(e)}'"
 
 
 def create_app(settings):
@@ -119,15 +163,35 @@ def create_app(settings):
 
     @app.route('/api/terminal', methods=['POST'])
     async def terminal_execute():
-        """Execute shell command."""
+        """Execute shell command with AI support."""
         data = request.get_json()
         command = data.get('command')
         
         if not command:
             return jsonify({'error': 'Command required'}), 400
             
+        ai_generated = None
+        
+        # Intercept AI commands
+        if command.strip().startswith('ai '):
+            if not settings.claude_api_key:
+                return jsonify({
+                    'error': 'AI API Key not configured. Go to Settings.'
+                })
+            
+            natural_query = command[3:].strip()
+            # Generate the real command
+            real_command = generate_ai_command(natural_query, settings.claude_api_key)
+            ai_generated = real_command
+            command = real_command # Swap for execution
+
         # Execute using the persistent shell tool
         result = await shell_tool.execute(command)
+        
+        # Attach the generated command to response if applicable
+        if ai_generated:
+            result['ai_command'] = ai_generated
+            
         return jsonify(result)
     
     # ====================================================================
