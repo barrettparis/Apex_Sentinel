@@ -1,5 +1,4 @@
 import re
-import time
 import logging
 from typing import List, Dict, Any
 
@@ -7,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 class CVSSCalculator:
     def calculate(self, vector):
-        # Placeholder for full CVSS calculation logic
+        # In a real app, parse vector string. For now, return default high.
         return 7.5
 
 class AdvancedVulnerabilityDetector:
@@ -17,86 +16,96 @@ class AdvancedVulnerabilityDetector:
     
     def __init__(self):
         self.cvss_calculator = CVSSCalculator()
-        # Mock databases for demonstration - in production these would load from disk/DB
-        self.nvd_database = self._mock_nvd()
-        self.exploit_db = self._mock_exploit_db()
-        self.context = {
-            'services': {},
-            'technologies': {},
-            'patterns': {},
-            'vulnerabilities': []
-        }
-
-    def _mock_nvd(self):
-        class MockNVD:
-            def search_by_service(self, service):
-                # Return dummy CVEs for common services for testing
-                if "apache" in service.lower():
-                    return [{
-                        'cve_id': 'CVE-2021-41773', 'cvss_score': 7.5, 
-                        'description': 'Path traversal in Apache HTTP Server 2.4.49',
-                        'affected_versions': [{'equal': '2.4.49'}]
-                    }]
-                return []
-            def search_by_version(self, name, version): return []
-            def search_by_version_range(self, name, version): return []
-        return MockNVD()
-
-    def _mock_exploit_db(self):
-        class MockExploitDB:
-            def has_exploit(self, cve): return True
-        return MockExploitDB()
 
     async def detect_vulnerabilities(self, target_info: dict) -> list:
         findings = []
-        findings.extend(await self.detect_by_service(target_info))
-        findings.extend(await self.detect_by_behavior(target_info))
-        findings.extend(await self.detect_by_configuration(target_info))
         
+        # 1. Analyze Web Results (Nuclei/Skipfish)
+        if "web_results" in target_info:
+            for result in target_info["web_results"]:
+                # Nuclei results
+                if result.get("type") == "nuclei" and "vulnerabilities" in result:
+                    for vuln in result["vulnerabilities"]:
+                        findings.append({
+                            "type": "Web Vulnerability",
+                            "title": vuln.get("name", "Unknown Nuclei Finding"),
+                            "severity": vuln.get("severity", "medium"),
+                            "description": vuln.get("description", ""),
+                            "location": result.get("target", "Web"),
+                            "cve": vuln.get("cve_id"),
+                            "tool": "nuclei",
+                            "raw": vuln
+                        })
+                
+                # Skipfish results (parsing stdout/report would happen here)
+                if result.get("type") == "skipfish":
+                    # Skipfish output parsing is complex, usually we check the report file
+                    # For now, we just note it ran
+                    pass
+        
+        # 2. Analyze Service/Port Data
+        if "open_ports" in target_info:
+            findings.extend(await self.detect_by_service(target_info))
+
         # Deduplicate and rank
         return self.rank_findings(findings)
 
     async def detect_by_service(self, target_info: dict) -> list:
         findings = []
+        # Real logic: Check service banners against known bad versions
+        # This is a simplified signature match
+        
+        signatures = {
+            "vsftpd 2.3.4": {"cve": "CVE-2011-2523", "sev": "CRITICAL", "title": "vsftpd 2.3.4 Backdoor"},
+            "Apache 2.4.49": {"cve": "CVE-2021-41773", "sev": "CRITICAL", "title": "Apache Path Traversal"},
+            "ProFTPD 1.3.5": {"cve": "CVE-2015-3306", "sev": "HIGH", "title": "ProFTPD Mod_Copy Command Execution"},
+        }
+
         for port_data in target_info.get('open_ports', []):
             service = port_data.get('service', '').lower()
-            port = port_data.get('port')
+            version = port_data.get('version', '')
+            full_banner = f"{service} {version}".strip()
             
-            service_vulns = self.nvd_database.search_by_service(service)
-            for vuln in service_vulns:
-                findings.append({
-                    'type': 'Service Known Vulnerability',
-                    'service': service,
-                    'port': port,
-                    'cve': vuln.get('cve_id'),
-                    'cvss': vuln.get('cvss_score'),
-                    'severity': 'HIGH' if vuln.get('cvss_score', 0) > 7 else 'MEDIUM',
-                    'confidence': 0.95
-                })
+            for sig, info in signatures.items():
+                if sig.lower() in full_banner.lower():
+                    findings.append({
+                        'type': 'Service Known Vulnerability',
+                        'title': info['title'],
+                        'service': service,
+                        'port': port_data.get('port'),
+                        'cve': info['cve'],
+                        'severity': info['sev'],
+                        'confidence': 1.0,
+                        'description': f"Detected vulnerable service version: {full_banner}",
+                        'location': f"Port {port_data.get('port')}"
+                    })
         return findings
 
     async def detect_by_behavior(self, target_info: dict) -> list:
-        # Placeholder for behavioral analysis logic
         return []
 
     async def detect_by_configuration(self, target_info: dict) -> list:
         findings = []
-        # Example: Check for exposed sensitive files in recon data
         for file in target_info.get('exposed_files', []):
             findings.append({
                 'type': 'Exposed Sensitive File',
+                'title': f"Exposed File: {file.get('file')}",
                 'file': file.get('file'),
                 'severity': file.get('severity', 'MEDIUM'),
-                'confidence': 1.0
+                'confidence': 1.0,
+                'description': "Sensitive file found accessible via HTTP.",
+                'location': file.get('url')
             })
         return findings
 
     def rank_findings(self, findings: list) -> list:
         for finding in findings:
             score = 0
-            if finding.get('severity') == 'CRITICAL': score += 40
-            if finding.get('severity') == 'HIGH': score += 30
-            if finding.get('severity') == 'MEDIUM': score += 20
+            sev = str(finding.get('severity', '')).upper()
+            if sev == 'CRITICAL': score += 40
+            elif sev == 'HIGH': score += 30
+            elif sev == 'MEDIUM': score += 20
+            elif sev == 'LOW': score += 10
             finding['priority_score'] = score
         
         findings.sort(key=lambda x: x.get('priority_score', 0), reverse=True)
