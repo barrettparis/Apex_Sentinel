@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional, Any
+from typing import List, Optional, Any, Dict
 import ipaddress
 import re
 from enum import Enum
@@ -135,3 +135,41 @@ class AgentMessage(BaseSentinelModel):
 
     def __str__(self):
         return f"AgentMessage(agent={self.agent_name}, type={self.message_type})"
+
+class ExecutionPhase(str, Enum):
+    RECONNAISSANCE = "reconnaissance"
+    SERVICE_DETECTION = "service_detection"
+    VULNERABILITY_DETECTION = "vulnerability_detection"
+    AUTHENTICATION = "authentication"
+    WEB_SCANNING = "web_scanning"
+    NETWORK_DEEP_SCAN = "network_deep_scan"
+    DECISION = "decision"
+    EXPLOITATION = "exploitation"
+    PRIVILEGE_ESCALATION = "privilege_escalation"
+    DATA_EXFILTRATION = "data_exfiltration"
+    REPORTING = "reporting"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+class MissionPhaseState(BaseSentinelModel):
+    """Track agent execution progress"""
+    mission_id: str
+    phase: ExecutionPhase
+    progress: float = Field(ge=0.0, le=100.0)
+    started_at: datetime = Field(default_factory=datetime.now)
+    completed_at: Optional[datetime] = None
+    
+    # Phase-specific data
+    results: Optional[Dict[str, Any]] = None
+    errors: Optional[List[str]] = None
+    
+    # For correlating findings
+    feeding_next_phase: Optional[Dict[str, Any]] = None
+
+class ExecutionEvent(BaseSentinelModel):
+    """Track every significant event during pentest"""
+    mission_id: str
+    phase: str
+    timestamp: datetime = Field(default_factory=datetime.now)
+    event_type: str  # "agent_start", "agent_complete", "finding", "error", "log"
+    data: Dict[str, Any]

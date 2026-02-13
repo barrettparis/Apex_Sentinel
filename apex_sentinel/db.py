@@ -2,14 +2,14 @@ import os
 from datetime import datetime
 
 try:
-    from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, Text, Boolean
+    from sqlalchemy import create_engine, Column, Integer, String, DateTime, ForeignKey, Text, Boolean, Float, JSON
     from sqlalchemy.orm import declarative_base, sessionmaker, relationship
     SQLALCHEMY_AVAILABLE = True
 except ImportError:
     SQLALCHEMY_AVAILABLE = False
     # Dummy classes to prevent NameError before runtime check
     Base = object
-    Column = Integer = String = DateTime = ForeignKey = Text = Boolean = lambda *a, **k: None
+    Column = Integer = String = DateTime = ForeignKey = Text = Boolean = Float = JSON = lambda *a, **k: None
     relationship = lambda *a, **k: None
     declarative_base = lambda: object
 
@@ -55,6 +55,8 @@ class Scan(Base):
         user = relationship("User", back_populates="scans")
         target = relationship("Target", back_populates="scans")
         findings = relationship("Finding", back_populates="scan")
+        phase_states = relationship("DBMissionPhaseState", back_populates="scan")
+        events = relationship("DBExecutionEvent", back_populates="scan")
 
 class Finding(Base):
     if SQLALCHEMY_AVAILABLE:
@@ -71,6 +73,33 @@ class Finding(Base):
         created_at = Column(DateTime, default=datetime.utcnow)
         
         scan = relationship("Scan", back_populates="findings")
+
+class DBMissionPhaseState(Base):
+    if SQLALCHEMY_AVAILABLE:
+        __tablename__ = "mission_phase_states"
+        id = Column(Integer, primary_key=True, index=True)
+        scan_id = Column(Integer, ForeignKey("scans.id"))
+        phase = Column(String)
+        progress = Column(Float)
+        started_at = Column(DateTime, default=datetime.utcnow)
+        completed_at = Column(DateTime, nullable=True)
+        results = Column(JSON, nullable=True)
+        errors = Column(JSON, nullable=True)
+        feeding_next_phase = Column(JSON, nullable=True)
+        
+        scan = relationship("Scan", back_populates="phase_states")
+
+class DBExecutionEvent(Base):
+    if SQLALCHEMY_AVAILABLE:
+        __tablename__ = "execution_events"
+        id = Column(Integer, primary_key=True, index=True)
+        scan_id = Column(Integer, ForeignKey("scans.id"))
+        phase = Column(String)
+        timestamp = Column(DateTime, default=datetime.utcnow)
+        event_type = Column(String)
+        data = Column(JSON)
+        
+        scan = relationship("Scan", back_populates="events")
 
 def init_db():
     if SQLALCHEMY_AVAILABLE:
