@@ -97,7 +97,7 @@ class PentestOrchestrator:
         log_msg = {"type": "log", "level": "INFO", "message": "[1/6] Starting Reconnaissance Agent..."}
         
         # Use ReconnaissanceAgent which now uses real tools via registry/executor
-        agent = ReconnaissanceAgent(state["target"])
+        agent = ReconnaissanceAgent(state["target"], self.executor)
         result = await agent.execute()
         
         # Extract findings for global list
@@ -170,7 +170,7 @@ class PentestOrchestrator:
         """Phase 3: Web Vulnerabilities"""
         log_msg = {"type": "log", "level": "INFO", "message": "[3/6] Starting Web Vulnerability Agent..."}
         
-        agent = WebVulnerabilityAgent(state["target"], state.get("recon_data", {}))
+        agent = WebVulnerabilityAgent(state["target"], state.get("recon_data", {}), self.executor)
         result = await agent.execute()
         
         new_findings = []
@@ -204,7 +204,7 @@ class PentestOrchestrator:
         """Phase 4: Deep Network Scan"""
         log_msg = {"type": "log", "level": "INFO", "message": "[4/6] Starting Deep Network Scan..."}
         
-        agent = NetworkScanAgent(state["target"])
+        agent = NetworkScanAgent(state["target"], self.executor)
         result = await agent.execute()
         
         new_findings = []

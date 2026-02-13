@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Dict, Any
 from apex_sentinel.agents.base import BaseAgent
-from apex_sentinel.tools.registry import registry
+from apex_sentinel.tools.executor import ToolExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -11,6 +11,10 @@ class ReconnaissanceAgent(BaseAgent):
     Gathers target intelligence using Nmap, Subfinder, and HTTPX.
     """
     
+    def __init__(self, target: str, executor: ToolExecutor):
+        super().__init__(target)
+        self.executor = executor
+
     async def execute(self) -> Dict[str, Any]:
         tasks = [
             self.run_nmap(),
@@ -26,40 +30,26 @@ class ReconnaissanceAgent(BaseAgent):
         return self.compile_findings(valid_results)
 
     async def run_nmap(self):
-        tool = registry.get("nmap")
-        if not tool:
-            return {"type": "error", "message": "Nmap tool not found"}
-        
         try:
             # Quick scan for recon phase
-            result = await tool.run(target=self.target, scan_type="quick")
-            return {"type": "nmap", "ports": result.get("ports", [])}
+            result = await self.executor.run_nmap(self.target, options="-T4 -F")
+            return {"type": "nmap", "ports": result.get("open_ports", [])}
         except Exception as e:
             logger.error(f"Nmap failed: {e}")
             return {"type": "nmap", "error": str(e)}
 
     async def run_subfinder(self):
-        tool = registry.get("subfinder")
-        if not tool:
-            return {"type": "error", "message": "Subfinder tool not found"}
-            
         try:
-            # Now safely accepts 'target'
-            result = await tool.run(target=self.target)
-            return {"type": "subdomains", "domains": result.get("subdomains", [])}
+            domains = await self.executor.run_subfinder(self.target)
+            return {"type": "subdomains", "domains": domains}
         except Exception as e:
             logger.error(f"Subfinder failed: {e}")
             return {"type": "subdomains", "error": str(e)}
 
     async def run_httpx(self):
-        tool = registry.get("httpx")
-        if not tool:
-            return None
-            
         try:
-            # Httpx expects a list of targets
-            result = await tool.run(targets=[self.target])
-            return {"type": "httpx", "live_urls": result}
+            urls = await self.executor.run_httpx([self.target])
+            return {"type": "httpx", "live_urls": urls}
         except Exception as e:
             return {"type": "httpx", "error": str(e)}
 

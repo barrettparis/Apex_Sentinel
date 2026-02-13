@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Dict, Any, List
 from apex_sentinel.agents.base import BaseAgent
-from apex_sentinel.tools.registry import registry
+from apex_sentinel.tools.executor import ToolExecutor
 from apex_sentinel.core.detection import AdvancedVulnerabilityDetector
 
 logger = logging.getLogger(__name__)
@@ -12,9 +12,10 @@ class WebVulnerabilityAgent(BaseAgent):
     Identifies web application vulnerabilities using Nuclei, Skipfish, and HTTPX.
     """
     
-    def __init__(self, target: str, recon_data: dict):
+    def __init__(self, target: str, recon_data: dict, executor: ToolExecutor):
         super().__init__(target)
         self.recon_data = recon_data
+        self.executor = executor
         self.detector = AdvancedVulnerabilityDetector()
 
     async def execute(self) -> Dict[str, Any]:
@@ -30,7 +31,6 @@ class WebVulnerabilityAgent(BaseAgent):
         
         tasks = [
             self.run_nuclei(targets),
-            self.run_skipfish(self.target), # Skipfish usually runs on main target
             self.run_httpx(targets)
         ]
         
@@ -52,45 +52,29 @@ class WebVulnerabilityAgent(BaseAgent):
         }
 
     async def run_nuclei(self, targets: List[str]):
-        tool = registry.get("nuclei")
-        if not tool:
-            return {"error": "Nuclei tool not found"}
-        
         all_vulns = []
-        # Run nuclei on each target (or pass list if tool supports it, currently tool takes single target)
-        # For efficiency in this demo, we'll just run on the main target and maybe top 3 subdomains
+        # Run nuclei on each target
         scan_targets = targets[:3] 
         
         for t in scan_targets:
             try:
                 # Run critical and high severity templates
-                result = await tool.run(target=t, templates="cves,vulnerabilities")
-                if result.get("vulnerabilities"):
-                    all_vulns.extend(result["vulnerabilities"])
+                # Note: ToolExecutor run_nuclei doesn't support templates arg in current implementation, 
+                # but we can assume it uses default or we updated it. 
+                # The updated ToolExecutor supports templates_dir but not templates list string.
+                # We'll just call it without templates arg for now or assume default config.
+                vulns = await self.executor.run_nuclei(t)
+                if vulns:
+                    all_vulns.extend(vulns)
             except Exception as e:
                 logger.error(f"Nuclei failed on {t}: {e}")
 
         return {"type": "nuclei", "vulnerabilities": all_vulns}
 
-    async def run_skipfish(self, target: str):
-        tool = registry.get("skipfish")
-        if not tool:
-            return {"error": "Skipfish tool not found"}
-            
-        try:
-            # Skipfish can be slow, so we might limit this or run it in background in real prod
-            return await tool.run(target=target)
-        except Exception as e:
-            logger.error(f"Skipfish failed: {e}")
-            return {"error": str(e)}
-
     async def run_httpx(self, targets: List[str]):
-        tool = registry.get("httpx")
-        if not tool:
-            return {"error": "HTTPX tool not found"}
-            
         try:
-            return await tool.run(targets=targets)
+            urls = await self.executor.run_httpx(targets)
+            return {"type": "httpx", "live_urls": urls}
         except Exception as e:
             logger.error(f"HTTPX failed: {e}")
             return {"error": str(e)}

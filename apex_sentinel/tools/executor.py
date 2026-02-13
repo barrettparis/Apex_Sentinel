@@ -111,7 +111,82 @@ class ToolExecutor:
         except Exception as e:
             logger.error(f"nuclei execution failed: {e}")
             return []
-    
+
+    async def run_subfinder(self, target: str) -> List[str]:
+        """Execute subfinder"""
+        if not shutil.which("subfinder"):
+            return []
+            
+        try:
+            cmd = ['subfinder', '-d', target, '-silent', '-json']
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(),
+                    timeout=self.timeout
+                )
+            except asyncio.TimeoutError:
+                try: process.kill()
+                except: pass
+                return []
+
+            subdomains = []
+            for line in stdout.decode(errors='replace').split('\n'):
+                if line.strip():
+                    try:
+                        data = json.loads(line)
+                        if 'host' in data:
+                            subdomains.append(data['host'])
+                    except: pass
+            return subdomains
+        except Exception as e:
+            logger.error(f"subfinder failed: {e}")
+            return []
+
+    async def run_httpx(self, targets: List[str]) -> List[str]:
+        """Execute httpx"""
+        if not shutil.which("httpx"):
+            return []
+            
+        try:
+            # Pass targets via stdin
+            cmd = ['httpx', '-silent', '-json']
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            input_data = "\n".join(targets).encode()
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(input=input_data),
+                    timeout=self.timeout
+                )
+            except asyncio.TimeoutError:
+                try: process.kill()
+                except: pass
+                return []
+
+            urls = []
+            for line in stdout.decode(errors='replace').split('\n'):
+                if line.strip():
+                    try:
+                        data = json.loads(line)
+                        if 'url' in data:
+                            urls.append(data['url'])
+                    except: pass
+            return urls
+        except Exception as e:
+            logger.error(f"httpx failed: {e}")
+            return []
+
     def _parse_nmap(self, output: str) -> Dict:
         """Parse nmap output into structured data"""
         open_ports = []
