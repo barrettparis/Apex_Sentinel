@@ -528,6 +528,7 @@ function toggleSettingsModal() {
 async function saveCustomSettings() {
     const url = document.getElementById('custom-endpoint').value;
     const key = document.getElementById('custom-api-key').value;
+    const model = document.getElementById('custom-api-model').value;
     
     if (!url || !key) {
         alert("Please provide both URL and API Key");
@@ -540,7 +541,8 @@ async function saveCustomSettings() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 custom_api_url: url,
-                custom_api_key: key
+                custom_api_key: key,
+                custom_api_model: model
             })
         });
         

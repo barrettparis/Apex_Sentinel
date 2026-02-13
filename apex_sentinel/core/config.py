@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     # Custom API Configuration
     custom_api_url: Optional[str] = None
     custom_api_key: Optional[str] = None
+    custom_api_model: str = "gpt-4-turbo"
     
     # Ollama Configuration (Local)
     ollama_enabled: bool = False

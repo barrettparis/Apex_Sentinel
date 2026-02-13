@@ -100,20 +100,50 @@ def load_data():
 
 
 def generate_ai_command(prompt: str, api_key: str) -> str:
-    """Convert natural language to shell command using Claude."""
+    """Convert natural language to shell command using Claude or Custom API."""
+    from apex_sentinel.core.config import settings
+
+    system_prompt = (
+        "You are an expert Linux security engineer. "
+        "Convert the user's natural language request into a single, executable bash command. "
+        "Output ONLY the raw command string. Do not use markdown, backticks, or explanations. "
+        "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
+    )
+
+    # 1. Check for Custom Endpoint
+    if settings.custom_api_url and settings.custom_api_key:
+        try:
+            headers = {
+                "Authorization": f"Bearer {settings.custom_api_key}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": settings.custom_api_model,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt}
+                ]
+            }
+            response = requests.post(settings.custom_api_url, headers=headers, json=payload, timeout=10)
+            if response.status_code == 200:
+                content = response.json()['choices'][0]['message']['content'].strip()
+                # Clean markdown if present
+                if "```" in content:
+                    content = content.split("```")[1].strip()
+                    if content.startswith("bash"): content = content[4:].strip()
+                    if content.startswith("sh"): content = content[2:].strip()
+                return content
+        except Exception as e:
+            print(f"Custom API failed: {e}")
+            # Fallback to Anthropic if configured
+
+    # 2. Fallback to Anthropic
     try:
         headers = {
             "x-api-key": api_key,
             "anthropic-version": "2023-06-01",
             "content-type": "application/json"
         }
-        
-        system_prompt = (
-            "You are an expert Linux security engineer. "
-            "Convert the user's natural language request into a single, executable bash command. "
-            "Output ONLY the raw command string. Do not use markdown, backticks, or explanations. "
-            "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
-        )
         
         payload = {
             "model": "claude-3-haiku-20240307",
@@ -225,9 +255,7 @@ class AutonomousMission:
 
     def _phase_analyze(self, scan_output):
         """Ask AI to analyze open ports and suggest next steps."""
-        if not self.settings.claude_api_key:
-            return []
-
+        
         prompt = (
             f"Target: {self.target}\n"
             f"Scan Results:\n{scan_output}\n\n"
@@ -236,6 +264,35 @@ class AutonomousMission:
             "Format: JSON ONLY. List of strings. Example: [\"curl -I http://target\", \"nc -zv target 22\"]\n"
             "Do not include explanations. Do not include markdown formatting."
         )
+
+        # 1. Use Custom Endpoint if configured
+        if self.settings.custom_api_url and self.settings.custom_api_key:
+            try:
+                headers = {
+                    "Authorization": f"Bearer {self.settings.custom_api_key}",
+                    "Content-Type": "application/json"
+                }
+                payload = {
+                    "model": self.settings.custom_api_model,
+                    "messages": [
+                        {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
+                        {"role": "user", "content": prompt}
+                    ]
+                }
+                response = requests.post(self.settings.custom_api_url, headers=headers, json=payload, timeout=20)
+                if response.status_code == 200:
+                    content = response.json()['choices'][0]['message']['content'].strip()
+                    # Attempt to extract JSON list if wrapped in text
+                    start = content.find('[')
+                    end = content.rfind(']') + 1
+                    if start != -1 and end != -1:
+                        return json.loads(content[start:end])
+            except Exception as e:
+                print(f"Custom API Analysis failed: {e}")
+                # Fall through to Anthropic
+
+        if not self.settings.claude_api_key:
+            return []
         
         try:
             # We use a direct request here instead of generate_ai_command because the system prompt differs
@@ -349,6 +406,7 @@ def create_app(settings):
                 'custom_configured': bool(settings.custom_api_key),
                 'claude_model': settings.claude_model,
                 'custom_api_url': settings.custom_api_url,
+                'custom_api_model': settings.custom_api_model,
             },
             'network': {
                 'tor_enabled': settings.tor_enabled,
@@ -384,6 +442,10 @@ def create_app(settings):
         if 'custom_api_key' in data:
             settings.custom_api_key = data['custom_api_key']
             update_env('CUSTOM_API_KEY', data['custom_api_key'])
+
+        if 'custom_api_model' in data:
+            settings.custom_api_model = data['custom_api_model']
+            update_env('CUSTOM_API_MODEL', data['custom_api_model'])
         
         return jsonify({
             'success': True,
