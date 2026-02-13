@@ -4,13 +4,15 @@ import logging
 import uuid
 import random
 import re
+import csv
+import io
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, Any, AsyncGenerator, List, Optional
 
 import aiohttp
 from fastapi import FastAPI, WebSocket, HTTPException, Body, Depends
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -617,6 +619,108 @@ async def get_report_detail(report_id: str):
         "vulnerabilities": mission.get("findings", []),
         "logs": mission.get("logs", [])
     }
+
+@app.get("/api/reports/{report_id}/export")
+async def export_report(report_id: str, format: str = "json"):
+    # Find mission
+    mission = manager.active_missions.get(report_id)
+    if not mission:
+        for m in manager.mission_history:
+            if m["id"] == report_id:
+                mission = m
+                break
+    
+    if not mission:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    if format == "json":
+        return {
+            "id": mission["id"],
+            "target": mission["target"],
+            "vulnerabilities": mission.get("findings", []),
+            "logs": mission.get("logs", [])
+        }
+
+    elif format == "csv":
+        # Create CSV of findings
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Severity", "Title", "Location", "Description", "CVSS"])
+        
+        for f in mission.get("findings", []):
+            writer.writerow([
+                f.get("severity", "unknown"),
+                f.get("title", "Untitled"),
+                f.get("location", "unknown"),
+                f.get("description", ""),
+                f.get("cvss", "")
+            ])
+        
+        output.seek(0)
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=report-{report_id}.csv"}
+        )
+
+    elif format == "html":
+        # Generate a simple HTML report
+        findings_html = ""
+        for f in mission.get("findings", []):
+            color = "#ef4444" if f.get("severity") == "critical" else "#3b82f6"
+            findings_html += f"""
+            <div style="border: 1px solid #ccc; padding: 15px; margin-bottom: 10px; border-radius: 5px; border-left: 5px solid {color};">
+                <h3>{f.get('title')} <span style="font-size: 0.8em; color: {color}">({f.get('severity').upper()})</span></h3>
+                <p><strong>Location:</strong> {f.get('location')}</p>
+                <p>{f.get('description')}</p>
+            </div>
+            """
+            
+        html_content = f"""
+        <html>
+        <head>
+            <title>Security Report - {mission['target']}</title>
+            <style>body {{ font-family: sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }}</style>
+        </head>
+        <body>
+            <h1>Apex Sentinel Security Report</h1>
+            <p><strong>Target:</strong> {mission['target']}</p>
+            <p><strong>Date:</strong> {mission['start_time']}</p>
+            <hr>
+            <h2>Findings</h2>
+            {findings_html if findings_html else "<p>No vulnerabilities found.</p>"}
+        </body>
+        </html>
+        """
+        return HTMLResponse(content=html_content)
+
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported format")
+
+@app.get("/api/missions/{mission_id}/logs/download")
+async def download_logs(mission_id: str):
+    # Find mission
+    mission = manager.active_missions.get(mission_id)
+    if not mission:
+        for m in manager.mission_history:
+            if m["id"] == mission_id:
+                mission = m
+                break
+    
+    if not mission:
+        raise HTTPException(status_code=404, detail="Mission not found")
+
+    # Format logs as text
+    log_text = f"Mission Log: {mission['target']}\nID: {mission['id']}\n"
+    log_text += "="*50 + "\n"
+    
+    for log in mission.get("logs", []):
+        log_text += f"[{log['time']}] [{log['level']}] {log['message']}\n"
+
+    return PlainTextResponse(
+        log_text,
+        headers={"Content-Disposition": f"attachment; filename=mission-{mission_id}.log"}
+    )
 
 @app.get("/health")
 async def health():

@@ -3702,7 +3702,7 @@
                         </div>
                     </div>
                     <div class="actions-right">
-                        <button class="action-btn">
+                        <button class="action-btn" onclick="exportScanResults()">
                             <i data-lucide="download" width="16" height="16"></i>
                             Export Results
                         </button>
@@ -3803,6 +3803,10 @@
                         </div>
                     </div>
                     <div class="logs-actions-right">
+                        <button class="clear-logs-btn" onclick="downloadCurrentLogs()" style="margin-right: 8px; color: #00f0ff; border-color: rgba(0,240,255,0.3); background-color: rgba(0,240,255,0.1);">
+                            <i data-lucide="download" width="14" height="14"></i>
+                            Download
+                        </button>
                         <button class="clear-logs-btn" onclick="clearLogs()">
                             <i data-lucide="trash-2" width="14" height="14"></i>
                             Clear Logs
@@ -3832,10 +3836,10 @@
                             <i data-lucide="chevron-down" width="16" height="16"></i>
                         </div>
                         <div class="format-selector">
-                            <button class="format-btn active">PDF</button>
-                            <button class="format-btn">HTML</button>
-                            <button class="format-btn">JSON</button>
-                            <button class="format-btn">CSV</button>
+                            <button class="format-btn active" onclick="selectFormat(this, 'pdf')">PDF</button>
+                            <button class="format-btn" onclick="selectFormat(this, 'html')">HTML</button>
+                            <button class="format-btn" onclick="selectFormat(this, 'json')">JSON</button>
+                            <button class="format-btn" onclick="selectFormat(this, 'csv')">CSV</button>
                         </div>
                     </div>
                     <button class="generate-report-btn">
@@ -5077,8 +5081,39 @@
             }
         }
 
+        // Format selection logic
+        let selectedReportFormat = 'pdf';
+        
+        function selectFormat(btn, format) {
+            document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedReportFormat = format;
+        }
+
         async function downloadReport(id) {
-            window.open(`/api/reports/${id}`, '_blank');
+            const format = selectedReportFormat;
+            if (format === 'pdf') {
+                alert("PDF generation requires external libraries. Downloading HTML instead.");
+                window.open(`/api/reports/${id}/export?format=html`, '_blank');
+            } else {
+                window.open(`/api/reports/${id}/export?format=${format}`, '_blank');
+            }
+        }
+
+        function downloadCurrentLogs() {
+            if (!currentMissionId) {
+                alert("No active mission to download logs from.");
+                return;
+            }
+            window.open(`/api/missions/${currentMissionId}/logs/download`, '_blank');
+        }
+
+        function exportScanResults() {
+            if (currentMissionId) {
+                window.open(`/api/reports/${currentMissionId}/export?format=csv`, '_blank');
+            } else {
+                alert("No scan data to export.");
+            }
         }
 
         async function viewReport(id) {
