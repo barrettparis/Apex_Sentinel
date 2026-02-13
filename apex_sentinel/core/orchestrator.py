@@ -14,8 +14,9 @@ from apex_sentinel.agents.network import NetworkScanAgent
 from apex_sentinel.agents.exfil import DataExfiltrationAgent
 from apex_sentinel.agents.privesc import PrivilegeEscalationAgent
 
-# Import Tool Executor
+# Import Tool Executor & Correlator
 from apex_sentinel.tools.executor import ToolExecutor
+from apex_sentinel.core.correlation import FindingCorrelator
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,9 @@ class ScanState(TypedDict):
     # Execution tracking
     current_phase: str
     progress: int
+    
+    # Final Analysis
+    risk_analysis: Dict[str, Any]
 
 class PentestOrchestrator:
     """
@@ -54,6 +58,7 @@ class PentestOrchestrator:
         self.target = target
         self.graph = self._build_graph()
         self.executor = ToolExecutor() # Initialize tool executor
+        self.correlator = FindingCorrelator() # Initialize correlator
 
     def _build_graph(self):
         """Construct the StateGraph workflow"""
@@ -107,25 +112,29 @@ class PentestOrchestrator:
             nmap_res = next((r for r in result['results'] if r.get('type') == 'nmap'), None)
             if nmap_res and 'ports' in nmap_res:
                 for port in nmap_res['ports']:
-                    new_findings.append({
+                    f = {
                         "title": f"Open Port {port['port']}/{port['service']}",
                         "severity": "INFO",
                         "description": f"Port {port['port']} is open running {port['service']}",
                         "location": f"{state['target']}:{port['port']}",
                         "tool": "nmap"
-                    })
+                    }
+                    new_findings.append(f)
+                    self.correlator.add_finding("reconnaissance", f)
             
             # Parse Exposed Files
             files_res = next((r for r in result['results'] if r.get('type') == 'exposed_files'), None)
             if files_res and 'findings' in files_res:
                 for f in files_res['findings']:
-                    new_findings.append({
+                    finding = {
                         "title": f"Exposed File: {f['file']}",
                         "severity": f['severity'],
                         "description": "Sensitive file found accessible via HTTP",
                         "location": f['url'],
                         "tool": "recon"
-                    })
+                    }
+                    new_findings.append(finding)
+                    self.correlator.add_finding("reconnaissance", finding)
 
         return {
             "recon_data": result,
@@ -146,13 +155,16 @@ class PentestOrchestrator:
         creds = {}
         
         for f in result.get("findings", []):
-            new_findings.append({
+            finding = {
                 "title": f.get("type", "Auth Issue"),
                 "severity": f.get("severity", "MEDIUM"),
                 "description": f"Authentication vulnerability found: {f.get('payload') or f.get('username')}",
                 "location": "/login",
                 "tool": "auth_agent"
-            })
+            }
+            new_findings.append(finding)
+            self.correlator.add_finding("authentication", finding)
+            
             # Capture credentials if found
             if f.get("confirmed") and "username" in f:
                 creds = {"username": f["username"], "password": f.get("password"), "target_url": f"http://{state['target']}"}
@@ -178,14 +190,16 @@ class PentestOrchestrator:
         
         for f in result.get("findings", []):
             # Map detector findings to standard format
-            new_findings.append({
+            finding = {
                 "title": f.get("title", f.get("type", "Web Vuln")),
                 "severity": f.get("severity", "MEDIUM"),
                 "description": f.get("description", "Web vulnerability detected"),
                 "location": f.get("location", state["target"]),
                 "cve": f.get("cve"),
                 "tool": f.get("tool", "web_agent")
-            })
+            }
+            new_findings.append(finding)
+            self.correlator.add_finding("web_scanning", finding)
             
             # Check for RCE
             if "Remote Code Execution" in f.get("type", "") or "RCE" in f.get("title", ""):
@@ -210,13 +224,15 @@ class PentestOrchestrator:
         new_findings = []
         if "findings" in result:
             for f in result["findings"]:
-                new_findings.append({
+                finding = {
                     "title": f.get("title"),
                     "severity": f.get("severity"),
                     "description": f.get("description"),
                     "location": f.get("location"),
                     "tool": "network_agent"
-                })
+                }
+                new_findings.append(finding)
+                self.correlator.add_finding("network_scan", finding)
 
         return {
             "network_data": result,
@@ -241,13 +257,15 @@ class PentestOrchestrator:
         
         new_findings = []
         for f in result.get("findings", []):
-            new_findings.append({
+            finding = {
                 "title": f.get("title"),
                 "severity": f.get("severity"),
                 "description": f.get("description"),
                 "location": f.get("location"),
                 "tool": "exfil_agent"
-            })
+            }
+            new_findings.append(finding)
+            self.correlator.add_finding("exfiltration", finding)
 
         return {
             "exfil_data": result,
@@ -266,13 +284,15 @@ class PentestOrchestrator:
         
         new_findings = []
         for f in result.get("findings", []):
-            new_findings.append({
+            finding = {
                 "title": f.get("title"),
                 "severity": f.get("severity"),
                 "description": f.get("description"),
                 "location": f.get("location"),
                 "tool": "privesc_agent"
-            })
+            }
+            new_findings.append(finding)
+            self.correlator.add_finding("privilege_escalation", finding)
 
         return {
             "privesc_data": result,
@@ -283,9 +303,21 @@ class PentestOrchestrator:
         }
 
     async def report_step(self, state: ScanState) -> Dict:
-        """Final Phase: Reporting"""
+        """Final Phase: Reporting & Correlation Analysis"""
+        
+        # Perform final correlation analysis
+        risk_analysis = self.correlator.calculate_real_risk()
+        
+        # Log chains if found
+        logs = [{"type": "log", "level": "SUCCESS", "message": "Mission Complete. Generating Report..."}]
+        if risk_analysis['chains']:
+            logs.append({"type": "log", "level": "CRITICAL", "message": f"Identified {len(risk_analysis['chains'])} exploitation chains!"})
+            for chain in risk_analysis['chains']:
+                logs.append({"type": "log", "level": "CRITICAL", "message": f"Chain: {chain['type']}"})
+
         return {
-            "logs": [{"type": "log", "level": "SUCCESS", "message": "Mission Complete. Generating Report..."}],
+            "risk_analysis": risk_analysis,
+            "logs": logs,
             "current_phase": "reporting",
             "progress": 100
         }
@@ -313,7 +345,8 @@ class PentestOrchestrator:
             "findings": [],
             "logs": [],
             "current_phase": "init",
-            "progress": 0
+            "progress": 0,
+            "risk_analysis": {}
         }
 
         # Stream updates from the graph
@@ -341,6 +374,13 @@ class PentestOrchestrator:
                             "type": "finding",
                             "data": finding
                         }
+
+                # Yield Risk Analysis if available (at end)
+                if "risk_analysis" in state_update:
+                    yield {
+                        "type": "risk_analysis",
+                        "data": state_update["risk_analysis"]
+                    }
 
                 # 4. Yield Phase Data (for report generation)
                 # Map node names to data keys
