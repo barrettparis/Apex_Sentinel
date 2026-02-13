@@ -391,6 +391,25 @@ def create_app(settings):
             'configured': settings.has_ai_configured
         })
     
+    @app.route('/api/settings/network', methods=['POST'])
+    def update_network_settings():
+        """Update Network/Tor configuration."""
+        data = request.get_json()
+        
+        if 'tor_enabled' in data:
+            settings.tor_enabled = data['tor_enabled']
+            update_env('TOR_ENABLED', data['tor_enabled'])
+            
+        if 'tor_socks_proxy' in data:
+            settings.tor_socks_proxy = data['tor_socks_proxy']
+            update_env('TOR_SOCKS_PROXY', data['tor_socks_proxy'])
+            
+        return jsonify({
+            'success': True,
+            'message': 'Network settings updated',
+            'tor_enabled': settings.tor_enabled
+        })
+
     @app.route('/api/settings/tools', methods=['POST'])
     def update_tool_settings():
         """Update tool configuration."""

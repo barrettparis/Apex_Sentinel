@@ -557,6 +557,32 @@ async function saveCustomSettings() {
     }
 }
 
+async function saveNetworkSettings() {
+    const torEnabled = document.getElementById('tor-switch').checked;
+    const torProxy = document.getElementById('tor-proxy-input').value;
+
+    try {
+        const response = await fetch('/api/settings/network', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tor_enabled: torEnabled,
+                tor_socks_proxy: torProxy
+            })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert("Network settings saved successfully");
+        } else {
+            alert("Failed to save network settings");
+        }
+    } catch (e) {
+        console.error(e);
+        alert("Connection error while saving network settings");
+    }
+}
+
 function toggleShadowHawk() {
     const switchEl = document.getElementById('shadowhawk-switch');
     switchEl.classList.toggle('active');
