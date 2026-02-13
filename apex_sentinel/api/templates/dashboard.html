@@ -4328,12 +4328,9 @@
 
         function generateNewReport() {
             if (currentMissionId) {
-                alert("Generating report for current mission...");
-                // In a real app, this would call a backend endpoint to generate a PDF/HTML report
-                // For now, we'll just trigger the export
-                exportScanResults();
+                window.open(`/api/reports/${currentMissionId}/export?format=html`, '_blank');
             } else {
-                alert("No active mission to generate report for.");
+                alert("No active mission to generate report for. Please start a scan first.");
             }
         }
 
@@ -4775,6 +4772,14 @@
         let autoScrollEnabled = true;
         let severityChart = null;
 
+        // Live Stats Variables
+        let scanTimerInterval;
+        let scanStartTime;
+        let eventCount = 0;
+        let speedInterval;
+        let portsFound = 0;
+        let findingsCount = 0;
+
         // --- INITIALIZATION ---
         document.addEventListener('DOMContentLoaded', function() {
             initChart();
@@ -4806,6 +4811,71 @@
                     cutout: '70%'
                 }
             });
+        }
+
+        // --- LIVE STATS ---
+        function startLiveStats() {
+            // Reset counters
+            portsFound = 0;
+            eventCount = 0;
+            findingsCount = 0;
+            scanStartTime = Date.now();
+
+            // Reset UI
+            updateStatUI('ports', 0);
+            updateStatUI('found', 0);
+            updateStatUI('tools', 1); // Assume 1 active mission
+
+            // Start Time Timer
+            if (scanTimerInterval) clearInterval(scanTimerInterval);
+            scanTimerInterval = setInterval(() => {
+                const now = Date.now();
+                const diff = Math.floor((now - scanStartTime) / 1000);
+                const minutes = Math.floor(diff / 60).toString().padStart(2, '0');
+                const seconds = (diff % 60).toString().padStart(2, '0');
+                const timeStr = `${minutes}:${seconds}`;
+                
+                // Update Bottom Bar Time
+                const timeEl = document.querySelector('.stat-item:nth-child(1) .stat-value');
+                if(timeEl) timeEl.innerText = timeStr;
+
+                // Update Right Sidebar Time
+                const rightTimeEl = document.querySelector('.stat-mini-card:nth-child(2) .stat-mini-value');
+                if(rightTimeEl) rightTimeEl.innerText = timeStr;
+            }, 1000);
+
+            // Start Speedometer (Events per second)
+            if (speedInterval) clearInterval(speedInterval);
+            speedInterval = setInterval(() => {
+                // Update Bottom Bar Speed
+                const speedEl = document.querySelector('.stat-item:nth-child(2) .stat-value');
+                if(speedEl) speedEl.innerText = `${eventCount}/s`;
+
+                // Update Right Sidebar Speed
+                const rightSpeedEl = document.querySelector('.stat-mini-card:nth-child(3) .stat-mini-value');
+                if(rightSpeedEl) rightSpeedEl.innerText = eventCount;
+
+                eventCount = 0; // Reset for next second
+            }, 1000);
+        }
+
+        function stopLiveStats() {
+            clearInterval(scanTimerInterval);
+            clearInterval(speedInterval);
+            updateStatUI('tools', 0);
+        }
+
+        function updateStatUI(type, value) {
+            if (type === 'ports') {
+                const el = document.querySelector('.stat-mini-card:nth-child(1) .stat-mini-value');
+                if(el) el.innerText = value;
+            } else if (type === 'tools') {
+                const el = document.querySelector('.stat-mini-card:nth-child(4) .stat-mini-value');
+                if(el) el.innerText = value;
+            } else if (type === 'found') {
+                const el = document.querySelector('.stat-item:nth-child(3) .stat-value');
+                if(el) el.innerText = value;
+            }
         }
 
         // --- MISSION CONTROL ---
@@ -4873,6 +4943,8 @@
                 document.getElementById('logs-content').innerHTML = ''; // Clear previous run
                 addTerminalLine("System", "Session started. Interactive shell ready.", "success");
                 
+                startLiveStats();
+
             } catch (error) {
                 console.error("Start scan failed:", error);
                 alert("Failed to start scan.");
@@ -4894,6 +4966,7 @@
                     missionSocket.close();
                 }
                 
+                stopLiveStats();
                 addLogEntry(new Date().toLocaleTimeString(), "INFO", "system", "Mission stopped by user.");
                 
             } catch (error) {
@@ -4920,7 +4993,8 @@
 
         function handleMissionEvent(data) {
             const time = new Date().toLocaleTimeString();
-            
+            eventCount++; // Increment for speed gauge
+
             if (data.type === 'log') {
                 // Map log levels to terminal styles
                 let style = "output";
@@ -4942,6 +5016,12 @@
                 }
 
                 addTerminalLine(data.level, prefix + data.message, style);
+
+                // Heuristic for Ports Scanned
+                if (data.message && (data.message.includes('open port') || data.message.includes('Discovered'))) {
+                    portsFound++;
+                    updateStatUI('ports', portsFound);
+                }
             } 
             else if (data.type === 'progress') {
                 updateProgress(data.phase, data.percent);
@@ -4953,6 +5033,7 @@
                     document.getElementById('btn-stop').disabled = true;
                     document.getElementById('manual-cmd-input').disabled = true; // Disable input on stop
                     addTerminalLine("System", "Session closed.", "info");
+                    stopLiveStats();
                 }
             } 
             else if (data.type === 'finding') {
@@ -4974,6 +5055,10 @@
         }
 
         function addFinding(finding) {
+            // Increment Found Counter
+            findingsCount++;
+            updateStatUI('found', findingsCount);
+
             // Add to Critical Findings Sidebar
             const list = document.querySelector('.findings-list');
             const item = document.createElement('div');
