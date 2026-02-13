@@ -29,8 +29,9 @@ class ShellTool(BaseTool):
         # Magic string to capture CWD after execution
         cwd_marker = "___CWD_CAPTURE___="
         
-        # Use newline to separate command from CWD capture to handle comments in command
-        full_command = f"{command}\necho '{cwd_marker}'$PWD"
+        # Construct command to run user input, capture return code, print CWD, then exit with original return code
+        # We use \n to separate commands to handle comments in the user input
+        full_command = f"{command}\nRET=$?; echo '{cwd_marker}'$PWD; exit $RET"
 
         try:
             process = await asyncio.create_subprocess_shell(
@@ -60,11 +61,11 @@ class ShellTool(BaseTool):
             stdout_str = stdout_bytes.decode('utf-8', errors='replace')
             stderr_str = stderr_bytes.decode('utf-8', errors='replace')
             
-            # Clean ANSI codes and null bytes using BaseTool method
+            # Clean ANSI codes and null bytes
             stdout_str = self._sanitize_output(stdout_str)
             stderr_str = self._sanitize_output(stderr_str)
             
-            # Parse out the new CWD
+            # Parse out the new CWD and clean stdout
             new_cwd = self._cwd
             clean_stdout = stdout_str
             
@@ -78,7 +79,7 @@ class ShellTool(BaseTool):
             # Update state
             self._cwd = new_cwd
             
-            # Truncate output if too long
+            # Truncate output if too long to preserve context window
             if len(clean_stdout) > self.MAX_OUTPUT_LENGTH:
                 clean_stdout = clean_stdout[:self.MAX_OUTPUT_LENGTH] + "\n... [Output Truncated]"
             
