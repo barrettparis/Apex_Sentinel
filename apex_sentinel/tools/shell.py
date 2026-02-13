@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-import re
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
 
@@ -15,15 +14,14 @@ class ShellTool(BaseTool):
         "The shell maintains state (like current working directory) between commands. "
         "Input should be the raw command string (e.g., 'ls -la', 'cd /tmp', 'cat file.txt')."
     )
+    
+    # Safety limits
+    TIMEOUT_SECONDS = 60
+    MAX_OUTPUT_LENGTH = 8000
 
     def __init__(self):
         # Initialize with current process working directory
         self._cwd = os.getcwd()
-
-    def _strip_ansi(self, text: str) -> str:
-        """Remove ANSI escape sequences from output."""
-        ansi_escape = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
-        return ansi_escape.sub('', text)
 
     async def execute(self, command: str, **kwargs) -> Dict[str, Any]:
         logger.info(f"Executing shell command: {command} in {self._cwd}")
@@ -31,8 +29,8 @@ class ShellTool(BaseTool):
         # Magic string to capture CWD after execution
         cwd_marker = "___CWD_CAPTURE___="
         
-        # Chain the command with an echo of the new PWD to capture state changes (like cd)
-        full_command = f"{command}; echo '{cwd_marker}'$PWD"
+        # Use newline to separate command from CWD capture to handle comments in command
+        full_command = f"{command}\necho '{cwd_marker}'$PWD"
 
         try:
             process = await asyncio.create_subprocess_shell(
@@ -42,14 +40,29 @@ class ShellTool(BaseTool):
                 cwd=self._cwd,
                 executable="/bin/bash"
             )
-            stdout_bytes, stderr_bytes = await process.communicate()
+            
+            try:
+                stdout_bytes, stderr_bytes = await asyncio.wait_for(
+                    process.communicate(), 
+                    timeout=self.TIMEOUT_SECONDS
+                )
+            except asyncio.TimeoutError:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+                return {
+                    "error": f"Command timed out after {self.TIMEOUT_SECONDS} seconds",
+                    "returncode": -1,
+                    "cwd": self._cwd
+                }
             
             stdout_str = stdout_bytes.decode('utf-8', errors='replace')
             stderr_str = stderr_bytes.decode('utf-8', errors='replace')
             
-            # Clean ANSI codes BEFORE parsing CWD
-            stdout_str = self._strip_ansi(stdout_str)
-            stderr_str = self._strip_ansi(stderr_str)
+            # Clean ANSI codes and null bytes using BaseTool method
+            stdout_str = self._sanitize_output(stdout_str)
+            stderr_str = self._sanitize_output(stderr_str)
             
             # Parse out the new CWD
             new_cwd = self._cwd
@@ -64,10 +77,17 @@ class ShellTool(BaseTool):
 
             # Update state
             self._cwd = new_cwd
+            
+            # Truncate output if too long
+            if len(clean_stdout) > self.MAX_OUTPUT_LENGTH:
+                clean_stdout = clean_stdout[:self.MAX_OUTPUT_LENGTH] + "\n... [Output Truncated]"
+            
+            if len(stderr_str) > self.MAX_OUTPUT_LENGTH:
+                stderr_str = stderr_str[:self.MAX_OUTPUT_LENGTH] + "\n... [Output Truncated]"
 
             return {
-                "stdout": self._sanitize_output(clean_stdout),
-                "stderr": self._sanitize_output(stderr_str),
+                "stdout": clean_stdout.strip(),
+                "stderr": stderr_str.strip(),
                 "returncode": process.returncode,
                 "cwd": self._cwd
             }
