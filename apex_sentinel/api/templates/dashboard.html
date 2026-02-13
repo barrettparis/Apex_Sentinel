@@ -4993,7 +4993,7 @@
 
         function handleMissionEvent(data) {
             const time = new Date().toLocaleTimeString();
-            eventCount++; // Increment for speed gauge
+            eventCount++; 
 
             if (data.type === 'log') {
                 // Map log levels to terminal styles
@@ -5012,16 +5012,10 @@
                 } else if (data.level === 'SUCCESS') {
                     style = "success";
                 } else if (data.level === 'TERM') {
-                    style = "output"; // Raw output
+                    style = "output"; 
                 }
 
                 addTerminalLine(data.level, prefix + data.message, style);
-
-                // Heuristic for Ports Scanned
-                if (data.message && (data.message.includes('open port') || data.message.includes('Discovered'))) {
-                    portsFound++;
-                    updateStatUI('ports', portsFound);
-                }
             } 
             else if (data.type === 'progress') {
                 updateProgress(data.phase, data.percent);
@@ -5031,15 +5025,17 @@
                     document.getElementById('btn-start').disabled = false;
                     document.getElementById('btn-start').innerText = "Start Scan";
                     document.getElementById('btn-stop').disabled = true;
-                    document.getElementById('manual-cmd-input').disabled = true; // Disable input on stop
+                    document.getElementById('manual-cmd-input').disabled = true; 
                     addTerminalLine("System", "Session closed.", "info");
                     stopLiveStats();
+                    
+                    // Refresh reports list
+                    loadReports();
                 }
             } 
             else if (data.type === 'finding') {
                 addFinding(data.data);
             }
-            // --- NEW: Handle Stat Updates ---
             else if (data.type === 'stat') {
                 updateStatUI(data.key, data.value);
             }
@@ -5051,17 +5047,29 @@
             const progLabel = document.querySelector('.progress-label span:first-child');
             const progPercent = document.querySelector('.progress-label span:last-child');
             const progBar = document.querySelector('.progress-bar-fill');
+            const statProgress = document.getElementById('stat-progress');
             
             if (phaseText) phaseText.innerText = phase;
             if (progLabel) progLabel.innerText = phase;
             if (progPercent) progPercent.innerText = percent + "%";
             if (progBar) progBar.style.width = percent + "%";
+            if (statProgress) statProgress.innerText = percent + "%";
         }
 
         function addFinding(finding) {
             // Increment Found Counter
             findingsCount++;
             updateStatUI('found', findingsCount);
+
+            // Update Total Vulnerabilities Card
+            const totalEl = document.getElementById('stat-total-vuln');
+            if (totalEl) totalEl.innerText = parseInt(totalEl.innerText || 0) + 1;
+
+            // Update Critical Card if applicable
+            if (finding.severity.toLowerCase() === 'critical' || finding.severity.toLowerCase() === 'high') {
+                const critEl = document.getElementById('stat-critical');
+                if (critEl) critEl.innerText = parseInt(critEl.innerText || 0) + 1;
+            }
 
             // Add to Critical Findings Sidebar
             const list = document.querySelector('.findings-list');
@@ -5070,7 +5078,7 @@
             item.innerHTML = `
                 <div class="finding-title">${finding.title}</div>
                 <div class="finding-meta">
-                    <span class="cvss-mini-badge">${finding.cvss}</span>
+                    <span class="cvss-mini-badge">${finding.severity.toUpperCase()}</span>
                     <span class="finding-location">${finding.location}</span>
                 </div>
             `;
@@ -5084,6 +5092,43 @@
                     severityChart.data.datasets[0].data[idx]++;
                     severityChart.update();
                 }
+            }
+
+            // Add to Scan Results Table (if visible)
+            const resultsContainer = document.getElementById('scan-results-rows');
+            if (resultsContainer) {
+                // Remove empty state if present
+                if (resultsContainer.querySelector('.text-center')) {
+                    resultsContainer.innerHTML = '';
+                }
+                
+                const row = document.createElement('div');
+                row.className = 'table-row';
+                let sevColor = '#10b981';
+                const sev = finding.severity.toLowerCase();
+                if(sev === 'medium') sevColor = '#eab308';
+                if(sev === 'high') sevColor = '#f59e0b';
+                if(sev === 'critical') sevColor = '#ef4444';
+                
+                row.style.borderLeftColor = sevColor;
+                row.innerHTML = `
+                    <div class="custom-checkbox"><i data-lucide="check"></i></div>
+                    <div class="severity-badge" style="color:${sevColor}; background-color:${sevColor}15; border-color:${sevColor}30">
+                        ${sev.toUpperCase()}
+                    </div>
+                    <div style="overflow:hidden;">
+                        <span class="vuln-title">${finding.title}</span>
+                        <span class="vuln-subtitle">${finding.description ? finding.description.substring(0, 60) : ''}</span>
+                    </div>
+                    <div><span class="location-tag">${finding.location}</span></div>
+                    <div class="cvss-score"><span class="score-num" style="color:${sevColor}">-</span></div>
+                    <div><span class="status-badge status-new">New</span></div>
+                    <div class="row-actions">
+                        <button class="row-action-btn"><i data-lucide="eye" width="14" height="14"></i></button>
+                    </div>
+                `;
+                resultsContainer.prepend(row);
+                if (typeof lucide !== 'undefined') lucide.createIcons();
             }
         }
 

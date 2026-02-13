@@ -87,7 +87,10 @@ class NmapTool(BaseTool):
                 logging.error(f"Nmap failed: {stderr_str}")
                 raise RuntimeError(f"Nmap execution failed: {stderr_str}")
 
-            return self._parse_output(stdout_str, target, ports, scan_type)
+            # Parse output but also return raw XML
+            result = self._parse_output(stdout_str, target, ports, scan_type)
+            result['raw_output'] = stdout_str
+            return result
 
         except Exception as e:
             logging.error(f"Error executing nmap: {str(e)}")

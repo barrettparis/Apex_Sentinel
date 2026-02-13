@@ -7,6 +7,7 @@ import re
 import csv
 import io
 import psutil
+import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, Any, AsyncGenerator, List, Optional
@@ -21,6 +22,7 @@ from pydantic import BaseModel
 
 from apex_sentinel.tools.shell import ShellTool
 from apex_sentinel.core.orchestrator import PentestOrchestrator
+from apex_sentinel.core.config import settings
 
 # Optional Imports
 try:
@@ -76,9 +78,11 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 SETTINGS_FILE = BASE_DIR / "settings.json"
+RESULTS_DIR = settings.results_dir # Use configured results dir
 
 TEMPLATE_DIR.mkdir(exist_ok=True)
 STATIC_DIR.mkdir(exist_ok=True)
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -300,12 +304,12 @@ class MissionManager:
     async def stop_mission(self, mission_id: str):
         if mission_id in self.active_missions:
             self.active_missions[mission_id]["status"] = "stopped"
-            
-            # Archive mission to history
             mission_data = self.active_missions[mission_id]
             mission_data["end_time"] = datetime.now().isoformat()
             
-            # Remove shell instance before archiving (not serializable/needed later)
+            # Save artifacts to disk
+            await self.save_mission_artifacts(mission_data)
+            
             if "shell" in mission_data:
                 del mission_data["shell"]
                 
@@ -316,6 +320,33 @@ class MissionManager:
             await notification_manager.add("Mission Stopped", f"Scan stopped for {mission_data['target']}", "warning")
             return True
         return False
+
+    async def save_mission_artifacts(self, mission_data: Dict):
+        """Save mission data to structured files"""
+        try:
+            target_safe = re.sub(r'[^a-zA-Z0-9_\-\.]', '_', mission_data['target'])
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            mission_dir = RESULTS_DIR / target_safe / f"{timestamp}_{mission_data['id'][:8]}"
+            mission_dir.mkdir(parents=True, exist_ok=True)
+
+            # Save JSON Data
+            with open(mission_dir / "report.json", "w") as f:
+                json.dump(mission_data, f, indent=2, default=str)
+
+            # Save Logs
+            with open(mission_dir / "mission.log", "w") as f:
+                for log in mission_data.get("logs", []):
+                    f.write(f"[{log['time']}] [{log['level']}] {log['message']}\n")
+
+            # Generate and Save HTML Report
+            html_content = generate_html_report(mission_data)
+            with open(mission_dir / "report.html", "w") as f:
+                f.write(html_content)
+                
+            logger.info(f"Saved mission artifacts to {mission_dir}")
+            
+        except Exception as e:
+            logger.error(f"Failed to save mission artifacts: {e}")
 
     async def stream_mission(self, mission_id: str) -> AsyncGenerator[Dict[str, Any], None]:
         mission_data = self.active_missions.get(mission_id)
@@ -381,6 +412,131 @@ class MissionManager:
         await self.stop_mission(mission_id)
 
 manager = MissionManager()
+
+def generate_html_report(mission: Dict) -> str:
+    target = mission['target']
+    date = mission['start_time']
+    findings = mission.get("findings", [])
+    phases = mission.get("phases", [])
+    
+    # Calculate Stats
+    critical = len([f for f in findings if f.get('severity', '').lower() == 'critical'])
+    high = len([f for f in findings if f.get('severity', '').lower() == 'high'])
+    medium = len([f for f in findings if f.get('severity', '').lower() == 'medium'])
+    low = len([f for f in findings if f.get('severity', '').lower() == 'low'])
+
+    # Build Findings HTML
+    findings_html = ""
+    for f in findings:
+        sev = f.get('severity', 'low').lower()
+        color = "#ef4444" if sev == "critical" else "#f59e0b" if sev == "high" else "#eab308" if sev == "medium" else "#3b82f6"
+        findings_html += f"""
+        <div class="finding-card" style="border-left: 5px solid {color};">
+            <div class="finding-header">
+                <h3>{f.get('title')}</h3>
+                <span class="badge" style="background:{color}">{sev.upper()}</span>
+            </div>
+            <p><strong>Location:</strong> {f.get('location')}</p>
+            <p>{f.get('description')}</p>
+        </div>
+        """
+
+    # Build Recon HTML
+    recon_html = ""
+    recon_phase = next((p for p in phases if p.get('phase') == 'reconnaissance'), None)
+    if recon_phase and 'results' in recon_phase:
+        nmap_res = next((r for r in recon_phase['results'] if r.get('type') == 'nmap'), None)
+        if nmap_res and 'ports' in nmap_res:
+            rows = ""
+            for p in nmap_res['ports']:
+                rows += f"<tr><td>{p['port']}</td><td>{p['service']}</td><td>Open</td></tr>"
+            recon_html = f"""
+            <h3>Open Ports</h3>
+            <table>
+                <thead><tr><th>Port</th><th>Service</th><th>State</th></tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+            """
+            if 'raw_output' in nmap_res:
+                recon_html += f"""
+                <details>
+                    <summary>Raw Nmap Output</summary>
+                    <pre>{nmap_res['raw_output']}</pre>
+                </details>
+                """
+        else:
+            recon_html = "<p>No open ports detected.</p>"
+
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Security Report - {target}</title>
+        <style>
+            body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 1000px; margin: 0 auto; padding: 40px; background: #f9fafb; }}
+            h1 {{ color: #111; border-bottom: 2px solid #3b82f6; padding-bottom: 10px; }}
+            h2 {{ color: #444; margin-top: 30px; border-bottom: 1px solid #eee; padding-bottom: 5px; }}
+            .header {{ background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 30px; }}
+            .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }}
+            .stat-card {{ background: white; padding: 15px; border-radius: 6px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
+            .stat-num {{ display: block; font-size: 24px; font-weight: bold; }}
+            .stat-label {{ font-size: 12px; color: #666; text-transform: uppercase; }}
+            .finding-card {{ background: white; padding: 20px; margin-bottom: 15px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
+            .finding-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }}
+            .finding-header h3 {{ margin: 0; }}
+            .badge {{ color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.8em; font-weight: bold; }}
+            table {{ width: 100%; border-collapse: collapse; background: white; margin-top: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
+            th, td {{ padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }}
+            th {{ background-color: #f3f4f6; font-weight: 600; }}
+            details {{ margin-top: 10px; background: #fff; padding: 10px; border-radius: 4px; border: 1px solid #eee; }}
+            summary {{ cursor: pointer; font-weight: bold; color: #3b82f6; }}
+            pre {{ background: #1e293b; color: #e2e8f0; padding: 15px; border-radius: 4px; overflow-x: auto; font-size: 13px; }}
+            .footer {{ margin-top: 50px; text-align: center; color: #666; font-size: 0.9em; border-top: 1px solid #eee; padding-top: 20px; }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>Apex Sentinel Security Report</h1>
+            <p><strong>Target:</strong> {target}</p>
+            <p><strong>Date:</strong> {date}</p>
+            <p><strong>Scan ID:</strong> {mission['id']}</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card" style="border-top: 4px solid #ef4444;">
+                <span class="stat-num" style="color: #ef4444;">{critical}</span>
+                <span class="stat-label">Critical</span>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #f59e0b;">
+                <span class="stat-num" style="color: #f59e0b;">{high}</span>
+                <span class="stat-label">High</span>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #eab308;">
+                <span class="stat-num" style="color: #eab308;">{medium}</span>
+                <span class="stat-label">Medium</span>
+            </div>
+            <div class="stat-card" style="border-top: 4px solid #3b82f6;">
+                <span class="stat-num" style="color: #3b82f6;">{len(findings)}</span>
+                <span class="stat-label">Total Findings</span>
+            </div>
+        </div>
+
+        <h2>Executive Summary</h2>
+        <p>This report details the findings of an automated security assessment. The system performed reconnaissance, vulnerability scanning, and exploitation verification against <strong>{target}</strong>.</p>
+
+        <h2>Network Reconnaissance</h2>
+        {recon_html}
+
+        <h2>Detailed Findings</h2>
+        {findings_html if findings_html else "<p>No vulnerabilities detected.</p>"}
+
+        <div class="footer">
+            Generated by Apex Sentinel Autonomous Security System<br>
+            Confidential - For Internal Use Only
+        </div>
+    </body>
+    </html>
+    """
 
 # --- ENDPOINTS ---
 
