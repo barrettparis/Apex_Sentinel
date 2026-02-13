@@ -1,10 +1,12 @@
 import asyncio
 import logging
-import json
+import operator
 from datetime import datetime
-from typing import AsyncGenerator, Dict, Any, List
+from typing import Annotated, TypedDict, List, Dict, Any, AsyncGenerator, Union
 
-# Import Agents (Assuming these will be created in apex_sentinel/agents/)
+from langgraph.graph import StateGraph, END
+
+# Import Agents
 from apex_sentinel.agents.recon import ReconnaissanceAgent
 from apex_sentinel.agents.auth import AuthenticationAgent
 from apex_sentinel.agents.web import WebVulnerabilityAgent
@@ -14,177 +16,351 @@ from apex_sentinel.agents.privesc import PrivilegeEscalationAgent
 
 logger = logging.getLogger(__name__)
 
+# --- State Definition ---
+class ScanState(TypedDict):
+    target: str
+    mission_id: str
+    
+    # Data collected across phases
+    recon_data: Dict[str, Any]
+    auth_data: Dict[str, Any]
+    web_data: Dict[str, Any]
+    network_data: Dict[str, Any]
+    exfil_data: Dict[str, Any]
+    privesc_data: Dict[str, Any]
+    
+    # Critical Context
+    creds: Dict[str, Any]
+    shell_access: bool
+    
+    # Accumulators (using operator.add to append lists)
+    findings: Annotated[List[Dict[str, Any]], operator.add]
+    logs: Annotated[List[Dict[str, Any]], operator.add]
+    
+    # Execution tracking
+    current_phase: str
+    progress: int
+
 class PentestOrchestrator:
     """
-    Master orchestrator that coordinates all agents for a full automated pentest.
-    Follows the architecture: Recon -> Auth -> Web -> Network -> (Access?) -> Exfil -> PrivEsc
+    Orchestrates the multi-agent penetration test using LangGraph.
+    Manages state transitions and data flow between agents.
     """
     
     def __init__(self, target: str):
         self.target = target
-        self.all_findings = []
-        self.access_creds = {} # To store credentials if found
-        self.shell_access = False # Flag for RCE
+        self.graph = self._build_graph()
 
-    async def execute_full_pentest(self) -> AsyncGenerator[Dict[str, Any], None]:
-        """Run full automated pentest and yield real-time events"""
+    def _build_graph(self):
+        """Construct the StateGraph workflow"""
+        workflow = StateGraph(ScanState)
+
+        # Add Nodes
+        workflow.add_node("reconnaissance", self.recon_step)
+        workflow.add_node("authentication", self.auth_step)
+        workflow.add_node("web_scanning", self.web_step)
+        workflow.add_node("network_scan", self.network_step)
+        workflow.add_node("exfiltration", self.exfil_step)
+        workflow.add_node("privilege_escalation", self.privesc_step)
+        workflow.add_node("reporting", self.report_step)
+
+        # Define Edges (Workflow)
+        workflow.set_entry_point("reconnaissance")
+        workflow.add_edge("reconnaissance", "authentication")
+        workflow.add_edge("authentication", "web_scanning")
+        workflow.add_edge("web_scanning", "network_scan")
         
-        # --- Phase 1: Reconnaissance ---
-        yield {"type": "log", "level": "INFO", "message": "[1/6] Launching Reconnaissance Agent..."}
-        yield {"type": "progress", "phase": "Reconnaissance", "percent": 10}
+        # Conditional Logic: Only proceed to exploitation phases if access was gained
+        workflow.add_conditional_edges(
+            "network_scan",
+            self.check_access_condition,
+            {
+                "access_gained": "exfiltration",
+                "no_access": "reporting"
+            }
+        )
         
-        recon_agent = ReconnaissanceAgent(self.target)
-        recon_results = await recon_agent.execute()
-        self.all_findings.append(recon_results)
+        workflow.add_edge("exfiltration", "privilege_escalation")
+        workflow.add_edge("privilege_escalation", "reporting")
+        workflow.add_edge("reporting", END)
+
+        return workflow.compile()
+
+    # --- Node Implementations ---
+
+    async def recon_step(self, state: ScanState) -> Dict:
+        """Phase 1: Reconnaissance"""
+        log_msg = {"type": "log", "level": "INFO", "message": "[1/6] Starting Reconnaissance Agent..."}
         
-        # Yield full phase data for reporting
-        yield {"type": "phase_data", "phase": "reconnaissance", "data": recon_results}
+        agent = ReconnaissanceAgent(state["target"])
+        result = await agent.execute()
         
-        # Report Recon Findings
-        if 'results' in recon_results:
-            # Nmap results
-            nmap_res = next((r for r in recon_results['results'] if r.get('type') == 'nmap'), None)
+        # Extract findings for global list
+        new_findings = []
+        if 'results' in result:
+            # Parse Nmap findings
+            nmap_res = next((r for r in result['results'] if r.get('type') == 'nmap'), None)
             if nmap_res and 'ports' in nmap_res:
-                port_count = len(nmap_res['ports'])
-                # Update Dashboard Counter
-                yield {"type": "stat", "key": "ports", "value": port_count}
-                
                 for port in nmap_res['ports']:
-                    yield {"type": "log", "level": "SUCCESS", "message": f"Open Port: {port['port']}/{port['service']}"}
+                    new_findings.append({
+                        "title": f"Open Port {port['port']}/{port['service']}",
+                        "severity": "INFO",
+                        "description": f"Port {port['port']} is open running {port['service']}",
+                        "location": f"{state['target']}:{port['port']}",
+                        "tool": "nmap"
+                    })
             
-            # Subdomains
-            sub_res = next((r for r in recon_results['results'] if r.get('type') == 'subdomains'), None)
-            if sub_res and 'domains' in sub_res:
-                yield {"type": "log", "level": "INFO", "message": f"Found {len(sub_res['domains'])} subdomains"}
-            
-            # Exposed files
-            files_res = next((r for r in recon_results['results'] if r.get('type') == 'exposed_files'), None)
+            # Parse Exposed Files
+            files_res = next((r for r in result['results'] if r.get('type') == 'exposed_files'), None)
             if files_res and 'findings' in files_res:
                 for f in files_res['findings']:
-                    yield {"type": "finding", "data": {
-                        "title": f"Exposed File: {f['file']}", 
-                        "severity": f['severity'], 
+                    new_findings.append({
+                        "title": f"Exposed File: {f['file']}",
+                        "severity": f['severity'],
+                        "description": "Sensitive file found accessible via HTTP",
                         "location": f['url'],
-                        "description": "Sensitive file found during reconnaissance."
-                    }}
+                        "tool": "recon"
+                    })
 
-        if not recon_results.get('ready_for_next_phase'):
-            yield {"type": "log", "level": "ERROR", "message": "Reconnaissance failed to find target. Aborting."}
-            return
-
-        # --- Phase 2: Authentication ---
-        yield {"type": "log", "level": "INFO", "message": "[2/6] Launching Authentication Agent..."}
-        yield {"type": "progress", "phase": "Authentication", "percent": 30}
-        
-        auth_agent = AuthenticationAgent(self.target, recon_results)
-        auth_results = await auth_agent.execute()
-        self.all_findings.append(auth_results)
-        yield {"type": "phase_data", "phase": "authentication", "data": auth_results}
-        
-        for finding in auth_results.get('findings', []):
-            yield {"type": "finding", "data": {
-                "title": finding['type'], 
-                "severity": finding['severity'], 
-                "location": "/login",
-                "description": f"Auth Issue: {finding.get('payload') or finding.get('username')}"
-            }}
-            # Check if we gained credentials
-            if finding.get('confirmed') and 'username' in finding:
-                self.access_creds = finding
-                yield {"type": "log", "level": "SUCCESS", "message": f"Credentials Acquired: {finding['username']}"}
-
-        # --- Phase 3: Web Vulnerabilities ---
-        yield {"type": "log", "level": "INFO", "message": "[3/6] Launching Web Vulnerability Agent..."}
-        yield {"type": "progress", "phase": "Web Vulns", "percent": 50}
-        
-        web_agent = WebVulnerabilityAgent(self.target, recon_results)
-        web_results = await web_agent.execute()
-        self.all_findings.append(web_results)
-        yield {"type": "phase_data", "phase": "web_vulnerabilities", "data": web_results}
-        
-        for finding in web_results.get('findings', []):
-            yield {"type": "finding", "data": {
-                "title": finding['type'], 
-                "severity": finding['severity'], 
-                "location": finding.get('endpoint') or finding.get('parameter'),
-                "description": f"Payload: {finding.get('payload')}"
-            }}
-            if finding['type'] == 'Remote Code Execution':
-                self.shell_access = True
-
-        # --- Phase 4: Network Scanning ---
-        yield {"type": "log", "level": "INFO", "message": "[4/6] Launching Deep Network Scan..."}
-        yield {"type": "progress", "phase": "Network Scan", "percent": 70}
-        
-        network_agent = NetworkScanAgent(self.target)
-        network_results = await network_agent.execute()
-        self.all_findings.append(network_results)
-        yield {"type": "phase_data", "phase": "network_scan", "data": network_results}
-
-        # --- Phase 5: Data Exfiltration (Conditional) ---
-        if self.has_access():
-            yield {"type": "log", "level": "WARNING", "message": "[5/6] Access Confirmed. Starting Data Exfiltration Agent..."}
-            yield {"type": "progress", "phase": "Exfiltration", "percent": 85}
-            
-            exfil_agent = DataExfiltrationAgent(self.access_creds)
-            exfil_results = await exfil_agent.execute()
-            self.all_findings.append(exfil_results)
-            yield {"type": "phase_data", "phase": "exfiltration", "data": exfil_results}
-            
-            for finding in exfil_results.get('findings', []):
-                yield {"type": "log", "level": "WARNING", "message": f"Exfiltration: {finding.get('details')}"}
-        else:
-            yield {"type": "log", "level": "INFO", "message": "[5/6] No valid credentials found. Skipping Exfiltration."}
-
-        # --- Phase 6: Privilege Escalation (Conditional) ---
-        if self.has_shell_access():
-            yield {"type": "log", "level": "WARNING", "message": "[6/6] RCE Confirmed. Attempting Privilege Escalation..."}
-            yield {"type": "progress", "phase": "PrivEsc", "percent": 95}
-            
-            priv_agent = PrivilegeEscalationAgent(self.shell_access)
-            priv_results = await priv_agent.execute()
-            self.all_findings.append(priv_results)
-            yield {"type": "phase_data", "phase": "privilege_escalation", "data": priv_results}
-            
-            for finding in priv_results.get('findings', []):
-                yield {"type": "finding", "data": {
-                    "title": "Privilege Escalation Vector",
-                    "severity": "CRITICAL",
-                    "location": "System",
-                    "description": finding.get('details')
-                }}
-        else:
-            yield {"type": "log", "level": "INFO", "message": "[6/6] No shell access. Skipping Privilege Escalation."}
-
-        # --- Final Report ---
-        yield {"type": "progress", "phase": "Complete", "percent": 100}
-        yield {"type": "log", "level": "SUCCESS", "message": "Multi-Agent Pentest Complete. Generating Report..."}
-        
-        report = self.generate_report()
-        # In a real app, you might save this to disk or DB here
-        # yield {"type": "report", "data": report} 
-
-    def has_access(self):
-        """Check if any agent gained access"""
-        return bool(self.access_creds)
-    
-    def has_shell_access(self):
-        """Check if RCE was achieved"""
-        return self.shell_access
-    
-    def generate_report(self):
-        """Generate final penetration test report"""
         return {
-            'target': self.target,
-            'scan_date': datetime.now().isoformat(),
-            'phases': self.all_findings,
-            'summary': {
-                'total_vulnerabilities': sum(
-                    len(p.get('findings', [])) for p in self.all_findings if 'findings' in p
-                ),
-                'critical_count': sum(
-                    len([f for f in p.get('findings', []) if f.get('severity') == 'CRITICAL'])
-                    for p in self.all_findings if 'findings' in p
-                )
-            }
+            "recon_data": result,
+            "findings": new_findings,
+            "logs": [log_msg, {"type": "log", "level": "SUCCESS", "message": "Reconnaissance complete."}],
+            "current_phase": "reconnaissance",
+            "progress": 20
         }
+
+    async def auth_step(self, state: ScanState) -> Dict:
+        """Phase 2: Authentication"""
+        log_msg = {"type": "log", "level": "INFO", "message": "[2/6] Starting Authentication Agent..."}
+        
+        agent = AuthenticationAgent(state["target"], state.get("recon_data", {}))
+        result = await agent.execute()
+        
+        new_findings = []
+        creds = {}
+        
+        for f in result.get("findings", []):
+            new_findings.append({
+                "title": f.get("type", "Auth Issue"),
+                "severity": f.get("severity", "MEDIUM"),
+                "description": f"Authentication vulnerability found: {f.get('payload') or f.get('username')}",
+                "location": "/login",
+                "tool": "auth_agent"
+            })
+            # Capture credentials if found
+            if f.get("confirmed") and "username" in f:
+                creds = {"username": f["username"], "password": f.get("password"), "target_url": f"http://{state['target']}"}
+
+        return {
+            "auth_data": result,
+            "findings": new_findings,
+            "creds": creds,
+            "logs": [log_msg],
+            "current_phase": "authentication",
+            "progress": 40
+        }
+
+    async def web_step(self, state: ScanState) -> Dict:
+        """Phase 3: Web Vulnerabilities"""
+        log_msg = {"type": "log", "level": "INFO", "message": "[3/6] Starting Web Vulnerability Agent..."}
+        
+        agent = WebVulnerabilityAgent(state["target"], state.get("recon_data", {}))
+        result = await agent.execute()
+        
+        new_findings = []
+        shell_access = False
+        
+        for f in result.get("findings", []):
+            # Map detector findings to standard format
+            new_findings.append({
+                "title": f.get("title", f.get("type", "Web Vuln")),
+                "severity": f.get("severity", "MEDIUM"),
+                "description": f.get("description", "Web vulnerability detected"),
+                "location": f.get("location", state["target"]),
+                "cve": f.get("cve"),
+                "tool": f.get("tool", "web_agent")
+            })
+            
+            # Check for RCE
+            if "Remote Code Execution" in f.get("type", "") or "RCE" in f.get("title", ""):
+                shell_access = True
+
+        return {
+            "web_data": result,
+            "findings": new_findings,
+            "shell_access": shell_access,
+            "logs": [log_msg],
+            "current_phase": "web_vulnerabilities",
+            "progress": 60
+        }
+
+    async def network_step(self, state: ScanState) -> Dict:
+        """Phase 4: Deep Network Scan"""
+        log_msg = {"type": "log", "level": "INFO", "message": "[4/6] Starting Deep Network Scan..."}
+        
+        agent = NetworkScanAgent(state["target"])
+        result = await agent.execute()
+        
+        new_findings = []
+        if "findings" in result:
+            for f in result["findings"]:
+                new_findings.append({
+                    "title": f.get("title"),
+                    "severity": f.get("severity"),
+                    "description": f.get("description"),
+                    "location": f.get("location"),
+                    "tool": "network_agent"
+                })
+
+        return {
+            "network_data": result,
+            "findings": new_findings,
+            "logs": [log_msg],
+            "current_phase": "network_scan",
+            "progress": 75
+        }
+
+    def check_access_condition(self, state: ScanState) -> str:
+        """Conditional Edge: Check if we have credentials or shell access"""
+        if state.get("creds") or state.get("shell_access"):
+            return "access_gained"
+        return "no_access"
+
+    async def exfil_step(self, state: ScanState) -> Dict:
+        """Phase 5: Data Exfiltration (Simulated)"""
+        log_msg = {"type": "log", "level": "WARNING", "message": "[5/6] Access Confirmed. Starting Data Exfiltration..."}
+        
+        agent = DataExfiltrationAgent(state.get("creds", {}))
+        result = await agent.execute()
+        
+        new_findings = []
+        for f in result.get("findings", []):
+            new_findings.append({
+                "title": f.get("title"),
+                "severity": f.get("severity"),
+                "description": f.get("description"),
+                "location": f.get("location"),
+                "tool": "exfil_agent"
+            })
+
+        return {
+            "exfil_data": result,
+            "findings": new_findings,
+            "logs": [log_msg],
+            "current_phase": "exfiltration",
+            "progress": 85
+        }
+
+    async def privesc_step(self, state: ScanState) -> Dict:
+        """Phase 6: Privilege Escalation"""
+        log_msg = {"type": "log", "level": "WARNING", "message": "[6/6] Attempting Privilege Escalation..."}
+        
+        agent = PrivilegeEscalationAgent(state.get("shell_access", False))
+        result = await agent.execute()
+        
+        new_findings = []
+        for f in result.get("findings", []):
+            new_findings.append({
+                "title": f.get("title"),
+                "severity": f.get("severity"),
+                "description": f.get("description"),
+                "location": f.get("location"),
+                "tool": "privesc_agent"
+            })
+
+        return {
+            "privesc_data": result,
+            "findings": new_findings,
+            "logs": [log_msg],
+            "current_phase": "privilege_escalation",
+            "progress": 95
+        }
+
+    async def report_step(self, state: ScanState) -> Dict:
+        """Final Phase: Reporting"""
+        return {
+            "logs": [{"type": "log", "level": "SUCCESS", "message": "Mission Complete. Generating Report..."}],
+            "current_phase": "reporting",
+            "progress": 100
+        }
+
+    # --- Execution Wrapper ---
+
+    async def execute_full_pentest(self) -> AsyncGenerator[Dict[str, Any], None]:
+        """
+        Runs the LangGraph workflow and yields events for the API server.
+        Adapts LangGraph state updates to the event stream format expected by the frontend.
+        """
+        
+        # Initial State
+        initial_state: ScanState = {
+            "target": self.target,
+            "mission_id": "init",
+            "recon_data": {},
+            "auth_data": {},
+            "web_data": {},
+            "network_data": {},
+            "exfil_data": {},
+            "privesc_data": {},
+            "creds": {},
+            "shell_access": False,
+            "findings": [],
+            "logs": [],
+            "current_phase": "init",
+            "progress": 0
+        }
+
+        # Stream updates from the graph
+        async for output in self.graph.astream(initial_state):
+            # output is a dict where key is node name, value is the state update from that node
+            for node_name, state_update in output.items():
+                
+                # 1. Yield Progress
+                if "progress" in state_update:
+                    yield {
+                        "type": "progress",
+                        "phase": state_update.get("current_phase", node_name),
+                        "percent": state_update["progress"]
+                    }
+
+                # 2. Yield Logs
+                if "logs" in state_update:
+                    for log in state_update["logs"]:
+                        yield log
+
+                # 3. Yield Findings
+                if "findings" in state_update:
+                    for finding in state_update["findings"]:
+                        yield {
+                            "type": "finding",
+                            "data": finding
+                        }
+
+                # 4. Yield Phase Data (for report generation)
+                # Map node names to data keys
+                data_map = {
+                    "reconnaissance": "recon_data",
+                    "authentication": "auth_data",
+                    "web_scanning": "web_data",
+                    "network_scan": "network_data",
+                    "exfiltration": "exfil_data",
+                    "privilege_escalation": "privesc_data"
+                }
+                
+                if node_name in data_map:
+                    data_key = data_map[node_name]
+                    if data_key in state_update:
+                        yield {
+                            "type": "phase_data",
+                            "phase": node_name,
+                            "data": state_update[data_key]
+                        }
+                
+                # 5. Special Stat Updates (e.g. Port Counts)
+                if node_name == "reconnaissance" and "recon_data" in state_update:
+                    recon_res = state_update["recon_data"]
+                    if 'results' in recon_res:
+                        nmap_res = next((r for r in recon_res['results'] if r.get('type') == 'nmap'), None)
+                        if nmap_res and 'ports' in nmap_res:
+                            yield {"type": "stat", "key": "ports", "value": len(nmap_res['ports'])}
