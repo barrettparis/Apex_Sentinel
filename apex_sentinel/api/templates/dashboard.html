@@ -4199,6 +4199,10 @@
             fullConnectionDiagnostics();
             loadNotifications();
             loadDashboardStats();
+            
+            // Start Resource Polling (every 2 seconds)
+            setInterval(updateSystemResources, 2000);
+            
             // Poll for notifications every 30 seconds
             setInterval(loadNotifications, 30000);
         });
@@ -4526,6 +4530,9 @@
             }
             if (tabId === 'dashboard') {
                 loadDashboardStats();
+            }
+            if (tabId === 'vulnerabilities') {
+                loadVulnerabilities();
             }
         }
 
@@ -5123,6 +5130,107 @@
                 alert(JSON.stringify(data, null, 2));
             } catch (e) {
                 alert("Failed to load report details");
+            }
+        }
+
+        async function updateSystemResources() {
+            try {
+                const response = await fetch('/api/resources');
+                if (!response.ok) return;
+                const data = await response.json();
+
+                const cpuItem = document.querySelector('.resource-item:nth-child(1)');
+                if (cpuItem) {
+                    cpuItem.querySelector('.resource-value').innerText = data.cpu + "%";
+                    cpuItem.querySelector('.resource-bar-fill').style.width = data.cpu + "%";
+                }
+
+                const memItem = document.querySelector('.resource-item:nth-child(2)');
+                if (memItem) {
+                    memItem.querySelector('.resource-value').innerText = data.memory + "%";
+                    memItem.querySelector('.resource-bar-fill').style.width = data.memory + "%";
+                }
+
+                const netItem = document.querySelector('.resource-item:nth-child(3)');
+                if (netItem) {
+                    netItem.querySelector('.resource-value').innerText = data.network + "%";
+                    netItem.querySelector('.resource-bar-fill').style.width = data.network + "%";
+                }
+
+            } catch (e) {
+                console.error("Resource update failed", e);
+            }
+        }
+
+        async function loadVulnerabilities() {
+            try {
+                const response = await fetch('/api/reports');
+                const reports = await response.json();
+                
+                const grid = document.getElementById('cve-grid-container');
+                grid.innerHTML = '';
+                
+                let hasFindings = false;
+
+                for (const report of reports) {
+                    const detailResp = await fetch(`/api/reports/${report.id}`);
+                    const detail = await detailResp.json();
+                    
+                    if (detail.vulnerabilities && detail.vulnerabilities.length > 0) {
+                        hasFindings = true;
+                        detail.vulnerabilities.forEach(v => {
+                            const card = document.createElement('div');
+                            card.className = 'cve-card';
+                            
+                            let severityColor = '#10b981'; 
+                            const sev = (v.severity || 'low').toLowerCase();
+                            if(sev === 'medium') severityColor = '#eab308';
+                            if(sev === 'high') severityColor = '#f59e0b';
+                            if(sev === 'critical') severityColor = '#ef4444';
+
+                            card.style.borderColor = severityColor;
+
+                            card.innerHTML = `
+                                <div class="cve-top">
+                                    <div>
+                                        <span class="cve-id" style="color: ${severityColor}">${v.title || 'Unknown Vulnerability'}</span>
+                                        <div class="cve-date">
+                                            <i data-lucide="calendar" width="12" height="12"></i>
+                                            ${new Date(detail.timestamp || Date.now()).toLocaleDateString()}
+                                        </div>
+                                    </div>
+                                    <div class="cvss-badge" style="border: 2px solid ${severityColor}">
+                                        <span class="cvss-score-text">${v.cvss || '?'}</span>
+                                        <span class="cvss-label">CVSS</span>
+                                    </div>
+                                </div>
+                                <div class="cve-desc">${v.description || 'No description provided.'}</div>
+                                <div class="affected-systems">
+                                    <i data-lucide="server" width="12" height="12"></i>
+                                    ${v.location || report.target}
+                                </div>
+                                <div class="cve-footer">
+                                    <span class="patch-badge" style="background-color: ${severityColor}20; color: ${severityColor}">
+                                        ${(v.severity || 'UNKNOWN').toUpperCase()}
+                                    </span>
+                                    <div class="cve-actions">
+                                        <button class="cve-btn cve-btn-details">Details</button>
+                                    </div>
+                                </div>
+                            `;
+                            grid.appendChild(card);
+                        });
+                    }
+                }
+
+                if (!hasFindings) {
+                    grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: #6b7280;">No vulnerabilities detected yet.</div>';
+                }
+                
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+
+            } catch (e) {
+                console.error("Failed to load vulnerabilities", e);
             }
         }
     </script>

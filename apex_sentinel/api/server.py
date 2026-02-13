@@ -6,6 +6,7 @@ import random
 import re
 import csv
 import io
+import psutil
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, Any, AsyncGenerator, List, Optional
@@ -25,7 +26,10 @@ try:
     from sqlalchemy.orm import Session
     from passlib.context import CryptContext
     from jose import JWTError, jwt
-    from apex_sentinel.db import init_db, get_db, Target as DBTarget, Scan as DBScan, User as DBUser
+    from apex_sentinel.db import (
+        init_db, get_db, SessionLocal,
+        Target as DBTarget, Scan as DBScan, User as DBUser, Finding as DBFinding
+    )
     AUTH_AVAILABLE = True
 except ImportError as e:
     logging.warning(f"Missing dependencies for Auth/DB: {e}. Running in limited mode.")
@@ -33,7 +37,8 @@ except ImportError as e:
     Session = Any
     init_db = lambda: None
     get_db = lambda: None
-    DBTarget = DBScan = DBUser = None
+    SessionLocal = lambda: None
+    DBTarget = DBScan = DBUser = DBFinding = None
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -374,6 +379,25 @@ class MissionManager:
                         finding_json["timestamp"] = datetime.now().isoformat()
                     
                     mission_data["findings"].append(finding_json)
+
+                    # Persist to Database
+                    if AUTH_AVAILABLE:
+                        try:
+                            db = SessionLocal()
+                            scan = db.query(DBScan).filter(DBScan.uuid == mission_id).first()
+                            if scan:
+                                db_finding = DBFinding(
+                                    scan_id=scan.id,
+                                    title=finding_json.get("title", "Unknown"),
+                                    severity=finding_json.get("severity", "low"),
+                                    description=finding_json.get("description", "")
+                                )
+                                db.add(db_finding)
+                                db.commit()
+                            db.close()
+                        except Exception as db_e:
+                            logger.error(f"Database write error: {db_e}")
+
                     yield {
                         "type": "finding",
                         "data": finding_json
@@ -721,6 +745,21 @@ async def download_logs(mission_id: str):
         log_text,
         headers={"Content-Disposition": f"attachment; filename=mission-{mission_id}.log"}
     )
+
+@app.get("/api/resources")
+async def get_system_resources():
+    try:
+        cpu = psutil.cpu_percent(interval=None)
+        memory = psutil.virtual_memory().percent
+        # Simple network activity check placeholder
+        return {
+            "cpu": cpu,
+            "memory": memory,
+            "network": random.randint(5, 15), 
+            "api_credits": 100
+        }
+    except Exception:
+        return {"cpu": 0, "memory": 0, "network": 0, "api_credits": 0}
 
 @app.get("/health")
 async def health():
