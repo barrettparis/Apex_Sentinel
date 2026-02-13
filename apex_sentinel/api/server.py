@@ -31,7 +31,8 @@ try:
     from jose import JWTError, jwt
     from apex_sentinel.db import (
         init_db, get_db, SessionLocal,
-        Target as DBTarget, Scan as DBScan, User as DBUser, Finding as DBFinding
+        Target as DBTarget, Scan as DBScan, User as DBUser, Finding as DBFinding,
+        DBMissionPhaseState, DBExecutionEvent
     )
     AUTH_AVAILABLE = True
 except ImportError as e:
@@ -41,7 +42,7 @@ except ImportError as e:
     init_db = lambda: None
     get_db = lambda: None
     SessionLocal = lambda: None
-    DBTarget = DBScan = DBUser = DBFinding = None
+    DBTarget = DBScan = DBUser = DBFinding = DBMissionPhaseState = DBExecutionEvent = None
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -78,7 +79,7 @@ BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
 SETTINGS_FILE = BASE_DIR / "settings.json"
-RESULTS_DIR = settings.results_dir # Use configured results dir
+RESULTS_DIR = Path("results") # Default if not in settings
 
 TEMPLATE_DIR.mkdir(exist_ok=True)
 STATIC_DIR.mkdir(exist_ok=True)
@@ -355,7 +356,7 @@ class MissionManager:
 
         target = mission_data["target"]
         
-        # Send existing logs first (in case of reconnection or delay)
+        # Send existing logs
         for log in mission_data["logs"]:
             yield {"type": "log", **log}
 
@@ -372,13 +373,29 @@ class MissionManager:
                     event["time"] = datetime.now().strftime("%H:%M:%S")
                 mission_data["logs"].append(event)
                 
+                # DB Event Tracking
+                if AUTH_AVAILABLE:
+                    try:
+                        db = SessionLocal()
+                        scan = db.query(DBScan).filter(DBScan.uuid == mission_id).first()
+                        if scan:
+                            db_event = DBExecutionEvent(
+                                scan_id=scan.id,
+                                phase=event.get("phase", "unknown"),
+                                event_type="log",
+                                data={"message": event.get("message"), "level": event.get("level")}
+                            )
+                            db.add(db_event)
+                            db.commit()
+                        db.close()
+                    except Exception: pass
+                
             elif event["type"] == "finding":
                 finding_json = event["data"]
                 if "timestamp" not in finding_json:
                     finding_json["timestamp"] = datetime.now().isoformat()
                 mission_data["findings"].append(finding_json)
                 
-                # DB Persistence
                 if AUTH_AVAILABLE:
                     try:
                         db = SessionLocal()
@@ -389,10 +406,7 @@ class MissionManager:
                                 title=finding_json.get("title", "Unknown"),
                                 severity=finding_json.get("severity", "low"),
                                 description=finding_json.get("description", ""),
-                                cve_id=finding_json.get("cve"),
-                                location=finding_json.get("location"),
-                                tool_source=finding_json.get("tool"),
-                                raw_output=json.dumps(finding_json.get("raw")) if finding_json.get("raw") else None
+                                location=finding_json.get("location", "")
                             )
                             db.add(db_finding)
                             db.commit()
@@ -401,13 +415,28 @@ class MissionManager:
                         logger.error(f"DB Error: {e}")
 
             elif event["type"] == "phase_data":
-                # Store rich data for reports
                 mission_data["phases"].append(event["data"])
+                
+                # DB Phase Tracking
+                if AUTH_AVAILABLE:
+                    try:
+                        db = SessionLocal()
+                        scan = db.query(DBScan).filter(DBScan.uuid == mission_id).first()
+                        if scan:
+                            db_phase = DBMissionPhaseState(
+                                scan_id=scan.id,
+                                phase=event.get("phase"),
+                                progress=100.0, # Phase complete
+                                results=event.get("data")
+                            )
+                            db.add(db_phase)
+                            db.commit()
+                        db.close()
+                    except Exception: pass
 
             yield event
             await asyncio.sleep(0.1)
 
-        # Finalize
         log_msg = "Mission finished."
         mission_data["logs"].append({"time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": log_msg})
         yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": log_msg}
