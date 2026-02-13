@@ -37,13 +37,25 @@ class PentestOrchestrator:
         recon_results = await recon_agent.execute()
         self.all_findings.append(recon_results)
         
+        # Yield full phase data for reporting
+        yield {"type": "phase_data", "phase": "reconnaissance", "data": recon_results}
+        
         # Report Recon Findings
         if 'results' in recon_results:
             # Nmap results
             nmap_res = next((r for r in recon_results['results'] if r.get('type') == 'nmap'), None)
             if nmap_res and 'ports' in nmap_res:
+                port_count = len(nmap_res['ports'])
+                # Update Dashboard Counter
+                yield {"type": "stat", "key": "ports", "value": port_count}
+                
                 for port in nmap_res['ports']:
                     yield {"type": "log", "level": "SUCCESS", "message": f"Open Port: {port['port']}/{port['service']}"}
+            
+            # Subdomains
+            sub_res = next((r for r in recon_results['results'] if r.get('type') == 'subdomains'), None)
+            if sub_res and 'domains' in sub_res:
+                yield {"type": "log", "level": "INFO", "message": f"Found {len(sub_res['domains'])} subdomains"}
             
             # Exposed files
             files_res = next((r for r in recon_results['results'] if r.get('type') == 'exposed_files'), None)
@@ -67,6 +79,7 @@ class PentestOrchestrator:
         auth_agent = AuthenticationAgent(self.target, recon_results)
         auth_results = await auth_agent.execute()
         self.all_findings.append(auth_results)
+        yield {"type": "phase_data", "phase": "authentication", "data": auth_results}
         
         for finding in auth_results.get('findings', []):
             yield {"type": "finding", "data": {
@@ -87,6 +100,7 @@ class PentestOrchestrator:
         web_agent = WebVulnerabilityAgent(self.target, recon_results)
         web_results = await web_agent.execute()
         self.all_findings.append(web_results)
+        yield {"type": "phase_data", "phase": "web_vulnerabilities", "data": web_results}
         
         for finding in web_results.get('findings', []):
             yield {"type": "finding", "data": {
@@ -105,6 +119,7 @@ class PentestOrchestrator:
         network_agent = NetworkScanAgent(self.target)
         network_results = await network_agent.execute()
         self.all_findings.append(network_results)
+        yield {"type": "phase_data", "phase": "network_scan", "data": network_results}
 
         # --- Phase 5: Data Exfiltration (Conditional) ---
         if self.has_access():
@@ -114,6 +129,7 @@ class PentestOrchestrator:
             exfil_agent = DataExfiltrationAgent(self.access_creds)
             exfil_results = await exfil_agent.execute()
             self.all_findings.append(exfil_results)
+            yield {"type": "phase_data", "phase": "exfiltration", "data": exfil_results}
             
             for finding in exfil_results.get('findings', []):
                 yield {"type": "log", "level": "WARNING", "message": f"Exfiltration: {finding.get('details')}"}
@@ -128,6 +144,7 @@ class PentestOrchestrator:
             priv_agent = PrivilegeEscalationAgent(self.shell_access)
             priv_results = await priv_agent.execute()
             self.all_findings.append(priv_results)
+            yield {"type": "phase_data", "phase": "privilege_escalation", "data": priv_results}
             
             for finding in priv_results.get('findings', []):
                 yield {"type": "finding", "data": {

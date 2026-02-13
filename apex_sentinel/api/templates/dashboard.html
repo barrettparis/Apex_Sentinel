@@ -5039,6 +5039,10 @@
             else if (data.type === 'finding') {
                 addFinding(data.data);
             }
+            // --- NEW: Handle Stat Updates ---
+            else if (data.type === 'stat') {
+                updateStatUI(data.key, data.value);
+            }
         }
 
         function updateProgress(phase, percent) {
