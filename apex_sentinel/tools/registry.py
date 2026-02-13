@@ -6,6 +6,9 @@ from apex_sentinel.tools.shell import ShellTool
 from apex_sentinel.tools.network.nmap import NmapTool
 from apex_sentinel.tools.exploitation.metasploit import MetasploitTool
 from apex_sentinel.tools.web.subfinder import SubfinderTool
+from apex_sentinel.tools.web.httpx import HttpxTool
+from apex_sentinel.tools.web.nuclei import NucleiTool
+from apex_sentinel.tools.web.skipfish import SkipfishTool
 
 class ToolRegistry:
     def __init__(self):
@@ -28,3 +31,6 @@ registry.register(ShellTool())
 registry.register(NmapTool())
 registry.register(MetasploitTool())
 registry.register(SubfinderTool())
+registry.register(HttpxTool())
+registry.register(NucleiTool())
+registry.register(SkipfishTool())
