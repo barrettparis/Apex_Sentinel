@@ -64,6 +64,10 @@ class Finding(Base):
         title = Column(String)
         severity = Column(String)
         description = Column(Text)
+        cve_id = Column(String, nullable=True)
+        location = Column(String, nullable=True)
+        tool_source = Column(String, nullable=True)
+        raw_output = Column(Text, nullable=True)
         created_at = Column(DateTime, default=datetime.utcnow)
         
         scan = relationship("Scan", back_populates="findings")

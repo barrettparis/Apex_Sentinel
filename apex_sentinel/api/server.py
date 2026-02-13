@@ -388,7 +388,11 @@ class MissionManager:
                                 scan_id=scan.id,
                                 title=finding_json.get("title", "Unknown"),
                                 severity=finding_json.get("severity", "low"),
-                                description=finding_json.get("description", "")
+                                description=finding_json.get("description", ""),
+                                cve_id=finding_json.get("cve"),
+                                location=finding_json.get("location"),
+                                tool_source=finding_json.get("tool"),
+                                raw_output=json.dumps(finding_json.get("raw")) if finding_json.get("raw") else None
                             )
                             db.add(db_finding)
                             db.commit()
@@ -775,7 +779,7 @@ async def export_report(report_id: str, format: str = "json"):
         # Create CSV of findings
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["Severity", "Title", "Location", "Description", "CVSS"])
+        writer.writerow(["Severity", "Title", "Location", "Description", "CVSS", "CVE", "Tool"])
         
         for f in mission.get("findings", []):
             writer.writerow([
@@ -783,7 +787,9 @@ async def export_report(report_id: str, format: str = "json"):
                 f.get("title", "Untitled"),
                 f.get("location", "unknown"),
                 f.get("description", ""),
-                f.get("cvss", "")
+                f.get("cvss", ""),
+                f.get("cve", ""),
+                f.get("tool", "")
             ])
         
         output.seek(0)
