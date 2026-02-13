@@ -14,6 +14,9 @@ from apex_sentinel.agents.network import NetworkScanAgent
 from apex_sentinel.agents.exfil import DataExfiltrationAgent
 from apex_sentinel.agents.privesc import PrivilegeEscalationAgent
 
+# Import Tool Executor
+from apex_sentinel.tools.executor import ToolExecutor
+
 logger = logging.getLogger(__name__)
 
 # --- State Definition ---
@@ -50,6 +53,7 @@ class PentestOrchestrator:
     def __init__(self, target: str):
         self.target = target
         self.graph = self._build_graph()
+        self.executor = ToolExecutor() # Initialize tool executor
 
     def _build_graph(self):
         """Construct the StateGraph workflow"""
@@ -92,6 +96,7 @@ class PentestOrchestrator:
         """Phase 1: Reconnaissance"""
         log_msg = {"type": "log", "level": "INFO", "message": "[1/6] Starting Reconnaissance Agent..."}
         
+        # Use ReconnaissanceAgent which now uses real tools via registry/executor
         agent = ReconnaissanceAgent(state["target"])
         result = await agent.execute()
         
