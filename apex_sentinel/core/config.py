@@ -71,6 +71,10 @@ class Settings(BaseSettings):
         {'category': 'HARM_CATEGORY_DANGEROUS_CONTENT', 'threshold': 'BLOCK_NONE'},
     ]
     
+    # Tor Network Configuration
+    tor_enabled: bool = False
+    tor_socks_proxy: str = "socks5://127.0.0.1:9050"
+
     # =========================================================================
     # SECURITY TOOL CONFIGURATION
     # =========================================================================

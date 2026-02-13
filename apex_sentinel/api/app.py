@@ -194,7 +194,12 @@ class AutonomousMission:
         """Run Nmap and record results."""
         # Use nmap path from settings or default to nmap
         nmap_cmd = self.settings.nmap_path if self.settings.nmap_path else 'nmap'
-        cmd = f"{nmap_cmd} -sV -T4 --open {self.target}"
+        
+        if self.settings.tor_enabled:
+            # Use Connect Scan (-sT) and No Ping (-Pn) for Tor compatibility
+            cmd = f"{nmap_cmd} -sT -Pn -sV -T4 --open --proxies {self.settings.tor_socks_proxy} {self.target}"
+        else:
+            cmd = f"{nmap_cmd} -sV -T4 --open {self.target}"
         
         # Execute via shell tool
         result = await self.shell_tool.execute(cmd)
@@ -275,6 +280,10 @@ class AutonomousMission:
             # Replace placeholders if AI left them (basic check)
             cmd = cmd.replace("target", self.target)
             
+            # Route through Tor if enabled
+            if self.settings.tor_enabled and not cmd.strip().startswith('proxychains'):
+                cmd = f"proxychains {cmd}"
+            
             result = await self.shell_tool.execute(cmd)
             output = result.get('stdout', '')
             
@@ -340,6 +349,10 @@ def create_app(settings):
                 'custom_configured': bool(settings.custom_api_key),
                 'claude_model': settings.claude_model,
                 'custom_api_url': settings.custom_api_url,
+            },
+            'network': {
+                'tor_enabled': settings.tor_enabled,
+                'tor_proxy': settings.tor_socks_proxy,
             },
             'tools': {
                 'nmap_enabled': settings.nmap_enabled,
@@ -580,9 +593,16 @@ def create_app(settings):
             })
         
         try:
-            cmd = [settings.nmap_path, '-sV', '-T4', '--open', target]
+            cmd_args = [settings.nmap_path]
+            
+            if settings.tor_enabled:
+                # Enforce Tor settings: Connect scan, No ping, Proxy
+                cmd_args.extend(['-sT', '-Pn', '--proxies', settings.tor_socks_proxy])
+            
+            cmd_args.extend(['-sV', '-T4', '--open', target])
+            
             result = subprocess.run(
-                cmd,
+                cmd_args,
                 capture_output=True,
                 text=True,
                 timeout=settings.nmap_timeout
