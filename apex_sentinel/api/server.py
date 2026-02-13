@@ -134,6 +134,9 @@ class MissionRequest(BaseModel):
     mode: str = "docker"
     tool_params: Dict[str, Any] = {}
 
+class CommandRequest(BaseModel):
+    command: str
+
 class ChatRequest(BaseModel):
     prompt: str
 
@@ -538,6 +541,31 @@ async def create_mission(
 async def stop_mission(mission_id: str):
     await manager.stop_mission(mission_id)
     return {"status": "stopped"}
+
+@app.post("/missions/{mission_id}/command")
+async def execute_manual_command(mission_id: str, request: CommandRequest):
+    mission = manager.active_missions.get(mission_id)
+    if not mission:
+        raise HTTPException(status_code=404, detail="Mission not found or not running")
+    
+    shell = mission["shell"]
+    command = request.command
+    
+    # Log the manual input
+    log_entry = {"time": datetime.now().strftime("%H:%M:%S"), "level": "USER", "message": f"$ {command}"}
+    mission["logs"].append(log_entry)
+    
+    # Execute
+    result = await shell.execute(command)
+    output = result.get("stdout", "") + result.get("stderr", "")
+    if result.get("error"):
+        output += f"\n[Error: {result['error']}]"
+    
+    # Log the output
+    output_entry = {"time": datetime.now().strftime("%H:%M:%S"), "level": "TERM", "message": output}
+    mission["logs"].append(output_entry)
+    
+    return {"status": "executed", "output": output}
 
 @app.websocket("/ws/missions/{mission_id}")
 async def mission_websocket(websocket: WebSocket, mission_id: str):
