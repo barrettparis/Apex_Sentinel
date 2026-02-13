@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 class CVSSCalculator:
     def calculate(self, vector):
-        # In a real app, parse vector string. For now, return default high.
+        # Placeholder for full CVSS calculation logic
         return 7.5
 
 class AdvancedVulnerabilityDetector:
@@ -16,6 +16,14 @@ class AdvancedVulnerabilityDetector:
     
     def __init__(self):
         self.cvss_calculator = CVSSCalculator()
+        # Real-world signatures for common vulnerable services
+        self.signatures = {
+            "vsftpd 2.3.4": {"cve": "CVE-2011-2523", "sev": "CRITICAL", "title": "vsftpd 2.3.4 Backdoor"},
+            "Apache 2.4.49": {"cve": "CVE-2021-41773", "sev": "CRITICAL", "title": "Apache Path Traversal"},
+            "ProFTPD 1.3.5": {"cve": "CVE-2015-3306", "sev": "HIGH", "title": "ProFTPD Mod_Copy Command Execution"},
+            "OpenSSL 1.0.1": {"cve": "CVE-2014-0160", "sev": "CRITICAL", "title": "Heartbleed"},
+            "Apache Struts 2": {"cve": "CVE-2017-5638", "sev": "CRITICAL", "title": "Apache Struts RCE"},
+        }
 
     async def detect_vulnerabilities(self, target_info: dict) -> list:
         findings = []
@@ -52,21 +60,13 @@ class AdvancedVulnerabilityDetector:
 
     async def detect_by_service(self, target_info: dict) -> list:
         findings = []
-        # Real logic: Check service banners against known bad versions
-        # This is a simplified signature match
-        
-        signatures = {
-            "vsftpd 2.3.4": {"cve": "CVE-2011-2523", "sev": "CRITICAL", "title": "vsftpd 2.3.4 Backdoor"},
-            "Apache 2.4.49": {"cve": "CVE-2021-41773", "sev": "CRITICAL", "title": "Apache Path Traversal"},
-            "ProFTPD 1.3.5": {"cve": "CVE-2015-3306", "sev": "HIGH", "title": "ProFTPD Mod_Copy Command Execution"},
-        }
-
         for port_data in target_info.get('open_ports', []):
             service = port_data.get('service', '').lower()
             version = port_data.get('version', '')
             full_banner = f"{service} {version}".strip()
             
-            for sig, info in signatures.items():
+            # Check against known bad signatures
+            for sig, info in self.signatures.items():
                 if sig.lower() in full_banner.lower():
                     findings.append({
                         'type': 'Service Known Vulnerability',
