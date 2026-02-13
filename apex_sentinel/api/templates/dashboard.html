@@ -3164,17 +3164,17 @@
                 <!-- Port Scanner -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Scan target for open ports and services')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="nmap" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
-                        <span class="tool-name">Port Scanner</span>
+                        <span class="tool-name">Port Scanner (Nmap)</span>
                     </div>
                     <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
                 </div>
                 <!-- DNS Enumeration -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Discover DNS records and configurations')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="dnsenum" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">DNS Enumeration</span>
@@ -3184,7 +3184,7 @@
                 <!-- Subdomain Finder -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Enumerate subdomains of target domain')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="subfinder" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Subdomain Finder</span>
@@ -4440,61 +4440,25 @@
                 alert("Please describe your attack plan first.");
                 return;
             }
+            
+            // Just switch mode and notify user that the plan will be executed upon start
+            selectMode('AI-Driven Attack');
+            
+            // Extract potential target from prompt (simple regex)
+            const ipRegex = /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/;
+            const domainRegex = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\b/i;
+            
+            const targetInput = document.getElementById('target-input');
+            const foundIp = promptText.match(ipRegex);
+            const foundDomain = promptText.match(domainRegex);
 
-            const btn = document.querySelector('.ai-generate-btn');
-            const originalContent = btn.innerHTML;
-            btn.innerHTML = '<i data-lucide="loader-2" class="animate-spin"></i> Generating...';
-            btn.disabled = true;
-            if (typeof lucide !== 'undefined') lucide.createIcons();
-
-            try {
-                // 1. Switch Mode to Custom Attack
-                selectMode('Custom Attack');
-
-                // 2. Extract potential target from prompt (simple regex)
-                // Basic IP regex
-                const ipRegex = /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/;
-                // Basic Domain regex (simplified)
-                const domainRegex = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\b/i;
-                
-                const targetInput = document.getElementById('target-input');
-                const foundIp = promptText.match(ipRegex);
-                const foundDomain = promptText.match(domainRegex);
-
-                if (foundIp) {
-                    targetInput.value = foundIp[0];
-                } else if (foundDomain) {
-                    targetInput.value = foundDomain[0];
-                }
-
-                // 3. Switch to Chat Tab
-                switchTab('ai-chat');
-                
-                // 4. Add user message to chat
-                const planningPrompt = `Generate a detailed attack plan for the following objective: "${promptText}". 
-                Format the response as a step-by-step guide that I can execute. 
-                If a target is specified, include specific commands.`;
-
-                appendChatMessage('user', `Generate attack plan: ${promptText}`);
-
-                // 5. Send to AI Chat for planning
-                const response = await fetch('/ai/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: planningPrompt })
-                });
-                
-                const data = await response.json();
-                appendChatMessage('ai', data.response);
-
-            } catch (e) {
-                console.error("Plan generation failed:", e);
-                alert("Failed to generate attack plan.");
-            } finally {
-                btn.innerHTML = originalContent;
-                btn.disabled = false;
-                if (typeof lucide !== 'undefined') lucide.createIcons();
+            if (foundIp) {
+                targetInput.value = foundIp[0];
+            } else if (foundDomain) {
+                targetInput.value = foundDomain[0];
             }
+            
+            alert("Attack plan description captured. Click 'Start Scan' to execute.");
         }
 
         // Tooltip Logic
@@ -4725,6 +4689,15 @@
             }
 
             const mode = document.getElementById('selected-mode').innerText;
+            const description = document.getElementById('ai-prompt-text').value || "Perform a standard security assessment.";
+            
+            // Collect selected tools
+            const selectedTools = [];
+            document.querySelectorAll('.custom-checkbox.checked').forEach(cb => {
+                const toolName = cb.getAttribute('data-tool');
+                if (toolName) selectedTools.push(toolName);
+            });
+
             const btnStart = document.getElementById('btn-start');
             const btnStop = document.getElementById('btn-stop');
 
@@ -4741,6 +4714,8 @@
                     body: JSON.stringify({
                         target: target,
                         mode: mode !== "Select Mode" ? mode : "Quick Scan",
+                        description: description,
+                        selected_tools: selectedTools,
                         tool_params: {}
                     })
                 });
