@@ -65,6 +65,7 @@ app.add_middleware(
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATE_DIR = BASE_DIR / "templates"
 STATIC_DIR = BASE_DIR / "static"
+SETTINGS_FILE = BASE_DIR / "settings.json"
 
 TEMPLATE_DIR.mkdir(exist_ok=True)
 STATIC_DIR.mkdir(exist_ok=True)
@@ -147,12 +148,29 @@ class ReportResponse(BaseModel):
     port_count: int
 
 # --- SETTINGS & AI SERVICE ---
-SYSTEM_SETTINGS = {
-    "ai_provider": "openrouter",
-    "api_key": "",
-    "model_name": "openai/gpt-3.5-turbo",
-    "unrestricted_mode": False
-}
+def load_settings():
+    defaults = {
+        "ai_provider": "openrouter",
+        "api_key": "",
+        "model_name": "openai/gpt-3.5-turbo",
+        "unrestricted_mode": False
+    }
+    if SETTINGS_FILE.exists():
+        try:
+            text = SETTINGS_FILE.read_text()
+            if text.strip():
+                defaults.update(json.loads(text))
+        except Exception as e:
+            logger.error(f"Error loading settings: {e}")
+    return defaults
+
+def save_settings_file():
+    try:
+        SETTINGS_FILE.write_text(json.dumps(SYSTEM_SETTINGS, indent=2))
+    except Exception as e:
+        logger.error(f"Error saving settings: {e}")
+
+SYSTEM_SETTINGS = load_settings()
 
 # --- NOTIFICATION MANAGER ---
 class NotificationManager:
@@ -530,12 +548,18 @@ async def ai_chat(request: ChatRequest):
     response = await ai_service.get_response(request.prompt)
     return {"response": response}
 
+@app.get("/api/settings")
+async def get_settings():
+    return SYSTEM_SETTINGS
+
 @app.post("/settings")
 async def update_settings(settings: Dict[str, Any] = Body(...)):
     if "ai_provider" in settings: SYSTEM_SETTINGS["ai_provider"] = settings["ai_provider"]
     if "api_key" in settings: SYSTEM_SETTINGS["api_key"] = settings["api_key"]
     if "model_name" in settings: SYSTEM_SETTINGS["model_name"] = settings["model_name"]
     if "unrestricted_mode" in settings: SYSTEM_SETTINGS["unrestricted_mode"] = settings["unrestricted_mode"]
+    
+    save_settings_file()
     
     logger.info(f"Settings updated: {settings.keys()}")
     return {"status": "updated"}

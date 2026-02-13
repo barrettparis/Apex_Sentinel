@@ -4573,10 +4573,23 @@
         }
 
         // Settings Modal Logic
-        function toggleSettingsModal() {
+        async function toggleSettingsModal() {
             const modal = document.getElementById('settings-modal');
             modal.classList.toggle('show');
             if (modal.classList.contains('show')) {
+                // Fetch current settings to populate fields
+                try {
+                    const res = await fetch('/api/settings');
+                    if (res.ok) {
+                        const data = await res.json();
+                        document.getElementById('ai-provider-select').value = data.ai_provider || 'openrouter';
+                        document.getElementById('ai-api-key').value = data.api_key || '';
+                        document.getElementById('ai-model-name').value = data.model_name || '';
+                    }
+                } catch(e) { 
+                    console.error("Failed to load settings:", e); 
+                }
+
                 // Re-initialize icons inside modal if needed, though lucide usually handles it if called globally
                 if (typeof lucide !== 'undefined') lucide.createIcons();
                 handleProviderChange(); // Ensure UI state is correct
