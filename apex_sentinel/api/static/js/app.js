@@ -1,477 +1,688 @@
-// State
-let currentCwd = '/app';
-const input = document.getElementById('cmd-input');
-const output = document.getElementById('terminal-output');
-const historyDiv = document.getElementById('history');
-const promptCwd = document.getElementById('prompt-cwd');
-let isSaving = false;
+// Global State
+let currentMissionId = null;
+let missionSocket = null;
+let autoScrollEnabled = true;
+let severityChart = null;
+let scanTimerInterval;
+let scanStartTime;
+let eventCount = 0;
+let speedInterval;
+let portsFound = 0;
+let findingsCount = 0;
+let authToken = localStorage.getItem('apex_token');
+let isRegistering = false;
 
 // Initialization
-document.addEventListener('DOMContentLoaded', () => {
-    loadSettings();
-    loadDashboardData();
-    setupAutosave();
-    startLiveUpdates();
+document.addEventListener('DOMContentLoaded', function() {
+    console.log("Apex Sentinel UI Initialized");
+    checkAuth();
+    initChart();
     
-    // Bind Scan Button
-    const scanBtn = document.getElementById('btn-start-scan');
-    if (scanBtn) scanBtn.addEventListener('click', runScan);
-
-    // Bind Report Button
-    const reportBtn = document.getElementById('btn-generate-report');
-    if (reportBtn) reportBtn.addEventListener('click', generateReport);
+    // Start Pollers
+    setInterval(updateSystemResources, 2000);
+    setInterval(loadNotifications, 30000);
     
-    // Focus terminal input if on terminal tab
-    if (!document.getElementById('terminal-tab').classList.contains('hidden')) {
-        input.focus();
-    }
+    // Initialize Lucide
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 });
 
-// Tab Switching Logic
-function switchTab(tabName) {
-    // Hide all tabs
-    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-    
-    // Show selected tab
-    const selectedTab = document.getElementById(tabName + '-tab');
-    if (selectedTab) {
-        selectedTab.classList.remove('hidden');
-    }
-
-    // Update Sidebar Active State
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.classList.remove('active-nav');
-        if (btn.getAttribute('onclick').includes(tabName)) {
-            btn.classList.add('active-nav');
-        }
-    });
-
-    // Load data based on tab
-    if (tabName === 'dashboard') loadDashboardData();
-    if (tabName === 'scan-results') loadScanResults();
-    if (tabName === 'vulnerabilities') loadVulnerabilities();
-    if (tabName === 'reports') loadReports();
-
-    // Special handling for terminal
-    if (tabName === 'terminal') {
-        setTimeout(() => {
-            input.focus();
-            output.scrollTop = output.scrollHeight;
-        }, 50);
+// Auth Logic
+function checkAuth() {
+    if (!authToken) {
+        document.getElementById('login-modal').classList.add('show');
+    } else {
+        loadDashboardStats();
+        loadNotifications();
     }
 }
 
-// Terminal Logic
-input.addEventListener('keydown', async function(e) {
-    if (e.key === 'Enter') {
-        const cmd = this.value;
-        if (!cmd.trim()) return;
+function toggleRegisterMode() {
+    isRegistering = !isRegistering;
+    const title = document.querySelector('#login-modal .modal-title');
+    const btn = document.querySelector('#login-modal .btn-save');
+    const toggleBtn = document.querySelector('#login-modal .btn-cancel');
+    
+    if (isRegistering) {
+        title.innerText = "Register New Agent";
+        btn.innerText = "Register";
+        toggleBtn.innerText = "Back to Login";
+    } else {
+        title.innerText = "Apex Sentinel Login";
+        btn.innerText = "Login";
+        toggleBtn.innerText = "Need an account?";
+    }
+}
+
+async function performLogin() {
+    const username = document.getElementById('login-username').value;
+    const password = document.getElementById('login-password').value;
+    const errorEl = document.getElementById('login-error');
+    
+    if (!username || !password) {
+        errorEl.innerText = "Please enter username and password";
+        errorEl.style.display = 'block';
+        return;
+    }
+
+    try {
+        let response;
+        if (isRegistering) {
+            response = await fetch('/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+        } else {
+            const formData = new URLSearchParams();
+            formData.append('username', username);
+            formData.append('password', password);
+            response = await fetch('/token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData
+            });
+        }
+
+        if (response.ok) {
+            const data = await response.json();
+            authToken = data.access_token;
+            localStorage.setItem('apex_token', authToken);
+            document.getElementById('login-modal').classList.remove('show');
+            errorEl.style.display = 'none';
+            loadDashboardStats();
+        } else {
+            const err = await response.json();
+            errorEl.innerText = err.detail || "Authentication failed";
+            errorEl.style.display = 'block';
+        }
+    } catch (e) {
+        errorEl.innerText = "Connection error";
+        errorEl.style.display = 'block';
+    }
+}
+
+function logout() {
+    localStorage.removeItem('apex_token');
+    location.reload();
+}
+
+// Chart Logic
+function initChart() {
+    if (typeof Chart === 'undefined') return;
+    const ctx = document.getElementById('severityChart').getContext('2d');
+    severityChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['Critical', 'High', 'Medium', 'Low'],
+            datasets: [{
+                data: [0, 0, 0, 0],
+                backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#10b981'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            cutout: '70%'
+        }
+    });
+}
+
+// Mission Control
+async function startScan() {
+    const target = document.getElementById('target-input').value;
+    if (!target) { alert("Please enter a target."); return; }
+
+    const mode = document.getElementById('selected-mode').innerText;
+    const description = document.getElementById('ai-prompt-text').value || "Standard assessment";
+    
+    const selectedTools = [];
+    document.querySelectorAll('.custom-checkbox.checked').forEach(cb => {
+        const toolName = cb.getAttribute('data-tool');
+        if (toolName) selectedTools.push(toolName);
+    });
+
+    const btnStart = document.getElementById('btn-start');
+    const btnStop = document.getElementById('btn-stop');
+    btnStart.disabled = true;
+    btnStart.innerText = "Starting...";
+
+    try {
+        const response = await fetch('/missions/', {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
+            body: JSON.stringify({
+                target: target,
+                mode: mode !== "Select Mode" ? mode : "Quick Scan",
+                description: description,
+                selected_tools: selectedTools
+            })
+        });
         
-        // INTERCEPT CLEAR COMMAND
-        if (cmd.trim() === 'clear') {
-            clearTerminal();
+        if (response.status === 401) {
+            logout();
+            return;
+        }
+
+        const data = await response.json();
+        currentMissionId = data.mission_id;
+        
+        btnStart.innerText = "Scanning...";
+        btnStop.disabled = false;
+        
+        connectWebSocket(currentMissionId);
+        switchTab('live-logs');
+        
+        // Enable terminal
+        const input = document.getElementById('manual-cmd-input');
+        input.disabled = false;
+        input.focus();
+        document.getElementById('logs-content').innerHTML = '';
+        addTerminalLine("System", "Session started. Interactive shell ready.", "success");
+        
+        startLiveStats();
+
+    } catch (error) {
+        console.error("Start scan failed:", error);
+        alert("Failed to start scan.");
+        btnStart.disabled = false;
+        btnStart.innerText = "Start Scan";
+    }
+}
+
+async function stopScan() {
+    if (!currentMissionId) return;
+    try {
+        await fetch(`/missions/${currentMissionId}/stop`, { 
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-start').innerText = "Start Scan";
+        document.getElementById('btn-stop').disabled = true;
+        if (missionSocket) missionSocket.close();
+        stopLiveStats();
+        addTerminalLine("System", "Mission stopped by user.", "info");
+    } catch (error) {
+        console.error("Stop scan failed:", error);
+    }
+}
+
+// WebSocket & Events
+function connectWebSocket(missionId) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/ws/missions/${missionId}`;
+    missionSocket = new WebSocket(wsUrl);
+    
+    missionSocket.onmessage = function(event) {
+        const data = JSON.parse(event.data);
+        handleMissionEvent(data);
+    };
+}
+
+function handleMissionEvent(data) {
+    eventCount++;
+    
+    if (data.type === 'log') {
+        let style = "output";
+        let prefix = "";
+        if (data.level === 'USER') { style = "user-cmd"; prefix = "root@apex:~# "; }
+        else if (data.level === 'WARNING' && data.message.startsWith('Executing:')) {
+            style = "ai-cmd"; prefix = "AI@apex:~# ";
+            data.message = data.message.replace('Executing: ', '');
+        }
+        else if (data.level === 'ERROR') style = "error";
+        else if (data.level === 'SUCCESS') style = "success";
+        
+        addTerminalLine(data.level, prefix + data.message, style);
+    }
+    else if (data.type === 'progress') {
+        updateProgress(data.phase, data.percent);
+    }
+    else if (data.type === 'status' && data.status === 'completed') {
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-start').innerText = "Start Scan";
+        document.getElementById('btn-stop').disabled = true;
+        document.getElementById('manual-cmd-input').disabled = true;
+        addTerminalLine("System", "Session closed.", "info");
+        stopLiveStats();
+        loadReports();
+    }
+    else if (data.type === 'finding') {
+        addFinding(data.data);
+    }
+    else if (data.type === 'stat') {
+        updateStatUI(data.key, data.value);
+    }
+}
+
+// UI Updates
+function updateProgress(phase, percent) {
+    const phaseText = document.querySelector('.status-text');
+    const progLabel = document.querySelector('.progress-label span:first-child');
+    const progPercent = document.querySelector('.progress-label span:last-child');
+    const progBar = document.querySelector('.progress-bar-fill');
+    const statProgress = document.getElementById('stat-progress');
+    
+    if (phaseText) phaseText.innerText = phase;
+    if (progLabel) progLabel.innerText = phase;
+    if (progPercent) progPercent.innerText = percent + "%";
+    if (progBar) progBar.style.width = percent + "%";
+    if (statProgress) statProgress.innerText = percent + "%";
+}
+
+function addFinding(finding) {
+    findingsCount++;
+    updateStatUI('found', findingsCount);
+
+    // Update Cards
+    const totalEl = document.getElementById('stat-total-vuln');
+    if (totalEl) totalEl.innerText = parseInt(totalEl.innerText || 0) + 1;
+
+    if (finding.severity.toLowerCase() === 'critical' || finding.severity.toLowerCase() === 'high') {
+        const critEl = document.getElementById('stat-critical');
+        if (critEl) critEl.innerText = parseInt(critEl.innerText || 0) + 1;
+    }
+
+    // Update Chart
+    if (severityChart) {
+        const sev = finding.severity.toLowerCase();
+        const idx = ['critical', 'high', 'medium', 'low'].indexOf(sev);
+        if (idx !== -1) {
+            severityChart.data.datasets[0].data[idx]++;
+            severityChart.update();
+        }
+    }
+
+    // Add to Table
+    const resultsContainer = document.getElementById('scan-results-rows');
+    if (resultsContainer) {
+        if (resultsContainer.querySelector('.text-center')) resultsContainer.innerHTML = '';
+        
+        const row = document.createElement('div');
+        row.className = 'table-row';
+        let sevColor = '#10b981';
+        const sev = finding.severity.toLowerCase();
+        if(sev === 'medium') sevColor = '#eab308';
+        if(sev === 'high') sevColor = '#f59e0b';
+        if(sev === 'critical') sevColor = '#ef4444';
+        
+        row.style.borderLeftColor = sevColor;
+        row.innerHTML = `
+            <div class="custom-checkbox"><i data-lucide="check"></i></div>
+            <div class="severity-badge" style="color:${sevColor}; background-color:${sevColor}15; border-color:${sevColor}30">
+                ${sev.toUpperCase()}
+            </div>
+            <div style="overflow:hidden;">
+                <span class="vuln-title">${finding.title}</span>
+                <span class="vuln-subtitle">${finding.description ? finding.description.substring(0, 60) : ''}</span>
+            </div>
+            <div><span class="location-tag">${finding.location}</span></div>
+            <div class="cvss-score"><span class="score-num" style="color:${sevColor}">-</span></div>
+            <div><span class="status-badge status-new">New</span></div>
+            <div class="row-actions">
+                <button class="row-action-btn"><i data-lucide="eye" width="14" height="14"></i></button>
+            </div>
+        `;
+        resultsContainer.prepend(row);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+}
+
+// Live Stats
+function startLiveStats() {
+    portsFound = 0; eventCount = 0; findingsCount = 0;
+    scanStartTime = Date.now();
+    updateStatUI('ports', 0);
+    updateStatUI('found', 0);
+
+    if (scanTimerInterval) clearInterval(scanTimerInterval);
+    scanTimerInterval = setInterval(() => {
+        const now = Date.now();
+        const diff = Math.floor((now - scanStartTime) / 1000);
+        const minutes = Math.floor(diff / 60).toString().padStart(2, '0');
+        const seconds = (diff % 60).toString().padStart(2, '0');
+        const timeStr = `${minutes}:${seconds}`;
+        
+        const timeEl = document.querySelector('.stat-item:nth-child(1) .stat-value');
+        if(timeEl) timeEl.innerText = timeStr;
+        const rightTimeEl = document.querySelector('.stat-mini-card:nth-child(2) .stat-mini-value');
+        if(rightTimeEl) rightTimeEl.innerText = timeStr;
+    }, 1000);
+
+    if (speedInterval) clearInterval(speedInterval);
+    speedInterval = setInterval(() => {
+        const speedEl = document.querySelector('.stat-item:nth-child(2) .stat-value');
+        if(speedEl) speedEl.innerText = `${eventCount}/s`;
+        const rightSpeedEl = document.querySelector('.stat-mini-card:nth-child(3) .stat-mini-value');
+        if(rightSpeedEl) rightSpeedEl.innerText = eventCount;
+        eventCount = 0;
+    }, 1000);
+}
+
+function stopLiveStats() {
+    clearInterval(scanTimerInterval);
+    clearInterval(speedInterval);
+}
+
+function updateStatUI(type, value) {
+    if (type === 'ports') {
+        const el = document.querySelector('.stat-mini-card:nth-child(1) .stat-mini-value');
+        if(el) el.innerText = value;
+    } else if (type === 'found') {
+        const el = document.querySelector('.stat-item:nth-child(3) .stat-value');
+        if(el) el.innerText = value;
+    }
+}
+
+// Terminal
+function addTerminalLine(level, message, styleType) {
+    const container = document.getElementById('logs-content');
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.style.padding = '2px 0';
+    entry.style.border = 'none';
+    
+    let contentClass = 'term-output';
+    if (styleType === 'user-cmd') contentClass = 'term-user-cmd';
+    if (styleType === 'ai-cmd') contentClass = 'term-ai-cmd';
+    if (styleType === 'error') contentClass = 'term-error';
+    if (styleType === 'success') contentClass = 'term-success';
+    
+    entry.innerHTML = `<span class="${contentClass} term-text">${message}</span>`;
+    container.appendChild(entry);
+    if (autoScrollEnabled) container.parentElement.scrollTop = container.parentElement.scrollHeight;
+}
+
+document.getElementById('manual-cmd-input').addEventListener('keydown', async function(e) {
+    if (e.key === 'Enter') {
+        const cmd = this.value.trim();
+        if (!cmd) return;
+        if (!currentMissionId) {
+            addTerminalLine("System", "No active mission.", "error");
             this.value = '';
             return;
         }
-        
-        // Add command to history
-        addToHistory(cmd, true);
         this.value = '';
-        
-        // Scroll to bottom
-        output.scrollTop = output.scrollHeight;
-
+        addTerminalLine("USER", "root@apex:~# " + cmd, "user-cmd");
         try {
-            const response = await axios.post('/api/terminal', { command: cmd });
-            const result = response.data;
-            
-            // Display AI Translation if present
-            if (result.ai_command) {
-                const aiMsg = document.createElement('div');
-                aiMsg.className = 'text-purple-400 font-mono text-sm opacity-80 mb-1';
-                aiMsg.innerHTML = `🤖 Generated: <span class="text-yellow-300">${result.ai_command}</span>`;
-                historyDiv.appendChild(aiMsg);
-            }
-            
-            if (result.stdout) addToHistory(result.stdout, false, 'text-gray-300');
-            if (result.stderr) addToHistory(result.stderr, false, 'text-red-400');
-            if (result.error) addToHistory(result.error, false, 'text-red-500 font-bold');
-            
-            // Update CWD
-            if (result.cwd) {
-                currentCwd = result.cwd;
-                const displayPath = result.cwd.split('/').pop() || '/';
-                promptCwd.textContent = `${displayPath} $`;
-            }
-        } catch (error) {
-            addToHistory(`Error: ${error.message}`, false, 'text-red-500');
+            await fetch(`/missions/${currentMissionId}/command`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                body: JSON.stringify({ command: cmd })
+            });
+        } catch (err) {
+            addTerminalLine("System", "Connection error.", "error");
         }
-        
-        output.scrollTop = output.scrollHeight;
     }
 });
 
-function addToHistory(text, isCommand, colorClass = 'text-gray-300') {
-    const div = document.createElement('div');
-    if (isCommand) {
-        div.className = 'mt-2 text-white font-bold';
-        div.innerHTML = `<span class="text-green-500 mr-2">${promptCwd.textContent}</span>${text}`;
+// General UI
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const icon = document.getElementById('collapse-icon');
+    sidebar.classList.toggle('collapsed');
+    if (sidebar.classList.contains('collapsed')) {
+        icon.setAttribute('data-lucide', 'chevron-right');
     } else {
-        div.className = `whitespace-pre-wrap ${colorClass}`;
-        div.textContent = text;
+        icon.setAttribute('data-lucide', 'chevron-left');
     }
-    historyDiv.appendChild(div);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-function insertCmd(cmd) {
-    input.value = cmd;
-    input.focus();
+function toggleCategory(header) {
+    header.classList.toggle('active');
+    header.nextElementSibling.classList.toggle('open');
 }
 
-// Settings Logic
-async function loadSettings() {
-    try {
-        const response = await axios.get('/api/settings');
-        const data = response.data;
-        
-        // Update Status Cards
-        const aiStatus = document.getElementById('ai-status');
-        if (aiStatus) aiStatus.textContent = data.ai.claude_configured ? '✅' : '❌';
-        
-        const nmapStatus = document.getElementById('nmap-status');
-        if (nmapStatus) nmapStatus.textContent = data.tools.nmap_available ? '✅' : '❌';
-        
-        // Update Tools Count
-        const toolsResponse = await axios.get('/api/tools');
-        const toolsCount = document.getElementById('tools-count');
-        if (toolsCount) toolsCount.textContent = Object.keys(toolsResponse.data.available).length;
-
-        // Update Settings Inputs
-        const nmapCheckbox = document.getElementById('nmap-enabled');
-        if (nmapCheckbox) nmapCheckbox.checked = data.tools.nmap_enabled;
-
-    } catch (error) {
-        console.error('Error loading settings:', error);
-    }
+function toggleCheckbox(el, event) {
+    event.stopPropagation();
+    el.classList.toggle('checked');
+    const count = document.querySelectorAll('.custom-checkbox.checked').length;
+    document.getElementById('selected-count').innerText = count + " Tools Selected";
 }
 
-async function saveAISettings(silent = false) {
-    if (isSaving) return;
-
-    const key = document.getElementById('claude-key').value;
-    if (!key) { 
-        if (!silent) alert('Enter API key'); 
-        return; 
-    }
-
-    isSaving = true;
-
-    try {
-        await axios.post('/api/settings/ai', { claude_api_key: key });
-        if (!silent) alert('Settings Saved!');
-        else showSaveToast('AI Settings Saved');
-        
-        loadSettings();
-        document.getElementById('claude-key').value = ''; // Clear for security
-    } catch (error) { 
-        if (!silent) alert('Error: ' + error.message); 
-    } finally {
-        isSaving = false;
-    }
+function clearAllTools() {
+    document.querySelectorAll('.custom-checkbox.checked').forEach(cb => cb.classList.remove('checked'));
+    document.getElementById('selected-count').innerText = "0 Tools Selected";
 }
 
-async function saveToolSettings(silent = false) {
-    if (isSaving) return; // Add lock
-    isSaving = true;
-
-    try {
-        await axios.post('/api/settings/tools', {
-            nmap_enabled: document.getElementById('nmap-enabled').checked
-        });
-        if (!silent) alert('Settings Saved!');
-        else showSaveToast('Tool Settings Saved');
-        
-        loadSettings();
-    } catch (error) { 
-        if (!silent) alert('Error: ' + error.message); 
-        // Revert checkbox on error if needed
-        loadSettings();
-    } finally {
-        isSaving = false;
-    }
-}
-
-function setupAutosave() {
-    // Autosave Nmap toggle on change
-    const nmapCheckbox = document.getElementById('nmap-enabled');
-    if (nmapCheckbox) {
-        nmapCheckbox.addEventListener('change', () => saveToolSettings(true));
-    }
-
-    // Autosave API Key on blur (focus lost)
-    const claudeKey = document.getElementById('claude-key');
-    if (claudeKey) {
-        claudeKey.addEventListener('blur', () => {
-            if (claudeKey.value.trim()) saveAISettings(true);
-        });
-    }
-}
-
-function showSaveToast(message) {
-    const toast = document.createElement('div');
-    toast.className = 'fixed bottom-5 right-5 bg-green-600 text-white px-4 py-2 rounded shadow-lg transition-opacity duration-500 z-50';
-    toast.textContent = message;
-    document.body.appendChild(toast);
+function switchTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.getAttribute('onclick').includes(tabId)) btn.classList.add('active');
+    });
+    document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
     
-    // Fade out and remove
-    setTimeout(() => {
-        toast.style.opacity = '0';
-        setTimeout(() => toast.remove(), 500);
-    }, 2000);
-}
-
-// System Stats Polling
-setInterval(updateSystemStats, 2000);
-
-async function updateSystemStats() {
-    // Only update if dashboard is visible to save resources
-    if (document.getElementById('dashboard-tab').classList.contains('hidden')) return;
-
-    try {
-        const response = await axios.get('/api/system/stats');
-        const data = response.data;
-        
-        // Update CPU
-        const cpuBar = document.getElementById('cpu-bar');
-        const cpuText = document.getElementById('cpu-text');
-        if (cpuBar && cpuText) {
-            cpuBar.style.width = `${data.cpu}%`;
-            cpuText.textContent = `${data.cpu}%`;
-            
-            // Dynamic Color
-            const cpuColor = data.cpu > 80 ? 'bg-red-500' : (data.cpu > 50 ? 'bg-yellow-500' : 'bg-green-500');
-            cpuBar.className = `h-2 rounded-full transition-all duration-500 ${cpuColor}`;
-            cpuText.className = `font-mono ${data.cpu > 80 ? 'text-red-500' : 'text-green-500'}`;
-        }
-
-        // Update Memory
-        const memBar = document.getElementById('mem-bar');
-        const memText = document.getElementById('mem-text');
-        if (memBar && memText) {
-            memBar.style.width = `${data.memory}%`;
-            memText.textContent = `${data.memory}%`;
-            
-            const memColor = data.memory > 80 ? 'bg-red-500' : 'bg-blue-500';
-            memBar.className = `h-2 rounded-full transition-all duration-500 ${memColor}`;
-        }
-    } catch (e) {
-        console.error("Stats error", e);
-    }
-}
-
-function clearTerminal() {
-    historyDiv.innerHTML = '';
-    input.focus();
-}
-
-// ====================================================================
-// NEW DATA LOADING FUNCTIONS
-// ====================================================================
-
-function startLiveUpdates() {
-    // Poll for data updates every 3 seconds
-    setInterval(() => {
-        // Don't refresh if we are currently saving settings or typing
-        if (isSaving) return;
-        
-        // Determine active tab
-        const activeTab = document.querySelector('.tab-content:not(.hidden)');
-        if (!activeTab) return;
-        const tabId = activeTab.id;
-
-        // Refresh data based on active view
-        if (tabId === 'dashboard-tab') loadDashboardData();
-        else if (tabId === 'scan-results-tab') loadScanResults();
-        else if (tabId === 'vulnerabilities-tab') loadVulnerabilities();
-        else if (tabId === 'reports-tab') loadReports();
-        
-    }, 3000);
-}
-
-async function loadDashboardData() {
-    try {
-        const response = await axios.get('/api/dashboard/summary');
-        const data = response.data;
-        
-        // Update Counts (using defensive checks for IDs)
-        const scanCountEl = document.getElementById('total-scans-count');
-        if (scanCountEl) scanCountEl.textContent = data.stats.total_scans;
-        
-        const vulnCountEl = document.getElementById('vuln-count');
-        if (vulnCountEl) vulnCountEl.textContent = data.stats.total_vulns;
-        
-        const highSevEl = document.getElementById('high-severity-count');
-        if (highSevEl) highSevEl.textContent = data.stats.high_severity;
-
-        // Update Recent Activity List
-        const activityList = document.getElementById('recent-activity-list');
-        if (activityList) {
-            activityList.innerHTML = '';
-            if (data.recent_activity.length === 0) {
-                activityList.innerHTML = '<div class="text-gray-500 text-sm italic p-2">No recent activity</div>';
-            } else {
-                data.recent_activity.forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = 'flex justify-between items-center py-2 border-b border-gray-700 last:border-0';
-                    div.innerHTML = `
-                        <div>
-                            <div class="text-sm text-white font-medium">${item.title}</div>
-                            <div class="text-xs text-gray-500">${item.timestamp.split('T')[0]}</div>
-                        </div>
-                        <span class="text-xs px-2 py-1 rounded font-bold ${item.type === 'scan' ? 'bg-blue-900 text-blue-200' : 'bg-purple-900 text-purple-200'}">
-                            ${item.type.toUpperCase()}
-                        </span>
-                    `;
-                    activityList.appendChild(div);
-                });
-            }
-        }
-    } catch (e) {
-        console.error("Failed to load dashboard data", e);
-    }
-}
-
-async function runScan() {
-    const targetInput = document.getElementById('scan-target');
-    const target = targetInput ? targetInput.value : '';
+    const rightSidebar = document.getElementById('right-sidebar');
+    const mainContent = document.getElementById('main-content');
+    const statusBar = document.getElementById('status-bar');
     
-    // Check for Autonomous Mode
-    const autoMode = document.getElementById('auto-mode-checkbox');
-    const isAuto = autoMode ? autoMode.checked : false;
-    
-    if (!target) { alert('Please enter a target IP/Domain'); return; }
-    
-    const btn = document.getElementById('btn-start-scan');
-    const originalText = btn.textContent;
-    btn.textContent = isAuto ? 'Initializing Mission...' : 'Scanning...';
-    btn.disabled = true;
-    
-    try {
-        // Switch to results tab immediately to show we are working
-        switchTab('scan-results');
-        
-        // Determine Endpoint
-        const endpoint = isAuto ? '/api/scan/ai' : '/api/scan/nmap';
-        
-        const response = await axios.post(endpoint, { target: target });
-        const data = response.data;
-        
-        if (data.success) {
-            if (isAuto) {
-                showSaveToast('Mission Started (Background)');
-                // Live updates will handle the rest
-            } else {
-                showSaveToast('Scan Completed');
-                loadScanResults(); // Refresh table
-            }
+    if (tabId === 'ai-chat') {
+        rightSidebar.style.display = 'none';
+        mainContent.classList.remove('with-right-sidebar');
+        statusBar.style.right = '0';
+    } else {
+        rightSidebar.style.display = 'flex';
+        if (!rightSidebar.classList.contains('collapsed')) {
+            mainContent.classList.add('with-right-sidebar');
+            statusBar.style.right = '320px';
         } else {
-            alert('Scan Failed: ' + (data.error || 'Unknown error'));
+            statusBar.style.right = '0';
         }
-    } catch (e) {
-        alert('Error: ' + e.message);
-    } finally {
-        btn.textContent = originalText;
-        btn.disabled = false;
     }
+
+    if (tabId === 'reports') loadReports();
+    if (tabId === 'dashboard') loadDashboardStats();
+    if (tabId === 'vulnerabilities') loadVulnerabilities();
 }
 
-async function loadScanResults() {
-    const tbody = document.getElementById('scan-results-body');
-    if (!tbody) return;
+function toggleRightSidebar() {
+    const sidebar = document.getElementById('right-sidebar');
+    const icon = document.getElementById('right-collapse-icon');
+    const mainContent = document.getElementById('main-content');
+    const statusBar = document.getElementById('status-bar');
     
-    try {
-        const response = await axios.get('/api/scans');
-        tbody.innerHTML = ''; // Clear current
-        
-        response.data.forEach(scan => {
-            const row = document.createElement('tr');
-            row.className = 'border-b border-gray-700 hover:bg-gray-800';
-            row.innerHTML = `
-                <td class="py-3 px-4">${scan.timestamp.split('T')[0]}</td>
-                <td class="py-3 px-4 text-blue-400">${scan.target}</td>
-                <td class="py-3 px-4">${scan.tool}</td>
-                <td class="py-3 px-4">
-                    <span class="px-2 py-1 rounded text-xs ${scan.status === 'Completed' ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'}">
-                        ${scan.status}
-                    </span>
-                </td>
-                <td class="py-3 px-4 text-right">
-                    <button onclick="alert(\`${scan.output.replace(/`/g, '\\`')}\`)" class="text-gray-400 hover:text-white">View Log</button>
-                </td>
-            `;
-            tbody.appendChild(row);
-        });
-    } catch (e) { console.error("Failed to load scans", e); }
+    sidebar.classList.toggle('collapsed');
+    if (sidebar.classList.contains('collapsed')) {
+        icon.setAttribute('data-lucide', 'chevron-left');
+        mainContent.classList.remove('with-right-sidebar');
+        statusBar.style.right = '0';
+    } else {
+        icon.setAttribute('data-lucide', 'chevron-right');
+        mainContent.classList.add('with-right-sidebar');
+        statusBar.style.right = '320px';
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-async function loadVulnerabilities() {
-    const container = document.getElementById('vuln-list');
-    if (!container) return;
-    
+function toggleDropdown() {
+    document.getElementById('mode-dropdown').classList.toggle('show');
+}
+
+function selectMode(mode) {
+    document.getElementById('selected-mode').innerText = mode;
+    document.getElementById('mode-dropdown').classList.remove('show');
+    document.querySelectorAll('.dropdown-item').forEach(item => {
+        item.classList.toggle('selected', item.innerText === mode);
+    });
+}
+
+function toggleUserMenu() {
+    document.getElementById('user-dropdown').classList.toggle('show');
+}
+
+function toggleNotifications() {
+    document.getElementById('notification-dropdown').classList.toggle('show');
+}
+
+function toggleSettingsModal() {
+    document.getElementById('settings-modal').classList.toggle('show');
+}
+
+function toggleShadowHawk() {
+    const switchEl = document.getElementById('shadowhawk-switch');
+    switchEl.classList.toggle('active');
+    const isActive = switchEl.classList.contains('active');
+    switchEl.style.backgroundColor = isActive ? '#ef4444' : '#475569';
+    fetch('/settings', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({unrestricted_mode: isActive})
+    });
+}
+
+function toggleAutoScroll() {
+    autoScrollEnabled = !autoScrollEnabled;
+    document.getElementById('auto-scroll-switch').classList.toggle('active');
+}
+
+function clearLogs() {
+    document.getElementById('logs-content').innerHTML = '';
+}
+
+function downloadCurrentLogs() {
+    if (currentMissionId) window.open(`/api/missions/${currentMissionId}/logs/download`, '_blank');
+    else alert("No active mission.");
+}
+
+function exportScanResults() {
+    if (currentMissionId) window.open(`/api/reports/${currentMissionId}/export?format=csv`, '_blank');
+    else alert("No scan data.");
+}
+
+function generateNewReport() {
+    if (currentMissionId) window.open(`/api/reports/${currentMissionId}/export?format=html`, '_blank');
+    else alert("No active mission.");
+}
+
+async function loadDashboardStats() {
     try {
-        const response = await axios.get('/api/vulnerabilities');
-        container.innerHTML = '';
-        
-        response.data.forEach(vuln => {
-            const card = document.createElement('div');
-            card.className = 'bg-gray-800 p-4 rounded border-l-4 border-yellow-500 mb-3';
-            card.innerHTML = `
-                <div class="flex justify-between items-start">
-                    <div>
-                        <h4 class="font-bold text-white">${vuln.title}</h4>
-                        <p class="text-sm text-gray-400 mt-1">${vuln.description}</p>
-                        <div class="mt-2 text-xs text-gray-500">Target: ${vuln.target} | Detected: ${vuln.timestamp.split('T')[0]}</div>
-                    </div>
-                    <span class="bg-yellow-900 text-yellow-200 text-xs px-2 py-1 rounded uppercase">${vuln.severity}</span>
-                </div>
-            `;
-            container.appendChild(card);
-        });
-    } catch (e) { console.error("Failed to load vulns", e); }
+        const response = await fetch('/api/stats');
+        if (!response.ok) return;
+        const stats = await response.json();
+        document.getElementById('stat-total-vuln').innerText = stats.total_vulnerabilities;
+        document.getElementById('stat-critical').innerText = stats.critical_risks;
+        const risk = (stats.critical_risks * 10) + (stats.total_vulnerabilities * 1);
+        document.getElementById('stat-risk').innerText = risk > 100 ? '9.9' : (risk / 10).toFixed(1);
+    } catch (e) { console.error(e); }
 }
 
 async function loadReports() {
-    const container = document.getElementById('reports-list');
-    if (!container) return;
-    
     try {
-        const response = await axios.get('/api/reports');
-        container.innerHTML = '';
-        
-        response.data.forEach(report => {
-            const item = document.createElement('div');
-            item.className = 'flex items-center justify-between bg-gray-800 p-4 rounded mb-2';
-            item.innerHTML = `
-                <div class="flex items-center">
-                    <div class="bg-blue-900 p-2 rounded mr-3">📄</div>
-                    <div>
-                        <div class="font-bold text-white">${report.title}</div>
-                        <div class="text-xs text-gray-500">${report.id} • ${report.timestamp.split('T')[0]}</div>
+        const response = await fetch('/api/reports');
+        const reports = await response.json();
+        const grid = document.querySelector('.reports-grid');
+        grid.innerHTML = '';
+        if (reports.length === 0) {
+            grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #6b7280; padding: 40px;">No reports generated yet.</div>';
+            return;
+        }
+        reports.forEach(report => {
+            const card = document.createElement('div');
+            card.className = 'report-card';
+            card.innerHTML = `
+                <div class="report-card-header">
+                    <div class="report-icon-box"><i data-lucide="file-json" width="24" height="24"></i></div>
+                </div>
+                <div class="report-content">
+                    <span class="report-title">${report.target || 'Unknown'}</span>
+                    <span class="report-date">${new Date(report.timestamp).toLocaleString()}</span>
+                    <div class="report-tags">
+                        <span class="report-tag">${report.vuln_count} Vulns</span>
                     </div>
                 </div>
-                <button class="text-blue-400 hover:text-blue-300 text-sm">Download PDF</button>
+                <div class="report-card-footer">
+                    <button class="report-download-btn" onclick="window.open('/api/reports/${report.id}/export?format=json', '_blank')">JSON</button>
+                    <button class="report-preview-btn" onclick="window.open('/api/reports/${report.id}/export?format=html', '_blank')"><i data-lucide="eye" width="16" height="16"></i></button>
+                </div>
             `;
-            container.appendChild(item);
+            grid.appendChild(card);
         });
-    } catch (e) { console.error("Failed to load reports", e); }
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    } catch (e) { console.error(e); }
 }
 
-async function generateReport() {
+async function loadVulnerabilities() {
     try {
-        await axios.post('/api/reports/generate');
-        showSaveToast('Report Generated');
-        loadReports();
-    } catch (e) {
-        alert('Failed to generate report');
+        const response = await fetch('/api/reports');
+        const reports = await response.json();
+        const grid = document.getElementById('cve-grid-container');
+        grid.innerHTML = '';
+        let hasFindings = false;
+        for (const report of reports) {
+            const detailResp = await fetch(`/api/reports/${report.id}`);
+            const detail = await detailResp.json();
+            if (detail.vulnerabilities && detail.vulnerabilities.length > 0) {
+                hasFindings = true;
+                detail.vulnerabilities.forEach(v => {
+                    const card = document.createElement('div');
+                    card.className = 'cve-card';
+                    let color = '#10b981';
+                    if(v.severity === 'medium') color = '#eab308';
+                    if(v.severity === 'high') color = '#f59e0b';
+                    if(v.severity === 'critical') color = '#ef4444';
+                    card.style.borderColor = color;
+                    card.innerHTML = `
+                        <div class="cve-top">
+                            <span class="cve-id" style="color: ${color}">${v.title}</span>
+                            <div class="cvss-badge" style="border: 2px solid ${color}"><span class="cvss-score-text">${v.cvss || '-'}</span></div>
+                        </div>
+                        <div class="cve-desc">${v.description}</div>
+                        <div class="cve-footer"><span class="patch-badge" style="color:${color}">${v.severity.toUpperCase()}</span></div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+        }
+        if (!hasFindings) grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: #6b7280;">No vulnerabilities detected yet.</div>';
+    } catch (e) { console.error(e); }
+}
+
+async function updateSystemResources() {
+    try {
+        const response = await fetch('/api/resources');
+        const data = await response.json();
+        document.querySelector('.resource-item:nth-child(1) .resource-value').innerText = data.cpu + "%";
+        document.querySelector('.resource-item:nth-child(1) .resource-bar-fill').style.width = data.cpu + "%";
+        document.querySelector('.resource-item:nth-child(2) .resource-value').innerText = data.memory + "%";
+        document.querySelector('.resource-item:nth-child(2) .resource-bar-fill').style.width = data.memory + "%";
+    } catch (e) {}
+}
+
+async function loadNotifications() {
+    try {
+        const response = await fetch('/notifications');
+        const notifications = await response.json();
+        const list = document.getElementById('notification-list');
+        const badge = document.getElementById('notification-badge');
+        list.innerHTML = '';
+        let unread = 0;
+        notifications.forEach(n => {
+            if (!n.read) unread++;
+            const item = document.createElement('div');
+            item.className = `notification-item ${n.read ? '' : 'unread'}`;
+            item.innerHTML = `<div class="notif-content"><div class="notif-title">${n.title}</div><div class="notif-msg">${n.message}</div></div>`;
+            list.appendChild(item);
+        });
+        badge.style.display = unread > 0 ? 'flex' : 'none';
+        badge.innerText = unread;
+    } catch (e) {}
+}
+
+async function markNotificationsRead() {
+    await fetch('/notifications/mark-read', { method: 'POST' });
+    loadNotifications();
+}
+
+// Close dropdowns on click outside
+window.onclick = function(event) {
+    if (!event.target.matches('.dropdown-btn') && !event.target.closest('.dropdown-btn')) {
+        document.querySelectorAll('.dropdown-menu.show').forEach(d => d.classList.remove('show'));
     }
 }
