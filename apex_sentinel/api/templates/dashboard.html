@@ -3168,9 +3168,15 @@
                     </div>
                 </div>
             </div>
-            <button class="icon-btn icon-user">
-                <i data-lucide="circle-user" width="28" height="28"></i>
-            </button>
+            <div class="user-wrapper" style="position: relative;">
+                <button class="icon-btn icon-user" onclick="toggleUserMenu()">
+                    <i data-lucide="circle-user" width="28" height="28"></i>
+                </button>
+                <div class="dropdown-menu" id="user-dropdown" style="right: 0; left: auto; width: 160px;">
+                    <div class="dropdown-item" onclick="toggleSettingsModal()">Profile & Settings</div>
+                    <div class="dropdown-item" onclick="logout()">Logout</div>
+                </div>
+            </div>
         </div>
     </nav>
 
@@ -3647,9 +3653,9 @@
                         <div class="panel-header">
                             <span class="panel-title">Attack Surface Map</span>
                             <div class="graph-controls">
-                                <button class="control-btn"><i data-lucide="zoom-in" width="16" height="16"></i></button>
-                                <button class="control-btn"><i data-lucide="zoom-out" width="16" height="16"></i></button>
-                                <button class="control-btn"><i data-lucide="refresh-ccw" width="16" height="16"></i></button>
+                                <button class="control-btn" onclick="alert('Zoom In: Graph visualization is a placeholder.')"><i data-lucide="zoom-in" width="16" height="16"></i></button>
+                                <button class="control-btn" onclick="alert('Zoom Out: Graph visualization is a placeholder.')"><i data-lucide="zoom-out" width="16" height="16"></i></button>
+                                <button class="control-btn" onclick="alert('Refreshing Graph...')"><i data-lucide="refresh-ccw" width="16" height="16"></i></button>
                             </div>
                         </div>
                         <div class="graph-area">
@@ -3705,7 +3711,7 @@
                 <div class="activity-panel">
                     <div class="panel-header">
                         <span class="panel-title">Recent Findings</span>
-                        <button class="view-all-btn">View All</button>
+                        <button class="view-all-btn" onclick="switchTab('scan-results')">View All</button>
                     </div>
                     <div class="activity-list" id="recent-activity-list">
                         <div style="padding: 20px; text-align: center; color: #6b7280; font-size: 13px;">
@@ -3738,7 +3744,7 @@
                             <i data-lucide="download" width="16" height="16"></i>
                             Export Results
                         </button>
-                        <button class="action-btn">
+                        <button class="action-btn" onclick="loadScanResults()">
                             <i data-lucide="refresh-cw" width="16" height="16"></i>
                             Refresh
                         </button>
@@ -3772,9 +3778,9 @@
                     <div class="table-footer">
                         <span class="pagination-info">Showing 0 of 0 vulnerabilities</span>
                         <div class="pagination-controls">
-                            <button class="page-btn" disabled><i data-lucide="chevron-left" width="16" height="16"></i></button>
+                            <button class="page-btn" onclick="alert('Previous page')" disabled><i data-lucide="chevron-left" width="16" height="16"></i></button>
                             <button class="page-btn active">1</button>
-                            <button class="page-btn" disabled><i data-lucide="chevron-right" width="16" height="16"></i></button>
+                            <button class="page-btn" onclick="alert('Next page')" disabled><i data-lucide="chevron-right" width="16" height="16"></i></button>
                         </div>
                     </div>
                 </div>
@@ -3889,7 +3895,7 @@
                             <button class="format-btn" onclick="selectFormat(this, 'csv')">CSV</button>
                         </div>
                     </div>
-                    <button class="generate-report-btn">
+                    <button class="generate-report-btn" onclick="generateNewReport()">
                         <i data-lucide="plus" width="16" height="16"></i>
                         Generate New Report
                     </button>
@@ -3907,7 +3913,7 @@
                     <div class="chat-sidebar">
                         <div class="chat-sidebar-header">
                             <span class="chat-sidebar-title">Conversations</span>
-                            <button class="new-chat-btn">
+                            <button class="new-chat-btn" onclick="clearChat()">
                                 <i data-lucide="plus" width="18" height="18"></i>
                             </button>
                         </div>
@@ -3936,10 +3942,10 @@
                                 </div>
                             </div>
                             <div class="chat-header-right">
-                                <button class="chat-action-btn">
+                                <button class="chat-action-btn" onclick="toggleSettingsModal()">
                                     <i data-lucide="settings" width="16" height="16"></i>
                                 </button>
-                                <button class="chat-action-btn danger">
+                                <button class="chat-action-btn danger" onclick="clearChat()">
                                     <i data-lucide="trash-2" width="16" height="16"></i>
                                 </button>
                             </div>
@@ -3961,9 +3967,10 @@
                         </div>
 
                         <div class="chat-input-area">
-                            <button class="attach-btn">
+                            <button class="attach-btn" onclick="document.getElementById('chat-file-upload').click()">
                                 <i data-lucide="paperclip" width="18" height="18"></i>
                             </button>
+                            <input type="file" id="chat-file-upload" style="display: none;" onchange="handleChatFileUpload(this)">
                             <textarea id="chat-input" class="chat-textarea" placeholder="Ask about vulnerabilities, get remediation advice, request reports..."></textarea>
                             <button id="chat-send-btn" class="send-btn" onclick="sendChatMessage()">
                                 <i data-lucide="send" width="20" height="20"></i>
@@ -4032,27 +4039,27 @@
                 Quick Actions
             </div>
             <div class="quick-actions-list">
-                <button class="quick-action-btn">
+                <button class="quick-action-btn" onclick="exportScanResults()">
                     <i data-lucide="download" width="18" height="18" style="color: #00f0ff;"></i>
                     <span class="quick-action-text">Export All Results</span>
                     <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
                 </button>
-                <button class="quick-action-btn">
+                <button class="quick-action-btn" onclick="alert('Email service not configured.')">
                     <i data-lucide="send" width="18" height="18" style="color: #00f0ff;"></i>
                     <span class="quick-action-text">Email Report</span>
                     <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
                 </button>
-                <button class="quick-action-btn">
+                <button class="quick-action-btn" onclick="alert('PDF generation requires external libraries. Please use Export All Results.')">
                     <i data-lucide="file-text" width="18" height="18" style="color: #00f0ff;"></i>
                     <span class="quick-action-text">Generate PDF</span>
                     <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
                 </button>
-                <button class="quick-action-btn">
+                <button class="quick-action-btn" onclick="alert('Share link copied to clipboard (mock).')">
                     <i data-lucide="share-2" width="18" height="18" style="color: #00f0ff;"></i>
                     <span class="quick-action-text">Share with Team</span>
                     <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
                 </button>
-                <button class="quick-action-btn">
+                <button class="quick-action-btn" onclick="startScan()">
                     <i data-lucide="rotate-cw" width="18" height="18" style="color: #00f0ff;"></i>
                     <span class="quick-action-text">Re-run Full Scan</span>
                     <i data-lucide="chevron-right" width="16" height="16" style="color: #6b7280;"></i>
@@ -4300,6 +4307,56 @@
                     dd.classList.remove('show');
                 }
             }
+            // User Dropdown
+            if (!event.target.closest('.user-wrapper') && !event.target.closest('.icon-user')) {
+                const dd = document.getElementById('user-dropdown');
+                if (dd && dd.classList.contains('show')) {
+                    dd.classList.remove('show');
+                }
+            }
+        }
+
+        function toggleUserMenu() {
+            const menu = document.getElementById('user-dropdown');
+            menu.classList.toggle('show');
+        }
+
+        function logout() {
+            localStorage.removeItem('apex_token');
+            location.reload();
+        }
+
+        function generateNewReport() {
+            if (currentMissionId) {
+                alert("Generating report for current mission...");
+                // In a real app, this would call a backend endpoint to generate a PDF/HTML report
+                // For now, we'll just trigger the export
+                exportScanResults();
+            } else {
+                alert("No active mission to generate report for.");
+            }
+        }
+
+        function clearChat() {
+            const container = document.querySelector('.messages-container');
+            container.innerHTML = '';
+            // Re-add welcome message
+            appendChatMessage('ai', "Conversation cleared. How can I help you?");
+        }
+
+        function handleChatFileUpload(input) {
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                appendChatMessage('user', `[Attached File: ${file.name}]`);
+                // Here you would upload the file to the backend
+                setTimeout(() => {
+                    appendChatMessage('ai', `I have received ${file.name}. I will analyze it shortly.`);
+                }, 1000);
+            }
+        }
+
+        function viewFindingDetails(title) {
+            alert("Details for: " + title + "\n\n(Full details modal implementation pending)");
         }
 
         function toggleRegisterMode() {
@@ -5178,7 +5235,7 @@
                             <div class="report-icon-box">
                                 <i data-lucide="file-json" width="24" height="24"></i>
                             </div>
-                            <button class="report-menu-btn"><i data-lucide="more-horizontal" width="20" height="20"></i></button>
+                            <button class="report-menu-btn" onclick="alert('Report options menu')"><i data-lucide="more-horizontal" width="20" height="20"></i></button>
                         </div>
                         <div class="report-content">
                             <span class="report-title">${report.target || 'Unknown Target'}</span>
@@ -5333,7 +5390,7 @@
                                         ${(v.severity || 'UNKNOWN').toUpperCase()}
                                     </span>
                                     <div class="cve-actions">
-                                        <button class="cve-btn cve-btn-details">Details</button>
+                                        <button class="cve-btn cve-btn-details" onclick="viewFindingDetails('${(v.title || '').replace(/'/g, "\\'")}')">Details</button>
                                     </div>
                                 </div>
                             `;
@@ -5435,7 +5492,7 @@
                         </div>
                         <div><span class="status-badge status-new">New</span></div>
                         <div class="row-actions">
-                            <button class="row-action-btn" title="View Details"><i data-lucide="eye" width="14" height="14"></i></button>
+                            <button class="row-action-btn" title="View Details" onclick="viewFindingDetails('${(f.title || '').replace(/'/g, "\\'")}')"><i data-lucide="eye" width="14" height="14"></i></button>
                         </div>
                     `;
                     container.appendChild(row);
