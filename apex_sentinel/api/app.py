@@ -337,7 +337,9 @@ def create_app(settings):
             'ai': {
                 'claude_configured': bool(settings.claude_api_key),
                 'openrouter_configured': bool(settings.openrouter_api_key),
+                'custom_configured': bool(settings.custom_api_key),
                 'claude_model': settings.claude_model,
+                'custom_api_url': settings.custom_api_url,
             },
             'tools': {
                 'nmap_enabled': settings.nmap_enabled,
@@ -361,6 +363,14 @@ def create_app(settings):
         if 'openrouter_api_key' in data:
             settings.openrouter_api_key = data['openrouter_api_key']
             update_env('OPENROUTER_API_KEY', data['openrouter_api_key'])
+
+        if 'custom_api_url' in data:
+            settings.custom_api_url = data['custom_api_url']
+            update_env('CUSTOM_API_URL', data['custom_api_url'])
+
+        if 'custom_api_key' in data:
+            settings.custom_api_key = data['custom_api_key']
+            update_env('CUSTOM_API_KEY', data['custom_api_key'])
         
         return jsonify({
             'success': True,

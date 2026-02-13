@@ -525,6 +525,38 @@ function toggleSettingsModal() {
     document.getElementById('settings-modal').classList.toggle('show');
 }
 
+async function saveCustomSettings() {
+    const url = document.getElementById('custom-endpoint').value;
+    const key = document.getElementById('custom-api-key').value;
+    
+    if (!url || !key) {
+        alert("Please provide both URL and API Key");
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/settings/ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                custom_api_url: url,
+                custom_api_key: key
+            })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert("Custom API settings saved successfully");
+            toggleSettingsModal();
+        } else {
+            alert("Failed to save settings");
+        }
+    } catch (e) {
+        console.error(e);
+        alert("Connection error while saving settings");
+    }
+}
+
 function toggleShadowHawk() {
     const switchEl = document.getElementById('shadowhawk-switch');
     switchEl.classList.toggle('active');

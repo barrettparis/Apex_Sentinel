@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     openrouter_api_key: Optional[str] = None
     openrouter_model: str = "openrouter/claude-3-5-sonnet"
     
+    # Custom API Configuration
+    custom_api_url: Optional[str] = None
+    custom_api_key: Optional[str] = None
+    
     # Ollama Configuration (Local)
     ollama_enabled: bool = False
     ollama_base_url: str = "http://localhost:11434"
@@ -133,6 +137,7 @@ class Settings(BaseSettings):
         return bool(
             self.claude_api_key or 
             self.openrouter_api_key or 
+            (self.custom_api_url and self.custom_api_key) or
             self.ollama_enabled or 
             self.gemini_api_key
         )
