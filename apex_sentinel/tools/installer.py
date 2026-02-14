@@ -33,6 +33,9 @@ class ToolInstaller:
         
         # Helper to get current time safely
         now = str(time.time())
+        wordlists_dir = str(settings.data_dir / "wordlists")
+        results_dir = str(settings.results_dir)
+        Path(wordlists_dir).mkdir(parents=True, exist_ok=True)
 
         default_tools = {
             "nmap": {
@@ -40,35 +43,66 @@ class ToolInstaller:
                 "executable": settings.nmap_path,
                 "source": "System/Pre-installed",
                 "installed_at": now,
-                "description": "Network exploration tool and security / port scanner"
+                "description": "Network exploration tool and security / port scanner",
+                "arguments": [
+                    {"flag": "-sV", "type": "bool", "label": "Service Version", "desc": "Probe open ports to determine service/version info", "default": True},
+                    {"flag": "-sC", "type": "bool", "label": "Default Scripts", "desc": "Equivalent to --script=default", "default": True},
+                    {"flag": "-O", "type": "bool", "label": "OS Detection", "desc": "Enable OS detection", "default": False},
+                    {"flag": "-p", "type": "string", "label": "Port Range", "desc": "e.g. 1-65535, -, 80,443", "default": "-"},
+                    {"flag": "-T", "type": "select", "label": "Timing Template", "options": ["0", "1", "2", "3", "4", "5"], "default": "4"},
+                    {"flag": "-oN", "type": "file_out", "label": "Output File", "desc": "Save normal output to file", "default": f"{results_dir}/nmap_scan.txt"}
+                ]
             },
             "nuclei": {
                 "name": "nuclei",
                 "executable": settings.nuclei_path,
                 "source": "System/Pre-installed",
                 "installed_at": now,
-                "description": "Fast and customizable vulnerability scanner based on templates"
-            },
-            "metasploit": {
-                "name": "metasploit",
-                "executable": "msfconsole",
-                "source": "System/Pre-installed",
-                "installed_at": now,
-                "description": "Penetration testing framework"
+                "description": "Fast and customizable vulnerability scanner based on templates",
+                "arguments": [
+                    {"flag": "-t", "type": "path", "label": "Templates", "desc": "Path to template directory", "default": settings.nuclei_templates_path},
+                    {"flag": "-s", "type": "select", "label": "Severity", "options": ["critical", "high", "medium", "low", "info"], "desc": "Filter by severity"},
+                    {"flag": "-json", "type": "bool", "label": "JSON Output", "desc": "Write output in JSON format", "default": True}
+                ]
             },
             "subfinder": {
                 "name": "subfinder",
                 "executable": "subfinder",
                 "source": "System/Pre-installed",
                 "installed_at": now,
-                "description": "Subdomain discovery tool"
+                "description": "Subdomain discovery tool",
+                "arguments": [
+                    {"flag": "-d", "type": "target", "label": "Domain", "desc": "Target domain"},
+                    {"flag": "-silent", "type": "bool", "label": "Silent", "default": True},
+                    {"flag": "-o", "type": "file_out", "label": "Output", "default": f"{results_dir}/subdomains.txt"}
+                ]
             },
-            "httpx": {
-                "name": "httpx",
-                "executable": "httpx",
-                "source": "System/Pre-installed",
+            "sqlmap": {
+                "name": "sqlmap",
+                "executable": "sqlmap",
+                "source": "System",
+                "description": "SQL Injection tool",
                 "installed_at": now,
-                "description": "Fast and multi-purpose HTTP toolkit"
+                "arguments": [
+                    {"flag": "-u", "type": "target", "label": "URL", "desc": "Target URL"},
+                    {"flag": "--batch", "type": "bool", "label": "Batch Mode", "desc": "Never ask for user input", "default": True},
+                    {"flag": "--dbs", "type": "bool", "label": "Enumerate DBs", "desc": "Enumerate DBMS databases", "default": False},
+                    {"flag": "--level", "type": "select", "label": "Level", "options": ["1", "2", "3", "4", "5"], "default": "1"},
+                    {"flag": "--risk", "type": "select", "label": "Risk", "options": ["1", "2", "3"], "default": "1"}
+                ]
+            },
+            "hydra": {
+                "name": "hydra",
+                "executable": "hydra",
+                "source": "System",
+                "description": "Login cracker",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "-l", "type": "string", "label": "Login", "desc": "Single login name"},
+                    {"flag": "-P", "type": "file_in", "label": "Password List", "desc": "Path to password wordlist", "default": f"{wordlists_dir}/passwords.txt"},
+                    {"flag": "service", "type": "string", "label": "Service", "desc": "ssh, ftp, http-post-form, etc", "position": "end"},
+                    {"flag": "target", "type": "target", "label": "Target IP", "position": "end"}
+                ]
             }
         }
 
@@ -161,17 +195,17 @@ class ToolInstaller:
             usage_hint = ""
             executable = ""
             help_cmd = ""
+            arguments = []
             
             if self.ai_service:
-                yield log("Consulting AI for installation strategy...")
+                yield log("Consulting AI for installation strategy and argument schema...")
                 prompt = (
-                    f"I need to install a security tool located at {install_path}.\n"
-                    f"File structure:\n{file_structure}\n\n"
-                    f"README excerpt:\n{readme_content}\n\n"
-                    "Determine the correct bash commands to install this tool and the command to run its help menu.\n"
-                    "Return a JSON object with keys: 'install_commands' (list of strings), 'executable_path' (string, relative or absolute), 'help_command' (string).\n"
-                    "Assume standard Linux environment (apt, pip, go, cargo, make available).\n"
-                    "JSON ONLY."
+                    f"I am installing a tool from {url}.\n"
+                    f"Help Output/README excerpt:\n{readme_content}\n\n"
+                    "1. Determine installation commands.\n"
+                    "2. Create a JSON schema for the tool's arguments to build a UI.\n"
+                    "Schema format: [{'flag': '-f', 'type': 'bool|string|file_in|file_out|target', 'label': 'Friendly Name', 'default': 'val', 'desc': 'Tooltip'}]\n"
+                    "Return JSON ONLY: {'install_commands': [], 'executable_path': '', 'help_command': '', 'arguments': []}"
                 )
                 ai_resp = await self.ai_service.get_response(prompt)
                 try:
@@ -186,6 +220,7 @@ class ToolInstaller:
                     install_cmds = plan.get('install_commands', [])
                     executable = plan.get('executable_path', repo_name)
                     help_cmd = plan.get('help_command', f"{executable} --help")
+                    arguments = plan.get('arguments', [])
                 except Exception as e:
                     yield log(f"AI Analysis failed parsing: {e}. Falling back to heuristics.", "WARNING")
                     # Fallback heuristics
@@ -267,7 +302,8 @@ class ToolInstaller:
                 "executable": executable,
                 "help_output": help_output,
                 "installed_at": str(time.time()),
-                "source": url
+                "source": url,
+                "arguments": arguments
             }
             self._save_tool(repo_name, metadata)
             

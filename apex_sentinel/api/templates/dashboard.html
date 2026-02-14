@@ -4248,6 +4248,42 @@
         </div>
     </div>
 
+    <!-- Tool Configurator Modal -->
+    <div class="modal-overlay" id="tool-config-modal">
+        <div class="modal-content" style="width: 800px; max-width: 95%;">
+            <div class="modal-header">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <i data-lucide="terminal" style="color: #00f0ff;"></i>
+                    <span class="modal-title" id="config-tool-name">Configure Tool</span>
+                </div>
+                <button class="close-modal-btn" onclick="closeToolConfig()">
+                    <i data-lucide="x" width="20" height="20"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body" style="display: flex; gap: 24px;">
+                <!-- Left: Configuration Form -->
+                <div style="flex: 1; overflow-y: auto; max-height: 60vh; padding-right: 8px;" id="tool-config-form">
+                    <!-- Dynamic Inputs Generated Here -->
+                </div>
+
+                <!-- Right: Command Preview & Info -->
+                <div style="width: 33%; background-color: #0a0e27; padding: 16px; border-radius: 8px; border: 1px solid #1e293b; display: flex; flex-direction: column;">
+                    <h4 style="font-size: 12px; font-weight: bold; color: #9ca3af; text-transform: uppercase; margin-bottom: 8px;">Command Preview</h4>
+                    <div style="background-color: #000; padding: 12px; border-radius: 6px; border: 1px solid #1e293b; font-family: monospace; font-size: 12px; color: #10b981; word-break: break-all; margin-bottom: 16px;" id="cmd-preview">
+                        <!-- Live Command -->
+                    </div>
+                    
+                    <div style="margin-top: auto;">
+                        <button onclick="executeConfiguredTool()" style="width: 100%; height: 44px; background-color: #00f0ff; border: none; border-radius: 8px; color: #0a0e27; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.2s;">
+                            <i data-lucide="play" width="16" height="16"></i> Execute
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         // Debug initialization
         console.log("Apex Sentinel UI Initialized");
@@ -5692,13 +5728,16 @@
                 for (const [name, meta] of Object.entries(tools)) {
                     const row = document.createElement('div');
                     row.className = 'table-row';
-                    row.style.gridTemplateColumns = '1fr 1fr 1fr 1fr 100px';
+                    row.style.gridTemplateColumns = '1fr 1fr 1fr 1fr 140px';
                     row.innerHTML = `
                         <div style="font-weight: bold; color: white;">${name}</div>
                         <div style="font-family: monospace; font-size: 12px;">${meta.executable}</div>
                         <div style="color: #00f0ff; overflow: hidden; text-overflow: ellipsis;"><a href="${meta.source}" target="_blank" style="color: inherit; text-decoration: none;">${meta.source}</a></div>
                         <div>${new Date(parseFloat(meta.installed_at) * 1000).toLocaleDateString()}</div>
                         <div class="row-actions">
+                            <button class="row-action-btn" onclick="openToolConfig('${name}')" title="Configure & Run">
+                                <i data-lucide="play" width="14" height="14"></i>
+                            </button>
                             <button class="row-action-btn" onclick="alert('Uninstall not implemented yet')"><i data-lucide="trash-2" width="14" height="14"></i></button>
                         </div>
                     `;
@@ -5709,6 +5748,200 @@
                 console.error(e);
                 container.innerHTML = `<div style="padding: 20px; text-align: center; color: #ef4444;">Error loading tools: ${e.message}</div>`;
             }
+        }
+
+        // --- TOOL CONFIGURATOR LOGIC ---
+        let currentToolConfig = null;
+
+        async function openToolConfig(toolName) {
+            const modal = document.getElementById('tool-config-modal');
+            const title = document.getElementById('config-tool-name');
+            const formContainer = document.getElementById('tool-config-form');
+            
+            // Reset
+            formContainer.innerHTML = '<div style="text-align: center; color: #9ca3af;">Loading configuration...</div>';
+            document.getElementById('cmd-preview').innerText = '';
+            modal.classList.add('show');
+            title.innerText = `Configure ${toolName}`;
+
+            try {
+                // Fetch tool details from registry
+                const response = await fetch('/api/tools/installed');
+                const tools = await response.json();
+                const tool = tools[toolName];
+                
+                if (!tool) {
+                    formContainer.innerHTML = '<div style="color: #ef4444;">Tool definition not found.</div>';
+                    return;
+                }
+
+                currentToolConfig = tool;
+                renderToolForm(tool);
+                updateCommandPreview(); // Initial render
+
+            } catch (e) {
+                console.error(e);
+                formContainer.innerHTML = '<div style="color: #ef4444;">Error loading tool details.</div>';
+            }
+        }
+
+        function closeToolConfig() {
+            document.getElementById('tool-config-modal').classList.remove('show');
+            currentToolConfig = null;
+        }
+
+        function renderToolForm(tool) {
+            const container = document.getElementById('tool-config-form');
+            container.innerHTML = '';
+
+            // Description
+            if (tool.description) {
+                const desc = document.createElement('p');
+                desc.style.cssText = "font-size: 13px; color: #9ca3af; margin-bottom: 24px; font-style: italic;";
+                desc.innerText = tool.description;
+                container.appendChild(desc);
+            }
+
+            // If no arguments defined, show generic input
+            if (!tool.arguments || tool.arguments.length === 0) {
+                const group = document.createElement('div');
+                group.className = "form-group";
+                group.innerHTML = `
+                    <label class="form-label">Raw Arguments</label>
+                    <input type="text" class="form-input tool-arg-input" data-flag="" placeholder="e.g. -sV -p 80" oninput="updateCommandPreview()">
+                `;
+                container.appendChild(group);
+                return;
+            }
+
+            // Render structured arguments
+            tool.arguments.forEach(arg => {
+                const wrapper = document.createElement('div');
+                wrapper.style.cssText = "margin-bottom: 16px; padding: 12px; background-color: rgba(30, 41, 59, 0.5); border-radius: 8px; border: 1px solid rgba(71, 85, 105, 0.5);";
+                
+                const label = arg.label || arg.flag;
+                const help = arg.desc ? `<div style="font-size: 11px; color: #6b7280; margin-top: 4px;">${arg.desc}</div>` : '';
+
+                // 1. Boolean (Checkbox)
+                if (arg.type === 'bool') {
+                    wrapper.innerHTML = `
+                        <label style="display: flex; align-items: flex-start; cursor: pointer;">
+                            <div style="position: relative; display: flex; align-items: center;">
+                                <input type="checkbox" class="tool-arg-input custom-checkbox" 
+                                       style="width: 16px; height: 16px; margin-right: 12px;"
+                                       data-flag="${arg.flag}" 
+                                       data-type="bool"
+                                       ${arg.default ? 'checked' : ''} 
+                                       onchange="updateCommandPreview()">
+                            </div>
+                            <div style="font-size: 14px;">
+                                <span style="font-weight: 500; color: white;">${label} <span style="color: #6b7280; font-family: monospace; font-size: 12px; margin-left: 8px;">${arg.flag}</span></span>
+                                ${help}
+                            </div>
+                        </label>
+                    `;
+                } 
+                // 2. Select (Dropdown)
+                else if (arg.type === 'select') {
+                    const options = arg.options.map(opt => `<option value="${opt}" ${opt === arg.default ? 'selected' : ''}>${opt}</option>`).join('');
+                    wrapper.innerHTML = `
+                        <label class="form-label">${label} <span style="color: #6b7280; font-family: monospace; font-size: 12px;">${arg.flag}</span></label>
+                        <select class="form-select tool-arg-input" data-flag="${arg.flag}" data-type="value" onchange="updateCommandPreview()">
+                            ${options}
+                        </select>
+                        ${help}
+                    `;
+                }
+                // 3. File/Path/String/Target
+                else {
+                    // Auto-populate paths if missing
+                    let value = arg.default || '';
+                    if (!value && arg.type === 'file_out') {
+                        // Auto-generate output path based on tool name
+                        value = `results/${tool.name}_${Date.now()}.txt`;
+                    }
+                    
+                    wrapper.innerHTML = `
+                        <label class="form-label">${label} <span style="color: #6b7280; font-family: monospace; font-size: 12px;">${arg.flag}</span></label>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" class="form-input tool-arg-input" 
+                                   style="flex: 1;"
+                                   data-flag="${arg.flag}" 
+                                   data-type="value"
+                                   data-position="${arg.position || 'flag'}"
+                                   value="${value}" 
+                                   placeholder="${arg.type === 'target' ? 'e.g. 192.168.1.1' : ''}"
+                                   oninput="updateCommandPreview()">
+                            ${(arg.type === 'file_in' || arg.type === 'path') ? 
+                              `<button style="padding: 0 12px; background-color: #334155; border: none; border-radius: 6px; color: #cbd5e1; font-size: 12px; cursor: pointer;" onclick="alert('File browser not implemented in demo')">Browse</button>` : ''}
+                        </div>
+                        ${help}
+                    `;
+                }
+                container.appendChild(wrapper);
+            });
+        }
+
+        function updateCommandPreview() {
+            if (!currentToolConfig) return;
+
+            const inputs = document.querySelectorAll('.tool-arg-input');
+            let cmdParts = [currentToolConfig.executable];
+            let endArgs = []; // For arguments that go at the end (like target IP in some tools)
+
+            inputs.forEach(input => {
+                const flag = input.dataset.flag;
+                const type = input.dataset.type;
+                const position = input.dataset.position;
+
+                if (type === 'bool') {
+                    if (input.checked) cmdParts.push(flag);
+                } else {
+                    const val = input.value.trim();
+                    if (val) {
+                        if (position === 'end') {
+                            // If flag is just a placeholder name (no dash), just push value
+                            if (flag && !flag.startsWith('-')) {
+                                endArgs.push(val);
+                            } else {
+                                endArgs.push(`${flag} ${val}`);
+                            }
+                        } else {
+                            // Standard flag value pair
+                            if (flag) {
+                                cmdParts.push(`${flag} ${val}`);
+                            } else {
+                                cmdParts.push(val); // Raw arg
+                            }
+                        }
+                    }
+                }
+            });
+
+            const fullCmd = [...cmdParts, ...endArgs].join(' ');
+            document.getElementById('cmd-preview').innerText = fullCmd;
+        }
+
+        async function executeConfiguredTool() {
+            const cmd = document.getElementById('cmd-preview').innerText;
+            if (!cmd) return;
+
+            // Close modal
+            closeToolConfig();
+            
+            // Switch to terminal
+            switchTab('live-logs');
+            
+            // Insert into terminal input and trigger enter logic (simulated)
+            const input = document.getElementById('manual-cmd-input');
+            input.value = cmd;
+            input.focus();
+            
+            // Trigger the existing terminal execution logic
+            // We manually trigger the event or call the handler if accessible, 
+            // but since the handler is bound to the element, we can dispatch an event.
+            const event = new KeyboardEvent('keydown', { key: 'Enter' });
+            input.dispatchEvent(event);
         }
 
         async function installTool() {
