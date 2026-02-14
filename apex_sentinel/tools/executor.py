@@ -4,6 +4,7 @@ import json
 import shutil
 import re
 from typing import Dict, List, Optional
+from apex_sentinel.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -14,20 +15,83 @@ class ToolExecutor:
     - Error recovery
     - Output parsing
     - Resource cleanup
+    - Dynamic argument parsing from Registry
     """
     
     def __init__(self, timeout: int = 300):
         self.timeout = timeout
-    
-    async def run_nmap(self, target: str, options: str = "-sV -sC -A --open") -> Dict:
+        self.registry = self._load_registry()
+
+    def _load_registry(self) -> Dict:
+        """Load the tool registry to access argument schemas"""
+        registry_path = settings.data_dir / "tools_registry.json"
+        if registry_path.exists():
+            try:
+                return json.loads(registry_path.read_text())
+            except Exception as e:
+                logger.error(f"Failed to load tool registry: {e}")
+        return {}
+
+    def _build_cmd_from_registry(self, tool_name: str, target: str, **overrides) -> List[str]:
+        """Construct command list based on registry defaults"""
+        tool_meta = self.registry.get(tool_name)
+        if not tool_meta or 'arguments' not in tool_meta:
+            return []
+
+        cmd = [tool_meta.get('executable', tool_name)]
+        end_args = []
+
+        for arg in tool_meta['arguments']:
+            flag = arg.get('flag')
+            default = arg.get('default')
+            arg_type = arg.get('type')
+            
+            # Check if we have an override value, else use default
+            value = overrides.get(flag, default)
+            
+            # Skip if no value
+            if value is None or value is False:
+                continue
+
+            # Handle Target injection
+            if arg_type == 'target':
+                value = target
+
+            # Build part
+            if arg.get('position') == 'end':
+                if flag and not flag.startswith('-'):
+                    end_args.append(str(value))
+                else:
+                    if flag: end_args.append(flag)
+                    end_args.append(str(value))
+            else:
+                if arg_type == 'bool':
+                    if value is True:
+                        cmd.append(flag)
+                else:
+                    if flag: cmd.append(flag)
+                    cmd.append(str(value))
+
+        return cmd + end_args
+
+    async def run_nmap(self, target: str, options: str = None) -> Dict:
         """Execute nmap with full error handling"""
         if not shutil.which("nmap"):
             return {'success': False, 'error': 'nmap binary not found'}
 
         try:
-            # Split options safely
-            cmd = ["nmap"] + options.split() + [target]
+            # Try to build from registry if no specific options passed
+            cmd = []
+            if not options and "nmap" in self.registry:
+                cmd = self._build_cmd_from_registry("nmap", target)
             
+            # Fallback or manual options
+            if not cmd:
+                opts = options or "-sV -sC -A --open"
+                cmd = ["nmap"] + opts.split() + [target]
+            
+            logger.info(f"Executing Nmap: {' '.join(cmd)}")
+
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -67,18 +131,21 @@ class ToolExecutor:
             return []
 
         try:
-            cmd = [
-                'nuclei',
-                '-u', target,
-                '-json',
-                '-timeout', str(min(self.timeout // 60, 10)) # Nuclei timeout is in minutes usually, or seconds depending on version. Using seconds here assuming newer version or wrapper handling.
-                # Actually nuclei -timeout is seconds in newer versions, minutes in older. Let's assume seconds for safety or check version.
-                # Safer to rely on asyncio timeout.
-            ]
+            cmd = []
+            if "nuclei" in self.registry:
+                # Override templates dir if provided
+                overrides = {}
+                if templates_dir:
+                    overrides['-t'] = templates_dir
+                cmd = self._build_cmd_from_registry("nuclei", target, **overrides)
             
-            if templates_dir:
-                cmd.extend(['-t', templates_dir])
-            
+            if not cmd:
+                cmd = ['nuclei', '-u', target, '-json', '-timeout', '10']
+                if templates_dir:
+                    cmd.extend(['-t', templates_dir])
+
+            logger.info(f"Executing Nuclei: {' '.join(cmd)}")
+
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
@@ -118,7 +185,13 @@ class ToolExecutor:
             return []
             
         try:
-            cmd = ['subfinder', '-d', target, '-silent', '-json']
+            cmd = []
+            if "subfinder" in self.registry:
+                cmd = self._build_cmd_from_registry("subfinder", target)
+            
+            if not cmd:
+                cmd = ['subfinder', '-d', target, '-silent', '-json']
+
             process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
