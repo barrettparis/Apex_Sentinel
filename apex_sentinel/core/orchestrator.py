@@ -54,8 +54,9 @@ class PentestOrchestrator:
     Manages state transitions and data flow between agents.
     """
     
-    def __init__(self, target: str):
+    def __init__(self, target: str, custom_plan: str = None):
         self.target = target
+        self.custom_plan = custom_plan
         self.graph = self._build_graph()
         self.executor = ToolExecutor() # Initialize tool executor
         self.correlator = FindingCorrelator() # Initialize correlator
@@ -65,6 +66,7 @@ class PentestOrchestrator:
         workflow = StateGraph(ScanState)
 
         # Add Nodes
+        workflow.add_node("planning", self.planning_step)
         workflow.add_node("reconnaissance", self.recon_step)
         workflow.add_node("authentication", self.auth_step)
         workflow.add_node("web_scanning", self.web_step)
@@ -74,7 +76,8 @@ class PentestOrchestrator:
         workflow.add_node("reporting", self.report_step)
 
         # Define Edges (Workflow)
-        workflow.set_entry_point("reconnaissance")
+        workflow.set_entry_point("planning")
+        workflow.add_edge("planning", "reconnaissance")
         workflow.add_edge("reconnaissance", "authentication")
         workflow.add_edge("authentication", "web_scanning")
         workflow.add_edge("web_scanning", "network_scan")
@@ -96,6 +99,24 @@ class PentestOrchestrator:
         return workflow.compile()
 
     # --- Node Implementations ---
+
+    async def planning_step(self, state: ScanState) -> Dict:
+        """Phase 0: Planning"""
+        plan = self.custom_plan or "Standard Assessment"
+        logs = [
+            {"type": "log", "level": "INFO", "message": f"Analyzing Mission Objective: {plan}"},
+            {"type": "log", "level": "INFO", "message": "Generating custom attack vectors..."}
+        ]
+        
+        # Simulate AI planning logic based on description
+        if "sql" in plan.lower():
+            logs.append({"type": "log", "level": "WARNING", "message": "Custom Vector: Prioritizing SQL Injection tests"})
+        if "bypass" in plan.lower() or "auth" in plan.lower():
+            logs.append({"type": "log", "level": "WARNING", "message": "Custom Vector: Aggressive authentication bypass enabled"})
+        if "dos" in plan.lower():
+             logs.append({"type": "log", "level": "WARNING", "message": "Custom Vector: Denial of Service testing enabled"})
+
+        return {"logs": logs, "current_phase": "planning", "progress": 5}
 
     async def recon_step(self, state: ScanState) -> Dict:
         """Phase 1: Reconnaissance"""

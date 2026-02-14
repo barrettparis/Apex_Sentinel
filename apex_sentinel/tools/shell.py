@@ -101,5 +101,40 @@ class ShellTool(BaseTool):
                 "cwd": self._cwd
             }
 
+    async def stream_execute(self, command: str):
+        """Execute command and yield output line by line."""
+        logger.info(f"Streaming: {command}")
+        process = await asyncio.create_subprocess_shell(
+            command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=self._cwd,
+            executable="/bin/bash"
+        )
+        
+        queue = asyncio.Queue()
+        
+        async def read_stream(stream, channel):
+            while True:
+                line = await stream.readline()
+                if not line: break
+                await queue.put((channel, line.decode('utf-8', errors='replace').rstrip()))
+        
+        asyncio.create_task(read_stream(process.stdout, "stdout"))
+        asyncio.create_task(read_stream(process.stderr, "stderr"))
+        
+        while True:
+            try:
+                if process.returncode is not None and queue.empty(): break
+                channel, line = await asyncio.wait_for(queue.get(), timeout=0.1)
+                yield {"type": "output", "channel": channel, "text": line}
+            except asyncio.TimeoutError:
+                if process.returncode is None:
+                    try: await asyncio.wait_for(process.wait(), timeout=0.001)
+                    except: pass
+                elif queue.empty(): break
+        
+        yield {"type": "result", "returncode": process.returncode}
+
     def validate_input(self, command: str = None, **kwargs) -> bool:
         return bool(command and isinstance(command, str) and command.strip())

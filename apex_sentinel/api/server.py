@@ -346,7 +346,8 @@ class MissionManager:
             yield {"type": "log", **log}
 
         # Initialize Orchestrator
-        orchestrator = PentestOrchestrator(target)
+        description = mission_data.get("description", "")
+        orchestrator = PentestOrchestrator(target, custom_plan=description)
         
         # Stream events
         async for event in orchestrator.execute_full_pentest():
