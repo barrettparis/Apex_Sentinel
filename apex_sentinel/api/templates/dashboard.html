@@ -5632,7 +5632,7 @@
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             } catch (e) {
                 console.error(e);
-                container.innerHTML = '<div style="padding: 20px; text-align: center; color: #ef4444;">Error loading tools.</div>';
+                container.innerHTML = `<div style="padding: 20px; text-align: center; color: #ef4444;">Error loading tools: ${e.message}</div>`;
             }
         }
 

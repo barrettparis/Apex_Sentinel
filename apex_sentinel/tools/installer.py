@@ -3,6 +3,7 @@ import asyncio
 import logging
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Dict, Any, Optional
 
@@ -31,11 +32,7 @@ class ToolInstaller:
         defaults_added = False
         
         # Helper to get current time safely
-        try:
-            loop = asyncio.get_running_loop()
-            now = str(loop.time())
-        except RuntimeError:
-            now = "0"
+        now = str(time.time())
 
         default_tools = {
             "nmap": {
@@ -217,7 +214,7 @@ class ToolInstaller:
                 "path": str(install_path),
                 "executable": executable,
                 "help_output": help_output,
-                "installed_at": str(asyncio.get_event_loop().time()),
+                "installed_at": str(time.time()),
                 "source": url
             }
             self._save_tool(repo_name, metadata)
