@@ -252,21 +252,6 @@
 
     </main>
 
-    <script>
-        // Emergency Login Removal Script
-        (function() {
-            localStorage.removeItem('apex_token');
-            const observer = new MutationObserver(function(mutations) {
-                const modal = document.getElementById('login-modal');
-                if (modal) {
-                    console.log("Removing rogue login modal");
-                    modal.remove();
-                    document.body.classList.remove('modal-open');
-                }
-            });
-            observer.observe(document.body, { childList: true, subtree: true });
-        })();
-    </script>
     <script src="/static/js/app.js?v=force_no_login_v3"></script>
 </body>
 </html>

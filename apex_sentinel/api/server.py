@@ -44,6 +44,9 @@ except ImportError as e:
     SessionLocal = lambda: None
     DBTarget = DBScan = DBUser = DBFinding = DBMissionPhaseState = DBExecutionEvent = None
 
+# Force disable Auth
+AUTH_AVAILABLE = False
+
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("api")
