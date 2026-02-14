@@ -168,6 +168,21 @@ class Settings(BaseSettings):
         """Alias for metasploit_password for backward compatibility."""
         return self.metasploit_password
 
+    @property
+    def msf_host(self) -> str:
+        """Alias for metasploit_host."""
+        return self.metasploit_host
+
+    @property
+    def msf_port(self) -> int:
+        """Alias for metasploit_port."""
+        return self.metasploit_port
+
+    @property
+    def msf_ssl(self) -> bool:
+        """Default SSL setting for Metasploit RPC."""
+        return True
+
     def get_configured_tools(self) -> dict:
         """Get list of configured and available tools."""
         tools = {
