@@ -885,60 +885,6 @@ def create_app(settings):
             'memory': round(mem_percent, 1)
         })
     
-    @app.route('/api/tools', methods=['GET'])
-    def get_tools():
-        """Get list of available tools."""
-        from apex_sentinel.tools.registry import registry
-        return jsonify({
-            'tools': registry.list_tools(),
-            'details': {
-                'shell': {
-                    'available': True,
-                    'description': 'Execute shell commands'
-                },
-                'nmap': {
-                    'available': settings.has_nmap,
-                    'description': 'Network mapper - scan open ports and services'
-                },
-                'metasploit': {
-                    'available': settings.metasploit_enabled,
-                    'description': 'Exploitation framework'
-                },
-                'nuclei': {
-                    'available': settings.has_nuclei,
-                    'description': 'Vulnerability scanner'
-                },
-                'subfinder': {
-                    'available': True,
-                    'description': 'Subdomain enumeration'
-                },
-                'httpx': {
-                    'available': True,
-                    'description': 'HTTP toolkit'
-                },
-                'skipfish': {
-                    'available': True,
-                    'description': 'Web application scanner'
-                }
-            }
-        })
-
-    @app.route('/api/tools/execute', methods=['POST'])
-    def execute_tool():
-        """Execute a registered tool."""
-        from apex_sentinel.tools.registry import registry
-        data = request.get_json()
-        tool_name = data.get('tool')
-        args = data.get('args', [])
-        
-        tool = registry.get(tool_name)
-        if not tool:
-            return jsonify({'error': 'Tool not found'}), 404
-        
-        # Execute the tool with provided arguments
-        result = tool.execute(*args)
-        return jsonify(result)
-
     @app.route('/', methods=['GET'])
     def index():
         """Serve main dashboard."""
