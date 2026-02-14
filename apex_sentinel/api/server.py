@@ -367,6 +367,27 @@ class MissionManager:
             await self.stop_mission(mission_id)
             return
 
+        if mission_data.get("mode") == "Tool Execution":
+            # Just keep the stream open and poll for new logs from manual commands
+            last_log_index = len(mission_data["logs"])
+            
+            while mission_data["status"] == "running":
+                current_len = len(mission_data["logs"])
+                if current_len > last_log_index:
+                    for i in range(last_log_index, current_len):
+                        yield {"type": "log", **mission_data["logs"][i]}
+                    last_log_index = current_len
+                
+                await asyncio.sleep(0.2)
+            
+            # Send any final logs
+            if len(mission_data["logs"]) > last_log_index:
+                for i in range(last_log_index, len(mission_data["logs"])):
+                    yield {"type": "log", **mission_data["logs"][i]}
+            
+            yield {"type": "status", "status": "completed"}
+            return
+
         target = mission_data["target"]
         # Initialize Orchestrator with custom plan
         description = mission_data.get("description", "")
