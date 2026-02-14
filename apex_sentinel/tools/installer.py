@@ -65,6 +65,17 @@ class ToolInstaller:
                     {"flag": "-json", "type": "bool", "label": "JSON Output", "desc": "Write output in JSON format", "default": True}
                 ]
             },
+            "metasploit": {
+                "name": "metasploit",
+                "executable": "msfconsole",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Penetration testing framework",
+                "arguments": [
+                    {"flag": "-q", "type": "bool", "label": "Quiet", "default": True},
+                    {"flag": "-x", "type": "string", "label": "Execute Command", "desc": "Execute string as console commands"}
+                ]
+            },
             "subfinder": {
                 "name": "subfinder",
                 "executable": "subfinder",
@@ -77,12 +88,79 @@ class ToolInstaller:
                     {"flag": "-o", "type": "file_out", "label": "Output", "default": f"{results_dir}/subdomains.txt"}
                 ]
             },
+            "httpx": {
+                "name": "httpx",
+                "executable": "httpx",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Fast and multi-purpose HTTP toolkit",
+                "arguments": [
+                    {"flag": "-sc", "type": "bool", "label": "Status Code", "default": True},
+                    {"flag": "-title", "type": "bool", "label": "Title", "default": True},
+                    {"flag": "-tech-detect", "type": "bool", "label": "Tech Detect", "default": True}
+                ]
+            },
+            "dnsenum": {
+                "name": "dnsenum",
+                "executable": "dnsenum",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "DNS enumeration tool",
+                "arguments": [
+                    {"flag": "--enum", "type": "bool", "label": "Enumerate", "default": True},
+                    {"flag": "--noreverse", "type": "bool", "label": "No Reverse", "default": True},
+                    {"flag": "", "type": "target", "label": "Domain", "position": "end"}
+                ]
+            },
+            "whois": {
+                "name": "whois",
+                "executable": "whois",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Domain registration information",
+                "arguments": [
+                    {"flag": "", "type": "target", "label": "Domain", "position": "end"}
+                ]
+            },
+            "sslscan": {
+                "name": "sslscan",
+                "executable": "sslscan",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "SSL/TLS configuration scanner",
+                "arguments": [
+                    {"flag": "--no-failed", "type": "bool", "label": "Hide Failed", "default": True},
+                    {"flag": "", "type": "target", "label": "Target", "position": "end"}
+                ]
+            },
+            "whatweb": {
+                "name": "whatweb",
+                "executable": "whatweb",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Next generation web scanner",
+                "arguments": [
+                    {"flag": "-a", "type": "select", "label": "Aggression Level", "options": ["1", "3", "4"], "default": "3"},
+                    {"flag": "", "type": "target", "label": "URL", "position": "end"}
+                ]
+            },
+            "nikto": {
+                "name": "nikto",
+                "executable": "nikto",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Web server scanner",
+                "arguments": [
+                    {"flag": "-h", "type": "target", "label": "Host"},
+                    {"flag": "-Tuning", "type": "string", "label": "Tuning", "default": "x", "desc": "Scan tuning (x = reverse tuning)"}
+                ]
+            },
             "sqlmap": {
                 "name": "sqlmap",
                 "executable": "sqlmap",
-                "source": "System",
-                "description": "SQL Injection tool",
+                "source": "System/Pre-installed",
                 "installed_at": now,
+                "description": "Automatic SQL injection and database takeover tool",
                 "arguments": [
                     {"flag": "-u", "type": "target", "label": "URL", "desc": "Target URL"},
                     {"flag": "--batch", "type": "bool", "label": "Batch Mode", "desc": "Never ask for user input", "default": True},
@@ -94,9 +172,9 @@ class ToolInstaller:
             "hydra": {
                 "name": "hydra",
                 "executable": "hydra",
-                "source": "System",
-                "description": "Login cracker",
+                "source": "System/Pre-installed",
                 "installed_at": now,
+                "description": "Parallelized login cracker",
                 "arguments": [
                     {"flag": "-l", "type": "string", "label": "Login", "desc": "Single login name"},
                     {"flag": "-P", "type": "file_in", "label": "Password List", "desc": "Path to password wordlist", "default": f"{wordlists_dir}/passwords.txt"},
@@ -104,55 +182,12 @@ class ToolInstaller:
                     {"flag": "target", "type": "target", "label": "Target IP", "position": "end"}
                 ]
             },
-            "whois": {
-                "name": "whois",
-                "executable": "whois",
-                "source": "System",
-                "description": "Domain registration information",
-                "installed_at": now,
-                "arguments": [
-                    {"flag": "", "type": "target", "label": "Domain", "position": "end"}
-                ]
-            },
-            "sslscan": {
-                "name": "sslscan",
-                "executable": "sslscan",
-                "source": "System",
-                "description": "SSL/TLS configuration scanner",
-                "installed_at": now,
-                "arguments": [
-                    {"flag": "--no-failed", "type": "bool", "label": "Hide Failed", "default": True},
-                    {"flag": "", "type": "target", "label": "Target", "position": "end"}
-                ]
-            },
-            "whatweb": {
-                "name": "whatweb",
-                "executable": "whatweb",
-                "source": "System",
-                "description": "Next generation web scanner",
-                "installed_at": now,
-                "arguments": [
-                    {"flag": "-a", "type": "select", "label": "Aggression Level", "options": ["1", "3", "4"], "default": "3"},
-                    {"flag": "", "type": "target", "label": "URL", "position": "end"}
-                ]
-            },
-            "nikto": {
-                "name": "nikto",
-                "executable": "nikto",
-                "source": "System",
-                "description": "Web server scanner",
-                "installed_at": now,
-                "arguments": [
-                    {"flag": "-h", "type": "target", "label": "Host"},
-                    {"flag": "-Tuning", "type": "string", "label": "Tuning", "default": "x", "desc": "Scan tuning (x = reverse tuning)"}
-                ]
-            },
             "john": {
                 "name": "john",
                 "executable": "john",
-                "source": "System",
-                "description": "John the Ripper password cracker",
+                "source": "System/Pre-installed",
                 "installed_at": now,
+                "description": "John the Ripper password cracker",
                 "arguments": [
                     {"flag": "--wordlist", "type": "file_in", "label": "Wordlist", "default": f"{wordlists_dir}/passwords.txt"},
                     {"flag": "--format", "type": "string", "label": "Format", "desc": "Hash format (e.g., raw-md5)"},
@@ -162,9 +197,9 @@ class ToolInstaller:
             "hashcat": {
                 "name": "hashcat",
                 "executable": "hashcat",
-                "source": "System",
-                "description": "Advanced password recovery",
+                "source": "System/Pre-installed",
                 "installed_at": now,
+                "description": "Advanced password recovery",
                 "arguments": [
                     {"flag": "-m", "type": "string", "label": "Hash Type", "default": "0", "desc": "0 = MD5, 100 = SHA1, etc."},
                     {"flag": "-a", "type": "select", "label": "Attack Mode", "options": ["0", "3"], "default": "0", "desc": "0 = Straight, 3 = Brute-force"},
@@ -174,9 +209,9 @@ class ToolInstaller:
             "bettercap": {
                 "name": "bettercap",
                 "executable": "bettercap",
-                "source": "System",
-                "description": "Network attack and monitoring framework",
+                "source": "System/Pre-installed",
                 "installed_at": now,
+                "description": "The Swiss Army knife for 802.11, BLE, IPv4 and IPv6 networks reconnaissance and MITM attacks",
                 "arguments": [
                     {"flag": "-iface", "type": "string", "label": "Interface", "default": "eth0"},
                     {"flag": "-eval", "type": "string", "label": "Startup Commands", "desc": "e.g. net.probe on; ticker on"}
@@ -185,32 +220,49 @@ class ToolInstaller:
             "masscan": {
                 "name": "masscan",
                 "executable": "masscan",
-                "source": "System",
-                "description": "Mass IP port scanner",
+                "source": "System/Pre-installed",
                 "installed_at": now,
+                "description": "Mass IP port scanner",
                 "arguments": [
                     {"flag": "-p", "type": "string", "label": "Ports", "default": "0-65535"},
                     {"flag": "--rate", "type": "string", "label": "Rate", "default": "1000"},
                     {"flag": "", "type": "target", "label": "Target IP/Range", "position": "end"}
                 ]
+            },
+            "skipfish": {
+                "name": "skipfish",
+                "executable": "skipfish",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Web application security reconnaissance tool",
+                "arguments": [
+                    {"flag": "-o", "type": "file_out", "label": "Output Dir", "default": f"{results_dir}/skipfish_out"},
+                    {"flag": "", "type": "target", "label": "URL", "position": "end"}
+                ]
             }
         }
 
         for name, meta in default_tools.items():
+            # Check if actually available on system
+            exe_path = meta["executable"].split()[0]
+            is_available = False
+            try:
+                if shutil.which(exe_path) or Path(exe_path).exists():
+                    is_available = True
+            except (PermissionError, OSError):
+                pass
+            
+            # Update status
+            meta['status'] = 'installed' if is_available else 'missing'
+            
+            # Always add to registry so UI has definition, but mark status
             if name not in registry:
-                # Only add if actually available on system
-                exe_path = meta["executable"].split()[0]
-                
-                is_available = False
-                try:
-                    if shutil.which(exe_path) or Path(exe_path).exists():
-                        is_available = True
-                except (PermissionError, OSError):
-                    pass
-
-                if is_available:
-                    registry[name] = meta
-                    defaults_added = True
+                registry[name] = meta
+                defaults_added = True
+            elif registry[name].get('status') != meta['status']:
+                # Update status if changed
+                registry[name]['status'] = meta['status']
+                defaults_added = True
         
         if defaults_added:
             self.registry_file.write_text(json.dumps(registry, indent=2))
