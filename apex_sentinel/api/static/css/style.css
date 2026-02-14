@@ -10,6 +10,14 @@
     50% { opacity: 0; } 
 }
 
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.animate-spin {
+    animation: spin 1s linear infinite;
+}
+
 /* Active Navigation State */
 .active-nav {
     background-color: #1f2937; /* bg-gray-800 */

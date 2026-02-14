@@ -648,6 +648,21 @@ async def get_installed_tools():
     installer = ToolInstaller(ShellTool())
     return installer.get_installed_tools()
 
+@app.post("/api/tools/{name}/refresh_args")
+async def refresh_tool_args(name: str):
+    """Force refresh of tool arguments by parsing help output via AI."""
+    if not SYSTEM_SETTINGS.get("api_key") and SYSTEM_SETTINGS.get("ai_provider") != "ollama":
+         raise HTTPException(status_code=400, detail="AI not configured")
+    
+    try:
+        # Initialize installer with AI service
+        installer = ToolInstaller(ShellTool(), ai_service)
+        updated_tool = await installer.refresh_tool_arguments(name)
+        return updated_tool
+    except Exception as e:
+        logger.error(f"Error refreshing args: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/api/tools/install")
 async def install_tool(request: Dict[str, str] = Body(...)):
     url = request.get("url")

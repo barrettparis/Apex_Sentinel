@@ -4256,9 +4256,14 @@
                     <i data-lucide="terminal" style="color: #00f0ff;"></i>
                     <span class="modal-title" id="config-tool-name">Configure Tool</span>
                 </div>
-                <button class="close-modal-btn" onclick="closeToolConfig()">
-                    <i data-lucide="x" width="20" height="20"></i>
-                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button onclick="refreshToolArgs()" class="btn-cancel" style="font-size: 12px; padding: 4px 12px; display: flex; align-items: center; gap: 6px;">
+                        <i data-lucide="sparkles" width="14" height="14"></i> Auto-Detect Args
+                    </button>
+                    <button class="close-modal-btn" onclick="closeToolConfig()">
+                        <i data-lucide="x" width="20" height="20"></i>
+                    </button>
+                </div>
             </div>
             
             <div class="modal-body" style="display: flex; gap: 24px;">
@@ -5752,6 +5757,47 @@
 
         // --- TOOL CONFIGURATOR LOGIC ---
         let currentToolConfig = null;
+
+        async function refreshToolArgs() {
+            if (!currentToolConfig) return;
+            
+            const toolName = currentToolConfig.name;
+            const btn = document.querySelector('button[onclick="refreshToolArgs()"]');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = `<i data-lucide="loader-2" class="animate-spin" width="14" height="14"></i> Analyzing...`;
+            btn.disabled = true;
+            
+            const formContainer = document.getElementById('tool-config-form');
+            formContainer.style.opacity = '0.5';
+
+            try {
+                const response = await fetch(`/api/tools/${toolName}/refresh_args`, {
+                    method: 'POST'
+                });
+                
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || "Failed to refresh");
+                }
+                
+                const updatedTool = await response.json();
+                currentToolConfig = updatedTool;
+                renderToolForm(updatedTool);
+                updateCommandPreview();
+                
+                alert("Arguments updated from help output!");
+                
+            } catch (e) {
+                console.error(e);
+                alert(`Error: ${e.message}. Ensure AI is configured.`);
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                formContainer.style.opacity = '1';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
 
         async function openToolConfig(toolName) {
             const modal = document.getElementById('tool-config-modal');

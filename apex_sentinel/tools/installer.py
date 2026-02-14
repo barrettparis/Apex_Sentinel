@@ -226,6 +226,73 @@ class ToolInstaller:
         registry[name] = metadata
         self.registry_file.write_text(json.dumps(registry, indent=2))
 
+    async def refresh_tool_arguments(self, tool_name: str) -> Dict[str, Any]:
+        """
+        Runs the tool's help command, parses it via AI, and updates the registry.
+        """
+        registry = self.get_installed_tools()
+        if tool_name not in registry:
+            raise ValueError(f"Tool {tool_name} not found in registry")
+
+        tool_meta = registry[tool_name]
+        executable = tool_meta.get("executable", tool_name)
+
+        # 1. Get Help Output
+        # Try --help first, then -h
+        logger.info(f"Fetching help output for {tool_name}...")
+        res = await self.shell.execute(f"{executable} --help")
+        if res['returncode'] != 0 or not res['stdout']:
+            res = await self.shell.execute(f"{executable} -h")
+        
+        help_output = (res['stdout'] + res['stderr']).strip()
+        
+        if not help_output:
+            raise Exception("Could not retrieve help output from tool.")
+
+        # 2. AI Parsing
+        if not self.ai_service:
+            raise Exception("AI Service not configured. Cannot parse arguments.")
+
+        prompt = (
+            f"Parse the following help output for the tool '{tool_name}' into a JSON argument schema for a UI.\n"
+            f"Help Output:\n{help_output[:4000]}\n\n" # Truncate to avoid token limits
+            "Return a JSON List of objects with this schema:\n"
+            "[{'flag': '-f', 'type': 'bool|string|file_in|file_out|target|select', 'label': 'Friendly Name', 'desc': 'Short description', 'default': 'value', 'options': ['a','b']}]\n"
+            "Rules:\n"
+            "1. 'bool' for flags that take no value.\n"
+            "2. 'target' for the main target argument (IP/URL).\n"
+            "3. 'file_in' for wordlists/inputs, 'file_out' for outputs.\n"
+            "4. 'select' if specific options are listed.\n"
+            "5. Limit to the 15 most useful arguments.\n"
+            "6. Return JSON ONLY."
+        )
+
+        logger.info(f"Asking AI to parse arguments for {tool_name}...")
+        ai_resp = await self.ai_service.get_response(prompt)
+        
+        # 3. Parse JSON
+        try:
+            json_str = ai_resp.strip()
+            if "```json" in json_str:
+                json_str = json_str.split("```json")[1].split("```")[0]
+            elif "```" in json_str:
+                json_str = json_str.split("```")[1].split("```")[0]
+            
+            new_args = json.loads(json_str)
+            
+            if isinstance(new_args, list):
+                # Update Registry
+                tool_meta['arguments'] = new_args
+                tool_meta['help_output'] = help_output # Cache help
+                self._save_tool(tool_name, tool_meta)
+                return tool_meta
+            else:
+                raise ValueError("AI returned invalid format")
+                
+        except Exception as e:
+            logger.error(f"Failed to parse AI response: {e}")
+            raise Exception(f"Failed to parse arguments: {e}")
+
     async def install_from_github(self, url: str) -> AsyncGenerator[Dict[str, Any], None]:
         """
         Full installation workflow: Clone -> Analyze -> Install -> Verify -> Register
