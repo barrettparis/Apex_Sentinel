@@ -1,528 +1,328 @@
 // Global State
-let currentMissionId = null;
-let missionSocket = null;
 let autoScrollEnabled = true;
-let severityChart = null;
 let scanTimerInterval;
-let scanStartTime;
-let eventCount = 0;
-let speedInterval;
-let portsFound = 0;
-let findingsCount = 0;
-let authToken = localStorage.getItem('apex_token');
-let isRegistering = false;
 
 // Initialization
 document.addEventListener('DOMContentLoaded', function() {
     console.log("Apex Sentinel UI Initialized");
-    checkAuth();
-    initChart();
+    
+    // Initial Loads
+    loadDashboardStats();
     
     // Start Pollers
     setInterval(updateSystemResources, 2000);
-    setInterval(loadNotifications, 30000);
+    setInterval(loadDashboardStats, 5000); // Poll stats
     
-    // Initialize Lucide
+    // Initialize Lucide icons if available
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    // Bind Events
+    const btnScan = document.getElementById('btn-start-scan');
+    if (btnScan) btnScan.addEventListener('click', startScan);
+
+    const cmdInput = document.getElementById('cmd-input');
+    if (cmdInput) cmdInput.addEventListener('keydown', handleTerminalInput);
+    
+    // Setup Tabs
+    setupTabs();
 });
 
-// Auth Logic
-function checkAuth() {
-    // Auth disabled
-    loadDashboardStats();
-    loadNotifications();
-    const modal = document.getElementById('login-modal');
-    if (modal) {
-        modal.classList.remove('show');
-        modal.style.display = 'none';
-    }
+function setupTabs() {
+    // Default to dashboard
+    switchTab('dashboard');
 }
 
-function toggleRegisterMode() {
-    isRegistering = !isRegistering;
-    const title = document.querySelector('#login-modal .modal-title');
-    const btn = document.querySelector('#login-modal .btn-save');
-    const toggleBtn = document.querySelector('#login-modal .btn-cancel');
-    
-    if (isRegistering) {
-        title.innerText = "Register New Agent";
-        btn.innerText = "Register";
-        toggleBtn.innerText = "Back to Login";
+// Navigation
+function switchTab(tabId) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    // Show selected
+    const target = document.getElementById(tabId + '-tab');
+    if (target) {
+        target.classList.remove('hidden');
     } else {
-        title.innerText = "Apex Sentinel Login";
-        btn.innerText = "Login";
-        toggleBtn.innerText = "Need an account?";
-    }
-}
-
-async function performLogin() {
-    const username = document.getElementById('login-username').value;
-    const password = document.getElementById('login-password').value;
-    const errorEl = document.getElementById('login-error');
-    
-    if (!username || !password) {
-        errorEl.innerText = "Please enter username and password";
-        errorEl.style.display = 'block';
-        return;
+        // Fallback for simple ID match if -tab convention isn't used for everything
+        const simple = document.getElementById(tabId);
+        if (simple) simple.classList.remove('hidden');
     }
 
-    try {
-        let response;
-        if (isRegistering) {
-            response = await fetch('/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, password })
-            });
-        } else {
-            const formData = new URLSearchParams();
-            formData.append('username', username);
-            formData.append('password', password);
-            response = await fetch('/token', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: formData
-            });
-        }
-
-        if (response.ok) {
-            const data = await response.json();
-            authToken = data.access_token;
-            localStorage.setItem('apex_token', authToken);
-            document.getElementById('login-modal').classList.remove('show');
-            errorEl.style.display = 'none';
-            loadDashboardStats();
-        } else {
-            const err = await response.json();
-            errorEl.innerText = err.detail || "Authentication failed";
-            errorEl.style.display = 'block';
-        }
-    } catch (e) {
-        errorEl.innerText = "Connection error";
-        errorEl.style.display = 'block';
-    }
-}
-
-function logout() {
-    localStorage.removeItem('apex_token');
-    location.reload();
-}
-
-// Chart Logic
-function initChart() {
-    if (typeof Chart === 'undefined') return;
-    const ctx = document.getElementById('severityChart').getContext('2d');
-    severityChart = new Chart(ctx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Critical', 'High', 'Medium', 'Low'],
-            datasets: [{
-                data: [0, 0, 0, 0],
-                backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#10b981'],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            cutout: '70%'
+    // Update Nav State
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-gray-700', 'text-white');
+        btn.classList.add('text-gray-300');
+        if (btn.getAttribute('onclick') && btn.getAttribute('onclick').includes(tabId)) {
+            btn.classList.add('bg-gray-700', 'text-white');
+            btn.classList.remove('text-gray-300');
         }
     });
+
+    // Load data specific to tab
+    if (tabId === 'scan-results') loadScanHistory();
+    if (tabId === 'vulnerabilities') loadVulnerabilities();
+    if (tabId === 'reports') loadReports();
 }
 
 // Mission Control
 async function startScan() {
-    const target = document.getElementById('target-input').value;
+    const targetInput = document.getElementById('scan-target');
+    const target = targetInput ? targetInput.value : '';
+    
     if (!target) { alert("Please enter a target."); return; }
 
-    const mode = document.getElementById('selected-mode').innerText;
-    const description = document.getElementById('ai-prompt-text').value || "Standard assessment";
-    
-    const selectedTools = [];
-    document.querySelectorAll('.custom-checkbox.checked').forEach(cb => {
-        const toolName = cb.getAttribute('data-tool');
-        if (toolName) selectedTools.push(toolName);
-    });
+    const isAuto = document.getElementById('auto-mode-checkbox') ? document.getElementById('auto-mode-checkbox').checked : false;
+    const endpoint = isAuto ? '/api/scan/ai' : '/api/scan/nmap';
 
-    const btnStart = document.getElementById('btn-start');
-    const btnStop = document.getElementById('btn-stop');
-    btnStart.disabled = true;
-    btnStart.innerText = "Starting...";
+    const btnStart = document.getElementById('btn-start-scan');
+    if (btnStart) {
+        btnStart.disabled = true;
+        btnStart.innerText = "Starting...";
+    }
 
     try {
-        const response = await fetch('/missions/', {
+        const response = await fetch(endpoint, {
             method: 'POST',
-            headers: { 
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                target: target,
-                mode: mode !== "Select Mode" ? mode : "Quick Scan",
-                description: description,
-                selected_tools: selectedTools
-            })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target: target })
         });
         
         const data = await response.json();
-        currentMissionId = data.mission_id;
         
-        btnStart.innerText = "Scanning...";
-        btnStop.disabled = false;
-        
-        connectWebSocket(currentMissionId);
-        switchTab('live-logs');
-        
-        // Enable terminal
-        const input = document.getElementById('manual-cmd-input');
-        input.disabled = false;
-        input.focus();
-        document.getElementById('logs-content').innerHTML = '';
-        addTerminalLine("System", "Session started. Interactive shell ready.", "success");
-        
-        startLiveStats();
-
+        if (data.success || data.status === 'started') {
+            if (btnStart) {
+                btnStart.innerText = "Scanning...";
+                // Re-enable button after a delay
+                setTimeout(() => { 
+                    btnStart.disabled = false; 
+                    btnStart.innerText = "Start Scan"; 
+                }, 2000);
+            }
+            
+            // Switch to terminal to show feedback
+            switchTab('terminal');
+            addTerminalLine("System", `Scan initiated against ${target} (${isAuto ? 'AI Mode' : 'Nmap Mode'})`, "success");
+            
+            if (data.output) {
+                // Nmap output
+                addTerminalLine("Nmap", "Scan completed successfully.", "success");
+                addTerminalLine("Output", data.output, "output");
+            } else if (data.message) {
+                // AI Async message
+                addTerminalLine("System", data.message, "info");
+            }
+            
+            loadDashboardStats();
+        } else {
+            alert("Scan failed: " + (data.error || "Unknown error"));
+            if (btnStart) {
+                btnStart.disabled = false;
+                btnStart.innerText = "Start Scan";
+            }
+        }
     } catch (error) {
         console.error("Start scan failed:", error);
         alert("Failed to start scan.");
-        btnStart.disabled = false;
-        btnStart.innerText = "Start Scan";
-    }
-}
-
-async function stopScan() {
-    if (!currentMissionId) return;
-    try {
-        await fetch(`/missions/${currentMissionId}/stop`, { 
-            method: 'POST'
-        });
-        document.getElementById('btn-start').disabled = false;
-        document.getElementById('btn-start').innerText = "Start Scan";
-        document.getElementById('btn-stop').disabled = true;
-        if (missionSocket) missionSocket.close();
-        stopLiveStats();
-        addTerminalLine("System", "Mission stopped by user.", "info");
-    } catch (error) {
-        console.error("Stop scan failed:", error);
-    }
-}
-
-// WebSocket & Events
-function connectWebSocket(missionId) {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/missions/${missionId}`;
-    missionSocket = new WebSocket(wsUrl);
-    
-    missionSocket.onmessage = function(event) {
-        const data = JSON.parse(event.data);
-        handleMissionEvent(data);
-    };
-}
-
-function handleMissionEvent(data) {
-    eventCount++;
-    
-    if (data.type === 'log') {
-        let style = "output";
-        let prefix = "";
-        if (data.level === 'USER') { style = "user-cmd"; prefix = "root@apex:~# "; }
-        else if (data.level === 'WARNING' && data.message.startsWith('Executing:')) {
-            style = "ai-cmd"; prefix = "AI@apex:~# ";
-            data.message = data.message.replace('Executing: ', '');
-        }
-        else if (data.level === 'ERROR') style = "error";
-        else if (data.level === 'SUCCESS') style = "success";
-        
-        addTerminalLine(data.level, prefix + data.message, style);
-    }
-    else if (data.type === 'progress') {
-        updateProgress(data.phase, data.percent);
-    }
-    else if (data.type === 'status' && data.status === 'completed') {
-        document.getElementById('btn-start').disabled = false;
-        document.getElementById('btn-start').innerText = "Start Scan";
-        document.getElementById('btn-stop').disabled = true;
-        document.getElementById('manual-cmd-input').disabled = true;
-        addTerminalLine("System", "Session closed.", "info");
-        stopLiveStats();
-        loadReports();
-    }
-    else if (data.type === 'finding') {
-        addFinding(data.data);
-    }
-    else if (data.type === 'stat') {
-        updateStatUI(data.key, data.value);
-    }
-}
-
-// UI Updates
-function updateProgress(phase, percent) {
-    const phaseText = document.querySelector('.status-text');
-    const progLabel = document.querySelector('.progress-label span:first-child');
-    const progPercent = document.querySelector('.progress-label span:last-child');
-    const progBar = document.querySelector('.progress-bar-fill');
-    const statProgress = document.getElementById('stat-progress');
-    
-    if (phaseText) phaseText.innerText = phase;
-    if (progLabel) progLabel.innerText = phase;
-    if (progPercent) progPercent.innerText = percent + "%";
-    if (progBar) progBar.style.width = percent + "%";
-    if (statProgress) statProgress.innerText = percent + "%";
-}
-
-function addFinding(finding) {
-    findingsCount++;
-    updateStatUI('found', findingsCount);
-
-    // Update Cards
-    const totalEl = document.getElementById('stat-total-vuln');
-    if (totalEl) totalEl.innerText = parseInt(totalEl.innerText || 0) + 1;
-
-    if (finding.severity.toLowerCase() === 'critical' || finding.severity.toLowerCase() === 'high') {
-        const critEl = document.getElementById('stat-critical');
-        if (critEl) critEl.innerText = parseInt(critEl.innerText || 0) + 1;
-    }
-
-    // Update Chart
-    if (severityChart) {
-        const sev = finding.severity.toLowerCase();
-        const idx = ['critical', 'high', 'medium', 'low'].indexOf(sev);
-        if (idx !== -1) {
-            severityChart.data.datasets[0].data[idx]++;
-            severityChart.update();
+        if (btnStart) {
+            btnStart.disabled = false;
+            btnStart.innerText = "Start Scan";
         }
     }
-
-    // Add to Table
-    const resultsContainer = document.getElementById('scan-results-rows');
-    if (resultsContainer) {
-        if (resultsContainer.querySelector('.text-center')) resultsContainer.innerHTML = '';
-        
-        const row = document.createElement('div');
-        row.className = 'table-row';
-        let sevColor = '#10b981';
-        const sev = finding.severity.toLowerCase();
-        if(sev === 'medium') sevColor = '#eab308';
-        if(sev === 'high') sevColor = '#f59e0b';
-        if(sev === 'critical') sevColor = '#ef4444';
-        
-        row.style.borderLeftColor = sevColor;
-        row.innerHTML = `
-            <div class="custom-checkbox"><i data-lucide="check"></i></div>
-            <div class="severity-badge" style="color:${sevColor}; background-color:${sevColor}15; border-color:${sevColor}30">
-                ${sev.toUpperCase()}
-            </div>
-            <div style="overflow:hidden;">
-                <span class="vuln-title">${finding.title}</span>
-                <span class="vuln-subtitle">${finding.description ? finding.description.substring(0, 60) : ''}</span>
-            </div>
-            <div><span class="location-tag">${finding.location}</span></div>
-            <div class="cvss-score"><span class="score-num" style="color:${sevColor}">-</span></div>
-            <div><span class="status-badge status-new">New</span></div>
-            <div class="row-actions">
-                <button class="row-action-btn"><i data-lucide="eye" width="14" height="14"></i></button>
-            </div>
-        `;
-        resultsContainer.prepend(row);
-        if (typeof lucide !== 'undefined') lucide.createIcons();
-    }
 }
 
-// Live Stats
-function startLiveStats() {
-    portsFound = 0; eventCount = 0; findingsCount = 0;
-    scanStartTime = Date.now();
-    updateStatUI('ports', 0);
-    updateStatUI('found', 0);
-
-    if (scanTimerInterval) clearInterval(scanTimerInterval);
-    scanTimerInterval = setInterval(() => {
-        const now = Date.now();
-        const diff = Math.floor((now - scanStartTime) / 1000);
-        const minutes = Math.floor(diff / 60).toString().padStart(2, '0');
-        const seconds = (diff % 60).toString().padStart(2, '0');
-        const timeStr = `${minutes}:${seconds}`;
-        
-        const timeEl = document.querySelector('.stat-item:nth-child(1) .stat-value');
-        if(timeEl) timeEl.innerText = timeStr;
-        const rightTimeEl = document.querySelector('.stat-mini-card:nth-child(2) .stat-mini-value');
-        if(rightTimeEl) rightTimeEl.innerText = timeStr;
-    }, 1000);
-
-    if (speedInterval) clearInterval(speedInterval);
-    speedInterval = setInterval(() => {
-        const speedEl = document.querySelector('.stat-item:nth-child(2) .stat-value');
-        if(speedEl) speedEl.innerText = `${eventCount}/s`;
-        const rightSpeedEl = document.querySelector('.stat-mini-card:nth-child(3) .stat-mini-value');
-        if(rightSpeedEl) rightSpeedEl.innerText = eventCount;
-        eventCount = 0;
-    }, 1000);
-}
-
-function stopLiveStats() {
-    clearInterval(scanTimerInterval);
-    clearInterval(speedInterval);
-}
-
-function updateStatUI(type, value) {
-    if (type === 'ports') {
-        const el = document.querySelector('.stat-mini-card:nth-child(1) .stat-mini-value');
-        if(el) el.innerText = value;
-    } else if (type === 'found') {
-        const el = document.querySelector('.stat-item:nth-child(3) .stat-value');
-        if(el) el.innerText = value;
-    }
-}
-
-// Terminal
-function addTerminalLine(level, message, styleType) {
-    const container = document.getElementById('logs-content');
-    const entry = document.createElement('div');
-    entry.className = 'log-entry';
-    entry.style.padding = '2px 0';
-    entry.style.border = 'none';
-    
-    let contentClass = 'term-output';
-    if (styleType === 'user-cmd') contentClass = 'term-user-cmd';
-    if (styleType === 'ai-cmd') contentClass = 'term-ai-cmd';
-    if (styleType === 'error') contentClass = 'term-error';
-    if (styleType === 'success') contentClass = 'term-success';
-    
-    entry.innerHTML = `<span class="${contentClass} term-text">${message}</span>`;
-    container.appendChild(entry);
-    if (autoScrollEnabled) container.parentElement.scrollTop = container.parentElement.scrollHeight;
-}
-
-document.getElementById('manual-cmd-input').addEventListener('keydown', async function(e) {
+// Terminal Logic
+async function handleTerminalInput(e) {
     if (e.key === 'Enter') {
         const cmd = this.value.trim();
         if (!cmd) return;
-        if (!currentMissionId) {
-            addTerminalLine("System", "No active mission.", "error");
-            this.value = '';
-            return;
-        }
+        
         this.value = '';
         addTerminalLine("USER", "root@apex:~# " + cmd, "user-cmd");
+        
+        // Handle local clear
+        if (cmd === 'clear') {
+            document.getElementById('terminal-output').innerHTML = '';
+            return;
+        }
+
         try {
-            await fetch(`/missions/${currentMissionId}/command`, {
+            const response = await fetch('/api/terminal', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ command: cmd })
             });
+            
+            const data = await response.json();
+            
+            if (data.ai_command) {
+                addTerminalLine("AI", `Executing: ${data.ai_command}`, "ai-cmd");
+            }
+            
+            if (data.stdout) addTerminalLine("Output", data.stdout, "output");
+            if (data.stderr) addTerminalLine("Error", data.stderr, "error");
+            if (data.error) addTerminalLine("System", data.error, "error");
+            
         } catch (err) {
             addTerminalLine("System", "Connection error.", "error");
         }
     }
-});
-
-// General UI
-function toggleSidebar() {
-    const sidebar = document.getElementById('sidebar');
-    const icon = document.getElementById('collapse-icon');
-    sidebar.classList.toggle('collapsed');
-    if (sidebar.classList.contains('collapsed')) {
-        icon.setAttribute('data-lucide', 'chevron-right');
-    } else {
-        icon.setAttribute('data-lucide', 'chevron-left');
-    }
-    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-function toggleCategory(header) {
-    header.classList.toggle('active');
-    header.nextElementSibling.classList.toggle('open');
-}
-
-function toggleCheckbox(el, event) {
-    event.stopPropagation();
-    el.classList.toggle('checked');
-    const count = document.querySelectorAll('.custom-checkbox.checked').length;
-    document.getElementById('selected-count').innerText = count + " Tools Selected";
-}
-
-function clearAllTools() {
-    document.querySelectorAll('.custom-checkbox.checked').forEach(cb => cb.classList.remove('checked'));
-    document.getElementById('selected-count').innerText = "0 Tools Selected";
-}
-
-function switchTab(tabId) {
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active');
-        if (btn.getAttribute('onclick').includes(tabId)) btn.classList.add('active');
-    });
-    document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
-    document.getElementById(tabId).classList.add('active');
+function addTerminalLine(level, message, styleType) {
+    const container = document.getElementById('terminal-output');
+    if (!container) return;
     
-    const rightSidebar = document.getElementById('right-sidebar');
-    const mainContent = document.getElementById('main-content');
-    const statusBar = document.getElementById('status-bar');
+    const entry = document.createElement('div');
+    entry.className = 'mb-1 font-mono break-words whitespace-pre-wrap';
     
-    if (tabId === 'ai-chat') {
-        rightSidebar.style.display = 'none';
-        mainContent.classList.remove('with-right-sidebar');
-        statusBar.style.right = '0';
-    } else {
-        rightSidebar.style.display = 'flex';
-        if (!rightSidebar.classList.contains('collapsed')) {
-            mainContent.classList.add('with-right-sidebar');
-            statusBar.style.right = '320px';
-        } else {
-            statusBar.style.right = '0';
-        }
-    }
-
-    if (tabId === 'reports') loadReports();
-    if (tabId === 'dashboard') loadDashboardStats();
-    if (tabId === 'vulnerabilities') loadVulnerabilities();
-}
-
-function toggleRightSidebar() {
-    const sidebar = document.getElementById('right-sidebar');
-    const icon = document.getElementById('right-collapse-icon');
-    const mainContent = document.getElementById('main-content');
-    const statusBar = document.getElementById('status-bar');
+    let colorClass = 'text-gray-300';
+    if (styleType === 'user-cmd') colorClass = 'text-white font-bold';
+    if (styleType === 'ai-cmd') colorClass = 'text-purple-400';
+    if (styleType === 'error') colorClass = 'text-red-500';
+    if (styleType === 'success') colorClass = 'text-green-500';
+    if (styleType === 'info') colorClass = 'text-blue-400';
+    if (styleType === 'output') colorClass = 'text-gray-400';
     
-    sidebar.classList.toggle('collapsed');
-    if (sidebar.classList.contains('collapsed')) {
-        icon.setAttribute('data-lucide', 'chevron-left');
-        mainContent.classList.remove('with-right-sidebar');
-        statusBar.style.right = '0';
-    } else {
-        icon.setAttribute('data-lucide', 'chevron-right');
-        mainContent.classList.add('with-right-sidebar');
-        statusBar.style.right = '320px';
+    entry.innerHTML = `<span class="${colorClass}">[${level}] ${message}</span>`;
+    container.appendChild(entry);
+    container.scrollTop = container.scrollHeight;
+}
+
+function clearTerminal() {
+    const container = document.getElementById('terminal-output');
+    if (container) container.innerHTML = '';
+}
+
+function insertCmd(cmd) {
+    const input = document.getElementById('cmd-input');
+    if (input) {
+        input.value = cmd;
+        input.focus();
     }
-    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-function toggleDropdown() {
-    document.getElementById('mode-dropdown').classList.toggle('show');
+// Data Loading
+async function loadDashboardStats() {
+    try {
+        const response = await fetch('/api/dashboard/summary');
+        if (!response.ok) return;
+        const data = await response.json();
+        
+        // Update Stats
+        const aiStatus = document.getElementById('ai-status');
+        if (aiStatus) aiStatus.innerText = '✅'; 
+        
+        const nmapStatus = document.getElementById('nmap-status');
+        if (nmapStatus) nmapStatus.innerText = '✅';
+
+        // Update Tools Count
+        const toolsCount = document.getElementById('tools-count');
+        if (toolsCount && data.stats) toolsCount.innerText = data.stats.total_scans; 
+        
+    } catch (e) { console.error(e); }
 }
 
-function selectMode(mode) {
-    document.getElementById('selected-mode').innerText = mode;
-    document.getElementById('mode-dropdown').classList.remove('show');
-    document.querySelectorAll('.dropdown-item').forEach(item => {
-        item.classList.toggle('selected', item.innerText === mode);
-    });
+async function updateSystemResources() {
+    try {
+        const response = await fetch('/api/system/stats');
+        const data = await response.json();
+        
+        const cpuText = document.getElementById('cpu-text');
+        const cpuBar = document.getElementById('cpu-bar');
+        if (cpuText) cpuText.innerText = data.cpu + "%";
+        if (cpuBar) cpuBar.style.width = data.cpu + "%";
+        
+        const memText = document.getElementById('mem-text');
+        const memBar = document.getElementById('mem-bar');
+        if (memText) memText.innerText = data.memory + "%";
+        if (memBar) memBar.style.width = data.memory + "%";
+    } catch (e) {}
 }
 
-function toggleUserMenu() {
-    document.getElementById('user-dropdown').classList.toggle('show');
+async function loadScanHistory() {
+    try {
+        const response = await fetch('/api/scans');
+        const scans = await response.json();
+        const tbody = document.getElementById('scan-results-body');
+        if (!tbody) return;
+        
+        tbody.innerHTML = '';
+        scans.forEach(scan => {
+            const row = document.createElement('tr');
+            row.className = 'border-b border-gray-700 hover:bg-gray-800';
+            row.innerHTML = `
+                <td class="px-4 py-3">${new Date(scan.timestamp).toLocaleString()}</td>
+                <td class="px-4 py-3 font-medium text-white">${scan.target}</td>
+                <td class="px-4 py-3"><span class="bg-gray-700 px-2 py-1 rounded text-xs">${scan.tool}</span></td>
+                <td class="px-4 py-3">
+                    <span class="${scan.status === 'Completed' ? 'text-green-500' : 'text-red-500'}">
+                        ${scan.status}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-right">
+                    <button class="text-blue-400 hover:text-blue-300 text-xs" onclick="viewScanOutput('${scan.id}')">View</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    } catch (e) { console.error(e); }
 }
 
-function toggleNotifications() {
-    document.getElementById('notification-dropdown').classList.toggle('show');
+async function loadVulnerabilities() {
+    try {
+        const response = await fetch('/api/vulnerabilities');
+        const vulns = await response.json();
+        const list = document.getElementById('vuln-list');
+        if (!list) return;
+        
+        list.innerHTML = '';
+        vulns.forEach(v => {
+            const item = document.createElement('div');
+            item.className = 'bg-gray-800 p-4 rounded border border-gray-700 mb-4';
+            let color = 'text-green-500';
+            if (v.severity === 'HIGH') color = 'text-red-500';
+            if (v.severity === 'MEDIUM') color = 'text-yellow-500';
+            
+            item.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="font-bold text-white">${v.title}</h3>
+                        <p class="text-sm text-gray-400 mt-1">${v.description}</p>
+                        <div class="mt-2 text-xs text-gray-500">Target: ${v.target} | ${new Date(v.timestamp).toLocaleString()}</div>
+                    </div>
+                    <span class="${color} font-bold border border-current px-2 py-1 rounded text-xs">${v.severity}</span>
+                </div>
+            `;
+            list.appendChild(item);
+        });
+    } catch (e) { console.error(e); }
 }
 
-function toggleSettingsModal() {
-    document.getElementById('settings-modal').classList.toggle('show');
+async function loadReports() {
+    try {
+        const response = await fetch('/api/reports');
+        const reports = await response.json();
+        const list = document.getElementById('reports-list');
+        if (!list) return;
+        
+        list.innerHTML = '';
+        reports.forEach(r => {
+            const item = document.createElement('div');
+            item.className = 'bg-gray-800 p-4 rounded border border-gray-700 mb-4 flex justify-between items-center';
+            item.innerHTML = `
+                <div>
+                    <h3 class="font-bold text-white">${r.title}</h3>
+                    <p class="text-xs text-gray-500">${new Date(r.timestamp).toLocaleString()}</p>
+                </div>
+                <button class="bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded text-sm">Download</button>
+            `;
+            list.appendChild(item);
+        });
+    } catch (e) { console.error(e); }
 }
 
+// Settings
 async function saveAISettings() {
-    const claudeKey = document.getElementById('claude-key') ? document.getElementById('claude-key').value : '';
-    const customUrl = document.getElementById('custom-url') ? document.getElementById('custom-url').value : '';
+    const claudeKey = document.getElementById('claude-key').value;
+    const customUrl = document.getElementById('custom-url').value;
     
     try {
         const response = await fetch('/api/settings/ai', {
@@ -533,207 +333,28 @@ async function saveAISettings() {
                 custom_api_url: customUrl
             })
         });
-        
         const data = await response.json();
-        if (data.success) {
-            alert("AI settings saved successfully");
-            const statusEl = document.getElementById('ai-status');
-            if (statusEl && data.configured) {
-                statusEl.innerText = '✅';
-            }
-        } else {
-            alert("Failed to save settings");
-        }
-    } catch (e) {
-        console.error(e);
-        alert("Connection error while saving settings");
-    }
+        if (data.success) alert("Settings saved!");
+    } catch (e) { alert("Error saving settings"); }
 }
 
-async function saveNetworkSettings() {
-    const torEnabled = document.getElementById('tor-switch').checked;
-    const torProxy = document.getElementById('tor-proxy-input').value;
-
+async function saveToolSettings() {
+    const nmapEnabled = document.getElementById('nmap-enabled').checked;
     try {
-        const response = await fetch('/api/settings/network', {
+        const response = await fetch('/api/settings/tools', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                tor_enabled: torEnabled,
-                tor_socks_proxy: torProxy
-            })
+            body: JSON.stringify({ nmap_enabled: nmapEnabled })
         });
-        
         const data = await response.json();
-        if (data.success) {
-            alert("Network settings saved successfully");
-        } else {
-            alert("Failed to save network settings");
-        }
-    } catch (e) {
-        console.error(e);
-        alert("Connection error while saving network settings");
-    }
+        if (data.success) alert("Settings saved!");
+    } catch (e) { alert("Error saving settings"); }
 }
 
-function toggleShadowHawk() {
-    const switchEl = document.getElementById('shadowhawk-switch');
-    switchEl.classList.toggle('active');
-    const isActive = switchEl.classList.contains('active');
-    switchEl.style.backgroundColor = isActive ? '#ef4444' : '#475569';
-    fetch('/settings', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({unrestricted_mode: isActive})
-    });
-}
-
-function toggleAutoScroll() {
-    autoScrollEnabled = !autoScrollEnabled;
-    document.getElementById('auto-scroll-switch').classList.toggle('active');
-}
-
-function clearLogs() {
-    document.getElementById('logs-content').innerHTML = '';
-}
-
-function downloadCurrentLogs() {
-    if (currentMissionId) window.open(`/api/missions/${currentMissionId}/logs/download`, '_blank');
-    else alert("No active mission.");
-}
-
-function exportScanResults() {
-    if (currentMissionId) window.open(`/api/reports/${currentMissionId}/export?format=csv`, '_blank');
-    else alert("No scan data.");
-}
-
-function generateNewReport() {
-    if (currentMissionId) window.open(`/api/reports/${currentMissionId}/export?format=html`, '_blank');
-    else alert("No active mission.");
-}
-
-async function loadDashboardStats() {
-    try {
-        const response = await fetch('/api/stats');
-        if (!response.ok) return;
-        const stats = await response.json();
-        document.getElementById('stat-total-vuln').innerText = stats.total_vulnerabilities;
-        document.getElementById('stat-critical').innerText = stats.critical_risks;
-        const risk = (stats.critical_risks * 10) + (stats.total_vulnerabilities * 1);
-        document.getElementById('stat-risk').innerText = risk > 100 ? '9.9' : (risk / 10).toFixed(1);
-    } catch (e) { console.error(e); }
-}
-
-async function loadReports() {
-    try {
-        const response = await fetch('/api/reports');
-        const reports = await response.json();
-        const grid = document.querySelector('.reports-grid');
-        grid.innerHTML = '';
-        if (reports.length === 0) {
-            grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #6b7280; padding: 40px;">No reports generated yet.</div>';
-            return;
-        }
-        reports.forEach(report => {
-            const card = document.createElement('div');
-            card.className = 'report-card';
-            card.innerHTML = `
-                <div class="report-card-header">
-                    <div class="report-icon-box"><i data-lucide="file-json" width="24" height="24"></i></div>
-                </div>
-                <div class="report-content">
-                    <span class="report-title">${report.target || 'Unknown'}</span>
-                    <span class="report-date">${new Date(report.timestamp).toLocaleString()}</span>
-                    <div class="report-tags">
-                        <span class="report-tag">${report.vuln_count} Vulns</span>
-                    </div>
-                </div>
-                <div class="report-card-footer">
-                    <button class="report-download-btn" onclick="window.open('/api/reports/${report.id}/export?format=json', '_blank')">JSON</button>
-                    <button class="report-preview-btn" onclick="window.open('/api/reports/${report.id}/export?format=html', '_blank')"><i data-lucide="eye" width="16" height="16"></i></button>
-                </div>
-            `;
-            grid.appendChild(card);
-        });
-        if (typeof lucide !== 'undefined') lucide.createIcons();
-    } catch (e) { console.error(e); }
-}
-
-async function loadVulnerabilities() {
-    try {
-        const response = await fetch('/api/reports');
-        const reports = await response.json();
-        const grid = document.getElementById('cve-grid-container');
-        grid.innerHTML = '';
-        let hasFindings = false;
-        for (const report of reports) {
-            const detailResp = await fetch(`/api/reports/${report.id}`);
-            const detail = await detailResp.json();
-            if (detail.vulnerabilities && detail.vulnerabilities.length > 0) {
-                hasFindings = true;
-                detail.vulnerabilities.forEach(v => {
-                    const card = document.createElement('div');
-                    card.className = 'cve-card';
-                    let color = '#10b981';
-                    if(v.severity === 'medium') color = '#eab308';
-                    if(v.severity === 'high') color = '#f59e0b';
-                    if(v.severity === 'critical') color = '#ef4444';
-                    card.style.borderColor = color;
-                    card.innerHTML = `
-                        <div class="cve-top">
-                            <span class="cve-id" style="color: ${color}">${v.title}</span>
-                            <div class="cvss-badge" style="border: 2px solid ${color}"><span class="cvss-score-text">${v.cvss || '-'}</span></div>
-                        </div>
-                        <div class="cve-desc">${v.description}</div>
-                        <div class="cve-footer"><span class="patch-badge" style="color:${color}">${v.severity.toUpperCase()}</span></div>
-                    `;
-                    grid.appendChild(card);
-                });
-            }
-        }
-        if (!hasFindings) grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 40px; color: #6b7280;">No vulnerabilities detected yet.</div>';
-    } catch (e) { console.error(e); }
-}
-
-async function updateSystemResources() {
-    try {
-        const response = await fetch('/api/resources');
-        const data = await response.json();
-        document.querySelector('.resource-item:nth-child(1) .resource-value').innerText = data.cpu + "%";
-        document.querySelector('.resource-item:nth-child(1) .resource-bar-fill').style.width = data.cpu + "%";
-        document.querySelector('.resource-item:nth-child(2) .resource-value').innerText = data.memory + "%";
-        document.querySelector('.resource-item:nth-child(2) .resource-bar-fill').style.width = data.memory + "%";
-    } catch (e) {}
-}
-
-async function loadNotifications() {
-    try {
-        const response = await fetch('/notifications');
-        const notifications = await response.json();
-        const list = document.getElementById('notification-list');
-        const badge = document.getElementById('notification-badge');
-        list.innerHTML = '';
-        let unread = 0;
-        notifications.forEach(n => {
-            if (!n.read) unread++;
-            const item = document.createElement('div');
-            item.className = `notification-item ${n.read ? '' : 'unread'}`;
-            item.innerHTML = `<div class="notif-content"><div class="notif-title">${n.title}</div><div class="notif-msg">${n.message}</div></div>`;
-            list.appendChild(item);
-        });
-        badge.style.display = unread > 0 ? 'flex' : 'none';
-        badge.innerText = unread;
-    } catch (e) {}
-}
-
-async function markNotificationsRead() {
-    await fetch('/notifications/mark-read', { method: 'POST' });
-    loadNotifications();
-}
-
-// Close dropdowns on click outside
-window.onclick = function(event) {
-    if (!event.target.matches('.dropdown-btn') && !event.target.closest('.dropdown-btn')) {
-        document.querySelectorAll('.dropdown-menu.show').forEach(d => d.classList.remove('show'));
-    }
+// Helper to view scan output (simple alert for now or log to terminal)
+function viewScanOutput(scanId) {
+    // In a real app, fetch specific scan details. 
+    // Here we just switch to terminal and say "Check logs"
+    switchTab('terminal');
+    addTerminalLine("System", "To view past scan details, check the server logs or database.", "info");
 }
