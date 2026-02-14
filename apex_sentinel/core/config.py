@@ -163,6 +163,11 @@ class Settings(BaseSettings):
             return False
         return Path(self.nuclei_path).exists()
     
+    @property
+    def msf_password(self) -> Optional[str]:
+        """Alias for metasploit_password for backward compatibility."""
+        return self.metasploit_password
+
     def get_configured_tools(self) -> dict:
         """Get list of configured and available tools."""
         tools = {

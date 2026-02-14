@@ -4,8 +4,6 @@ from pydantic import BaseModel
 
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import HumanMessage
-from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
 
 from apex_sentinel.core.config import settings
 from apex_sentinel.tools.network.nmap import NmapTool
@@ -21,12 +19,14 @@ class ExplorerState(BaseModel):
 
 def get_llm():
     if settings.claude_api_key:
+        from langchain_anthropic import ChatAnthropic
         return ChatAnthropic(
             api_key=settings.claude_api_key, 
             model=settings.claude_model, 
             temperature=0
         )
     elif settings.openrouter_api_key:
+        from langchain_openai import ChatOpenAI
         return ChatOpenAI(
             openai_api_key=settings.openrouter_api_key,
             base_url="https://openrouter.ai/api/v1",
