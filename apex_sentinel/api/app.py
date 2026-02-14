@@ -2,7 +2,7 @@
 Apex Sentinel Web API - Real Implementation
 """
 
-from flask import Flask, jsonify, request, render_template
+from flask import Flask, jsonify, request, render_template, redirect
 from flask_cors import CORS
 from pathlib import Path
 import json
@@ -889,6 +889,11 @@ def create_app(settings):
             'memory': round(mem_percent, 1)
         })
     
+    @app.route('/login', methods=['GET', 'POST'])
+    def login_redirect():
+        """Redirect legacy login requests to dashboard."""
+        return redirect('/')
+
     @app.route('/', methods=['GET'])
     def index():
         """Serve main dashboard."""
