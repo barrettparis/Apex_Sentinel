@@ -31,6 +31,11 @@ function checkAuth() {
     // Auth disabled
     loadDashboardStats();
     loadNotifications();
+    const modal = document.getElementById('login-modal');
+    if (modal) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+    }
 }
 
 function toggleRegisterMode() {
@@ -149,8 +154,7 @@ async function startScan() {
         const response = await fetch('/missions/', {
             method: 'POST',
             headers: { 
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${authToken}`
+                'Content-Type': 'application/json'
             },
             body: JSON.stringify({
                 target: target,
@@ -160,11 +164,6 @@ async function startScan() {
             })
         });
         
-        if (response.status === 401) {
-            logout();
-            return;
-        }
-
         const data = await response.json();
         currentMissionId = data.mission_id;
         
@@ -195,8 +194,7 @@ async function stopScan() {
     if (!currentMissionId) return;
     try {
         await fetch(`/missions/${currentMissionId}/stop`, { 
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${authToken}` }
+            method: 'POST'
         });
         document.getElementById('btn-start').disabled = false;
         document.getElementById('btn-start').innerText = "Start Scan";
@@ -409,7 +407,7 @@ document.getElementById('manual-cmd-input').addEventListener('keydown', async fu
         try {
             await fetch(`/missions/${currentMissionId}/command`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${authToken}` },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ command: cmd })
             });
         } catch (err) {
