@@ -28,12 +28,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // Auth Logic
 function checkAuth() {
-    if (!authToken) {
-        document.getElementById('login-modal').classList.add('show');
-    } else {
-        loadDashboardStats();
-        loadNotifications();
-    }
+    // Auth disabled
+    loadDashboardStats();
+    loadNotifications();
 }
 
 function toggleRegisterMode() {
@@ -525,31 +522,27 @@ function toggleSettingsModal() {
     document.getElementById('settings-modal').classList.toggle('show');
 }
 
-async function saveCustomSettings() {
-    const url = document.getElementById('custom-endpoint').value;
-    const key = document.getElementById('custom-api-key').value;
-    const model = document.getElementById('custom-api-model').value;
+async function saveAISettings() {
+    const claudeKey = document.getElementById('claude-key') ? document.getElementById('claude-key').value : '';
+    const customUrl = document.getElementById('custom-url') ? document.getElementById('custom-url').value : '';
     
-    if (!url || !key) {
-        alert("Please provide both URL and API Key");
-        return;
-    }
-
     try {
         const response = await fetch('/api/settings/ai', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                custom_api_url: url,
-                custom_api_key: key,
-                custom_api_model: model
+                claude_api_key: claudeKey,
+                custom_api_url: customUrl
             })
         });
         
         const data = await response.json();
         if (data.success) {
-            alert("Custom API settings saved successfully");
-            toggleSettingsModal();
+            alert("AI settings saved successfully");
+            const statusEl = document.getElementById('ai-status');
+            if (statusEl && data.configured) {
+                statusEl.innerText = '✅';
+            }
         } else {
             alert("Failed to save settings");
         }

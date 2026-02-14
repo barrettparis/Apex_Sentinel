@@ -140,10 +140,14 @@
                     <h3 class="text-xl font-bold mb-4 text-red-400">AI Integration</h3>
                     <div class="space-y-4">
                         <div>
-                            <label class="block text-sm text-gray-400 mb-1">Claude API Key</label>
-                            <input type="password" id="claude-key" class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:border-red-500 focus:outline-none">
+                            <label class="block text-sm text-gray-400 mb-1">Claude API Key (Optional)</label>
+                            <input type="password" id="claude-key" class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:border-red-500 focus:outline-none" placeholder="sk-...">
                         </div>
-                        <button onclick="saveAISettings()" class="px-6 py-2 bg-red-600 hover:bg-red-700 rounded font-bold transition-colors">Save API Key</button>
+                        <div>
+                            <label class="block text-sm text-gray-400 mb-1">Custom API URL (No Key Required)</label>
+                            <input type="text" id="custom-url" class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:border-red-500 focus:outline-none" placeholder="http://localhost:11434/v1/chat/completions">
+                        </div>
+                        <button onclick="saveAISettings()" class="px-6 py-2 bg-red-600 hover:bg-red-700 rounded font-bold transition-colors">Save Configuration</button>
                     </div>
                 </div>
 
