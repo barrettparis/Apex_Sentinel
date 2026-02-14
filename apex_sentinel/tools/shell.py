@@ -3,6 +3,7 @@ import logging
 import os
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
+from apex_sentinel.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,30 @@ class ShellTool(BaseTool):
     def __init__(self):
         # Initialize with current process working directory
         self._cwd = os.getcwd()
+
+    def _get_env(self) -> Dict[str, str]:
+        """Construct environment with enhanced PATH."""
+        env = os.environ.copy()
+        tools_dir = str(settings.tools_dir)
+        
+        # Add tools_dir and tools_dir/bin to PATH
+        paths = [env.get("PATH", "")]
+        paths.insert(0, tools_dir)
+        paths.insert(0, os.path.join(tools_dir, "bin"))
+        
+        # Also add immediate subdirectories of tools_dir to PATH (e.g. tools/subfinder/)
+        # This helps if the binary is inside a repo folder
+        try:
+            if os.path.exists(tools_dir):
+                for item in os.listdir(tools_dir):
+                    full_path = os.path.join(tools_dir, item)
+                    if os.path.isdir(full_path):
+                        paths.insert(0, full_path)
+        except Exception:
+            pass
+            
+        env["PATH"] = os.pathsep.join(paths)
+        return env
 
     async def execute(self, command: str, timeout: int = None, **kwargs) -> Dict[str, Any]:
         log_cmd = command
@@ -45,7 +70,8 @@ class ShellTool(BaseTool):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 cwd=self._cwd,
-                executable="/bin/bash"
+                executable="/bin/bash",
+                env=self._get_env()
             )
             
             try:
@@ -128,7 +154,8 @@ class ShellTool(BaseTool):
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             cwd=self._cwd,
-            executable="/bin/bash"
+            executable="/bin/bash",
+            env=self._get_env()
         )
         
         queue = asyncio.Queue()

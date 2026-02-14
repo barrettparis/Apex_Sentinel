@@ -246,12 +246,25 @@ class ToolInstaller:
             # Check if actually available on system
             exe_path = meta["executable"].split()[0]
             is_available = False
-            try:
-                if shutil.which(exe_path) or Path(exe_path).exists():
-                    is_available = True
-            except (PermissionError, OSError):
-                pass
             
+            # 1. Check system PATH
+            if shutil.which(exe_path):
+                is_available = True
+            
+            # 2. Check Apex Tools Dir (fallback)
+            if not is_available:
+                # Check tools_dir/name/name (common for compiled go tools or repos)
+                possible_path_1 = self.tools_dir / name / name
+                # Check tools_dir/name (if binary is directly in tools dir)
+                possible_path_2 = self.tools_dir / name
+                
+                if possible_path_1.exists() and os.access(possible_path_1, os.X_OK):
+                    meta["executable"] = str(possible_path_1) # Update to absolute path
+                    is_available = True
+                elif possible_path_2.exists() and os.access(possible_path_2, os.X_OK):
+                    meta["executable"] = str(possible_path_2)
+                    is_available = True
+
             # Update status
             meta['status'] = 'installed' if is_available else 'missing'
             
@@ -262,6 +275,9 @@ class ToolInstaller:
             elif registry[name].get('status') != meta['status']:
                 # Update status if changed
                 registry[name]['status'] = meta['status']
+                # If we found a path and the registry didn't have it (or had default), update it
+                if is_available and registry[name].get('executable') != meta['executable']:
+                    registry[name]['executable'] = meta['executable']
                 defaults_added = True
         
         if defaults_added:
