@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 from typing import Dict, Any
+from pathlib import Path
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.core.config import settings
 
@@ -28,24 +29,31 @@ class ShellTool(BaseTool):
         """Construct environment with enhanced PATH."""
         env = os.environ.copy()
         tools_dir = str(settings.tools_dir)
+        home = str(Path.home())
         
-        # Add tools_dir and tools_dir/bin to PATH
-        paths = [env.get("PATH", "")]
-        paths.insert(0, tools_dir)
-        paths.insert(0, os.path.join(tools_dir, "bin"))
+        # Standard additional paths
+        additional_paths = [
+            tools_dir,
+            os.path.join(tools_dir, "bin"),
+            os.path.join(home, "go", "bin"),
+            os.path.join(home, ".local", "bin"),
+            "/usr/local/go/bin"
+        ]
         
-        # Also add immediate subdirectories of tools_dir to PATH (e.g. tools/subfinder/)
+        # Add immediate subdirectories of tools_dir to PATH (e.g. tools/subfinder/)
         # This helps if the binary is inside a repo folder
         try:
             if os.path.exists(tools_dir):
                 for item in os.listdir(tools_dir):
                     full_path = os.path.join(tools_dir, item)
                     if os.path.isdir(full_path):
-                        paths.insert(0, full_path)
+                        additional_paths.append(full_path)
         except Exception:
             pass
             
-        env["PATH"] = os.pathsep.join(paths)
+        # Prepend to existing PATH
+        current_path = env.get("PATH", "")
+        env["PATH"] = os.pathsep.join(additional_paths + [current_path])
         return env
 
     async def execute(self, command: str, timeout: int = None, **kwargs) -> Dict[str, Any]:

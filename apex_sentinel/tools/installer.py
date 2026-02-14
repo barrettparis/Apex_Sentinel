@@ -251,19 +251,21 @@ class ToolInstaller:
             if shutil.which(exe_path):
                 is_available = True
             
-            # 2. Check Apex Tools Dir (fallback)
+            # 2. Check Apex Tools Dir & Common Paths (fallback)
             if not is_available:
-                # Check tools_dir/name/name (common for compiled go tools or repos)
-                possible_path_1 = self.tools_dir / name / name
-                # Check tools_dir/name (if binary is directly in tools dir)
-                possible_path_2 = self.tools_dir / name
+                home = Path.home()
+                possible_paths = [
+                    self.tools_dir / name / name,
+                    self.tools_dir / name,
+                    home / "go" / "bin" / name,
+                    home / ".local" / "bin" / name
+                ]
                 
-                if possible_path_1.exists() and os.access(possible_path_1, os.X_OK):
-                    meta["executable"] = str(possible_path_1) # Update to absolute path
-                    is_available = True
-                elif possible_path_2.exists() and os.access(possible_path_2, os.X_OK):
-                    meta["executable"] = str(possible_path_2)
-                    is_available = True
+                for p in possible_paths:
+                    if p.exists() and os.access(p, os.X_OK):
+                        meta["executable"] = str(p) # Update to absolute path
+                        is_available = True
+                        break
 
             # Update status
             meta['status'] = 'installed' if is_available else 'missing'

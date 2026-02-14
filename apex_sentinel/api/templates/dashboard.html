@@ -5863,6 +5863,33 @@
                 }
 
                 currentToolConfig = tool;
+                
+                // Check status
+                const executeBtn = document.querySelector('#tool-config-modal button[onclick="executeConfiguredTool()"]');
+                const previewDiv = document.getElementById('cmd-preview');
+                
+                if (tool.status === 'missing') {
+                    formContainer.innerHTML = `
+                        <div style="text-align: center; padding: 20px;">
+                            <i data-lucide="alert-triangle" width="48" height="48" style="color: #f59e0b; margin: 0 auto 16px;"></i>
+                            <h3 style="color: white; font-weight: bold; margin-bottom: 8px;">Tool Not Found</h3>
+                            <p style="color: #9ca3af; font-size: 13px; margin-bottom: 24px;">
+                                ${tool.name} is not installed on this system or not found in PATH.
+                            </p>
+                            <button onclick="installToolByName('${tool.name}')" style="background-color: #10b981; color: #0a0e27; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
+                                <i data-lucide="download" width="16" height="16"></i> Install Now
+                            </button>
+                        </div>
+                    `;
+                    if (executeBtn) executeBtn.style.display = 'none';
+                    if (previewDiv) previewDiv.style.display = 'none';
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                    return;
+                } else {
+                    if (executeBtn) executeBtn.style.display = 'flex';
+                    if (previewDiv) previewDiv.style.display = 'block';
+                }
+
                 renderToolForm(tool);
                 updateCommandPreview(); // Initial render
 
@@ -5875,6 +5902,32 @@
         function closeToolConfig() {
             document.getElementById('tool-config-modal').classList.remove('show');
             currentToolConfig = null;
+        }
+
+        async function installToolByName(name) {
+            // Map common tools to their GitHub URLs for convenience
+            const repoMap = {
+                'subfinder': 'https://github.com/projectdiscovery/subfinder',
+                'nuclei': 'https://github.com/projectdiscovery/nuclei',
+                'httpx': 'https://github.com/projectdiscovery/httpx',
+                'dnsenum': 'https://github.com/fwaeytens/dnsenum',
+                'sqlmap': 'https://github.com/sqlmapproject/sqlmap',
+                'commix': 'https://github.com/commixproject/commix',
+                'sherlock': 'https://github.com/sherlock-project/sherlock'
+            };
+            
+            const url = repoMap[name];
+            if (!url) {
+                alert(`No automatic install URL for ${name}. Please install manually via the Tool Integration tab.`);
+                return;
+            }
+            
+            closeToolConfig();
+            
+            // Trigger install
+            document.getElementById('new-tool-url').value = url;
+            switchTab('tool-integration');
+            installTool();
         }
 
         function renderToolForm(tool) {
