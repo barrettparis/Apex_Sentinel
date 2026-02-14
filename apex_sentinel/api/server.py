@@ -55,7 +55,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 if AUTH_AVAILABLE:
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+    oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
 else:
     oauth2_scheme = lambda: "dummy_token"
 
@@ -107,30 +107,12 @@ def create_access_token(data: dict, expires_delta: timedelta = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    if not AUTH_AVAILABLE:
-        # Return a dummy user object if auth is disabled
-        class DummyUser:
-            id = 1
-            username = "admin"
-        return DummyUser()
-
-    credentials_exception = HTTPException(
-        status_code=401,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
-            raise credentials_exception
-    except JWTError:
-        raise credentials_exception
-    user = db.query(DBUser).filter(DBUser.username == username).first()
-    if user is None:
-        raise credentials_exception
-    return user
+async def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    # Always return a dummy user object to bypass auth
+    class DummyUser:
+        id = 1
+        username = "admin"
+    return DummyUser()
 
 # --- MODELS ---
 class MissionRequest(BaseModel):
@@ -591,19 +573,10 @@ async def register(user: UserCreate, db: Session = Depends(get_db)):
 
 @app.post("/token", response_model=Token)
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    if not AUTH_AVAILABLE:
-        return {"access_token": "dummy_token", "token_type": "bearer"}
-
-    user = db.query(DBUser).filter(DBUser.username == form_data.username).first()
-    if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=401,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    # Always allow login
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": user.username}, expires_delta=access_token_expires
+        data={"sub": form_data.username}, expires_delta=access_token_expires
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
