@@ -5913,7 +5913,7 @@
                             <input type="text" class="form-input tool-arg-input" 
                                    style="flex: 1;"
                                    data-flag="${arg.flag}" 
-                                   data-type="value"
+                                   data-type="${arg.type}" 
                                    data-position="${arg.position || 'flag'}"
                                    value="${value}" 
                                    placeholder="${arg.type === 'target' ? 'e.g. 192.168.1.1' : ''}"
@@ -5972,22 +5972,87 @@
             const cmd = document.getElementById('cmd-preview').innerText;
             if (!cmd) return;
 
+            // 1. Find target from inputs
+            let target = null;
+            const inputs = document.querySelectorAll('.tool-arg-input');
+            inputs.forEach(input => {
+                if (input.dataset.type === 'target' && input.value) {
+                    target = input.value;
+                }
+            });
+            
+            // Fallback: check main target input
+            if (!target) target = document.getElementById('target-input').value;
+
             // Close modal
             closeToolConfig();
             
             // Switch to terminal
             switchTab('live-logs');
+
+            // 2. Ensure Mission Exists
+            if (!currentMissionId) {
+                if (!target) {
+                    target = prompt("Target required to initialize session:", "127.0.0.1");
+                    if (!target) return;
+                }
+                
+                // Update main target input for consistency
+                document.getElementById('target-input').value = target;
+
+                addTerminalLine("System", `Initializing session for ${currentToolConfig.name} against ${target}...`, "info");
+                
+                try {
+                    const response = await fetch('/missions/', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            target: target,
+                            mode: "Tool Execution",
+                            description: `Manual execution of ${currentToolConfig.name}`,
+                            selected_tools: [currentToolConfig.name]
+                        })
+                    });
+                    
+                    if (!response.ok) throw new Error("Server rejected mission start");
+                    
+                    const data = await response.json();
+                    currentMissionId = data.mission_id;
+                    
+                    // Setup UI for active mission
+                    connectWebSocket(currentMissionId);
+                    document.getElementById('manual-cmd-input').disabled = false;
+                    document.getElementById('btn-start').innerText = "Scanning...";
+                    document.getElementById('btn-stop').disabled = false;
+                    startLiveStats();
+                    
+                } catch (e) {
+                    addTerminalLine("System", "Failed to start session: " + e.message, "error");
+                    return;
+                }
+            }
+
+            // 3. Execute Command
+            addTerminalLine("USER", "root@apex:~# " + cmd, "user-cmd");
             
-            // Insert into terminal input and trigger enter logic (simulated)
-            const input = document.getElementById('manual-cmd-input');
-            input.value = cmd;
-            input.focus();
-            
-            // Trigger the existing terminal execution logic
-            // We manually trigger the event or call the handler if accessible, 
-            // but since the handler is bound to the element, we can dispatch an event.
-            const event = new KeyboardEvent('keydown', { key: 'Enter' });
-            input.dispatchEvent(event);
+            try {
+                const response = await fetch(`/missions/${currentMissionId}/command`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ command: cmd })
+                });
+                
+                if (!response.ok) {
+                    addTerminalLine("System", "Failed to send command.", "error");
+                } else {
+                    const data = await response.json();
+                    if (data.output) {
+                         addTerminalLine("TERM", data.output, "output");
+                    }
+                }
+            } catch (err) {
+                addTerminalLine("System", "Connection error.", "error");
+            }
         }
 
         async function installTool() {
