@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     custom_api_url: Optional[str] = None
     custom_api_key: Optional[str] = None
     custom_api_model: str = "gpt-4-turbo"
+    custom_api_endpoint: Optional[str] = None  # NEW: Custom endpoint URL
+    custom_api_timeout: int = 30  # NEW: Custom endpoint timeout
     
     # Ollama Configuration (Local)
     ollama_enabled: bool = False

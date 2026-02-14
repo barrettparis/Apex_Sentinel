@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Type
 from apex_sentinel.tools.base import BaseTool
 
 # Import available tools
@@ -22,6 +22,17 @@ class ToolRegistry:
     
     def list_tools(self) -> List[str]:
         return list(self._tools.keys())
+
+    def register_tool(self, name: str, tool_class: Type[BaseTool]):
+        """Register a new tool with the registry."""
+        tool_instance = tool_class()
+        self._tools[name] = tool_instance
+        return tool_instance
+
+    def unregister_tool(self, name: str):
+        """Unregister a tool from the registry."""
+        if name in self._tools:
+            del self._tools[name]
 
 # Global registry instance
 registry = ToolRegistry()
