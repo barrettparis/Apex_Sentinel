@@ -24,7 +24,10 @@ class ShellTool(BaseTool):
         self._cwd = os.getcwd()
 
     async def execute(self, command: str, **kwargs) -> Dict[str, Any]:
-        logger.info(f"Executing shell command: {command} in {self._cwd}")
+        log_cmd = command
+        if kwargs.get('log_mask'):
+            log_cmd = command.replace(kwargs['log_mask'], '******')
+        logger.info(f"Executing shell command: {log_cmd} in {self._cwd}")
         
         # Magic string to capture CWD after execution
         cwd_marker = "___CWD_CAPTURE___="
@@ -100,6 +103,19 @@ class ShellTool(BaseTool):
                 "returncode": -1,
                 "cwd": self._cwd
             }
+
+    async def execute_sudo(self, command: str) -> Dict[str, Any]:
+        """Execute command with sudo privileges using configured password."""
+        from apex_sentinel.core.config import settings
+        
+        if not settings.root_password:
+            return {"error": "Root password not configured", "returncode": -1, "cwd": self._cwd}
+            
+        # Construct sudo command: echo password | sudo -S -p '' command
+        # -S reads password from stdin, -p '' suppresses the prompt
+        sudo_cmd = f"echo '{settings.root_password}' | sudo -S -p '' {command}"
+        
+        return await self.execute(sudo_cmd, log_mask=settings.root_password)
 
     async def stream_execute(self, command: str):
         """Execute command and yield output line by line."""

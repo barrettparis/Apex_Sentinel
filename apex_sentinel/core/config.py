@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     tor_enabled: bool = False
     tor_socks_proxy: str = "socks5://127.0.0.1:9050"
 
+    # System Configuration
+    root_password: str = "toor"  # Password for sudo operations
+
     # =========================================================================
     # SECURITY TOOL CONFIGURATION
     # =========================================================================

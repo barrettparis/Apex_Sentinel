@@ -200,6 +200,14 @@ class ToolInstaller:
                      pass
                 
                 res = await self.shell.execute(cmd)
+
+                # Retry with sudo if permission denied
+                if res['returncode'] != 0:
+                    err = res['stderr'].lower()
+                    if "permission denied" in err or "root" in err or "eacces" in err:
+                        await mission_logger(f"Permission denied. Retrying with sudo...", level="WARNING")
+                        res = await self.shell.execute_sudo(cmd)
+
                 if res['returncode'] != 0:
                     await mission_logger(f"Command failed: {res['stderr']}", level="WARNING")
                 else:
