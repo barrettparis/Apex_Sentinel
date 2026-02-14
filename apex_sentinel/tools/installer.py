@@ -103,6 +103,96 @@ class ToolInstaller:
                     {"flag": "service", "type": "string", "label": "Service", "desc": "ssh, ftp, http-post-form, etc", "position": "end"},
                     {"flag": "target", "type": "target", "label": "Target IP", "position": "end"}
                 ]
+            },
+            "whois": {
+                "name": "whois",
+                "executable": "whois",
+                "source": "System",
+                "description": "Domain registration information",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "", "type": "target", "label": "Domain", "position": "end"}
+                ]
+            },
+            "sslscan": {
+                "name": "sslscan",
+                "executable": "sslscan",
+                "source": "System",
+                "description": "SSL/TLS configuration scanner",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "--no-failed", "type": "bool", "label": "Hide Failed", "default": True},
+                    {"flag": "", "type": "target", "label": "Target", "position": "end"}
+                ]
+            },
+            "whatweb": {
+                "name": "whatweb",
+                "executable": "whatweb",
+                "source": "System",
+                "description": "Next generation web scanner",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "-a", "type": "select", "label": "Aggression Level", "options": ["1", "3", "4"], "default": "3"},
+                    {"flag": "", "type": "target", "label": "URL", "position": "end"}
+                ]
+            },
+            "nikto": {
+                "name": "nikto",
+                "executable": "nikto",
+                "source": "System",
+                "description": "Web server scanner",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "-h", "type": "target", "label": "Host"},
+                    {"flag": "-Tuning", "type": "string", "label": "Tuning", "default": "x", "desc": "Scan tuning (x = reverse tuning)"}
+                ]
+            },
+            "john": {
+                "name": "john",
+                "executable": "john",
+                "source": "System",
+                "description": "John the Ripper password cracker",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "--wordlist", "type": "file_in", "label": "Wordlist", "default": f"{wordlists_dir}/passwords.txt"},
+                    {"flag": "--format", "type": "string", "label": "Format", "desc": "Hash format (e.g., raw-md5)"},
+                    {"flag": "", "type": "file_in", "label": "Hash File", "position": "end"}
+                ]
+            },
+            "hashcat": {
+                "name": "hashcat",
+                "executable": "hashcat",
+                "source": "System",
+                "description": "Advanced password recovery",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "-m", "type": "string", "label": "Hash Type", "default": "0", "desc": "0 = MD5, 100 = SHA1, etc."},
+                    {"flag": "-a", "type": "select", "label": "Attack Mode", "options": ["0", "3"], "default": "0", "desc": "0 = Straight, 3 = Brute-force"},
+                    {"flag": "", "type": "file_in", "label": "Hash File", "position": "end"}
+                ]
+            },
+            "bettercap": {
+                "name": "bettercap",
+                "executable": "bettercap",
+                "source": "System",
+                "description": "Network attack and monitoring framework",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "-iface", "type": "string", "label": "Interface", "default": "eth0"},
+                    {"flag": "-eval", "type": "string", "label": "Startup Commands", "desc": "e.g. net.probe on; ticker on"}
+                ]
+            },
+            "masscan": {
+                "name": "masscan",
+                "executable": "masscan",
+                "source": "System",
+                "description": "Mass IP port scanner",
+                "installed_at": now,
+                "arguments": [
+                    {"flag": "-p", "type": "string", "label": "Ports", "default": "0-65535"},
+                    {"flag": "--rate", "type": "string", "label": "Rate", "default": "1000"},
+                    {"flag": "", "type": "target", "label": "Target IP/Range", "position": "end"}
+                ]
             }
         }
 

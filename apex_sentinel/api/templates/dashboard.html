@@ -3208,7 +3208,7 @@
                         </div>
                         <span class="tool-name">Port Scanner (Nmap)</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('nmap'); event.stopPropagation()"></i>
                 </div>
                 <!-- DNS Enumeration -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Discover DNS records and configurations')" onmouseleave="hideTooltip()">
@@ -3218,7 +3218,7 @@
                         </div>
                         <span class="tool-name">DNS Enumeration</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('dnsenum'); event.stopPropagation()"></i>
                 </div>
                 <!-- Subdomain Finder -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Enumerate subdomains of target domain')" onmouseleave="hideTooltip()">
@@ -3228,37 +3228,37 @@
                         </div>
                         <span class="tool-name">Subdomain Finder</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('subfinder'); event.stopPropagation()"></i>
                 </div>
                 <!-- WHOIS Lookup -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Retrieve domain registration information')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="whois" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">WHOIS Lookup</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('whois'); event.stopPropagation()"></i>
                 </div>
                 <!-- SSL/TLS Analyzer -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Analyze SSL/TLS certificate and configuration')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="sslscan" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">SSL/TLS Analyzer</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('sslscan'); event.stopPropagation()"></i>
                 </div>
                 <!-- Technology Detection -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Identify technologies used by target')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="whatweb" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Technology Detection</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('whatweb'); event.stopPropagation()"></i>
                 </div>
             </div>
         </div>
@@ -3276,32 +3276,32 @@
                 <!-- CVE Database Scanner -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Scan for known CVE vulnerabilities')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="nuclei" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">CVE Database Scanner</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('nuclei'); event.stopPropagation()"></i>
                 </div>
                 <!-- Web App Scanner -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Comprehensive web application security scan')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="nikto" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Web App Scanner</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('nikto'); event.stopPropagation()"></i>
                 </div>
                 <!-- Network Scanner -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Scan network infrastructure for weaknesses')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="masscan" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Network Scanner</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('masscan'); event.stopPropagation()"></i>
                 </div>
                 <!-- API Security Scanner -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Test API endpoints for security issues')" onmouseleave="hideTooltip()">
@@ -3339,12 +3339,12 @@
                 <!-- SQL Injection Tester -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Test for SQL injection vulnerabilities (5 attack types)')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="sqlmap" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">SQL Injection Tester</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('sqlmap'); event.stopPropagation()"></i>
                 </div>
                 <!-- XSS Scanner -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Scan for Cross-Site Scripting (Reflected, Stored, DOM)')" onmouseleave="hideTooltip()">
@@ -3422,22 +3422,22 @@
                 <!-- Brute Force -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Brute force authentication endpoints')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="hydra" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Brute Force</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('hydra'); event.stopPropagation()"></i>
                 </div>
                 <!-- Dictionary Attack -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Dictionary-based password attacks')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="john" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Dictionary Attack</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('john'); event.stopPropagation()"></i>
                 </div>
                 <!-- Credential Stuffing -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Test leaked credentials against target')" onmouseleave="hideTooltip()">
@@ -3495,12 +3495,12 @@
                 <!-- Man-in-the-Middle -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'Test for MITM vulnerabilities')" onmouseleave="hideTooltip()">
                     <div class="tool-left">
-                        <div class="custom-checkbox" onclick="toggleCheckbox(this, event)">
+                        <div class="custom-checkbox" data-tool="bettercap" onclick="toggleCheckbox(this, event)">
                             <i data-lucide="check"></i>
                         </div>
                         <span class="tool-name">Man-in-the-Middle</span>
                     </div>
-                    <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    <i data-lucide="settings" class="tool-settings" width="14" height="14" onclick="openToolConfig('bettercap'); event.stopPropagation()"></i>
                 </div>
                 <!-- ARP Spoofing -->
                 <div class="tool-item" onmouseenter="showTooltip(this, 'ARP cache poisoning attacks')" onmouseleave="hideTooltip()">
