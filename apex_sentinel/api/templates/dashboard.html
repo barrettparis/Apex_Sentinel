@@ -3905,8 +3905,10 @@
                     <div class="terminal-input-line" style="display: flex; align-items: center; margin-top: 8px; padding-left: 8px;">
                         <span class="prompt" style="color: #10b981; font-weight: bold; margin-right: 8px;">root@apex:~#</span>
                         <input type="text" id="manual-cmd-input" 
+                               name="terminal_cmd_history"
+                               autocomplete="on"
                                style="background: transparent; border: none; color: white; font-family: 'JetBrains Mono', monospace; font-size: 13px; flex: 1; outline: none;" 
-                               autocomplete="off" spellcheck="false" disabled>
+                               spellcheck="false" disabled>
                     </div>
                 </div>
             </div>
@@ -5922,11 +5924,17 @@
                         value = `results/${tool.name}_${Date.now()}.txt`;
                     }
                     
+                    // Generate a unique name for autocomplete history
+                    const inputName = `${tool.name}_${arg.flag.replace(/^-+/, '')}`;
+
                     wrapper.innerHTML = `
                         <label class="form-label">${label} <span style="color: #6b7280; font-family: monospace; font-size: 12px;">${arg.flag}</span></label>
                         <div style="display: flex; gap: 8px;">
                             <input type="text" class="form-input tool-arg-input" 
                                    style="flex: 1;"
+                                   name="${inputName}"
+                                   list="${inputName}_list"
+                                   autocomplete="on"
                                    data-flag="${arg.flag}" 
                                    data-type="${arg.type}" 
                                    data-position="${arg.position || 'flag'}"
@@ -5987,6 +5995,9 @@
             const cmd = document.getElementById('cmd-preview').innerText;
             if (!cmd) return;
 
+            // Capture tool name locally before closing modal (which clears currentToolConfig)
+            const toolName = currentToolConfig ? currentToolConfig.name : "Unknown Tool";
+
             // 1. Find target from inputs
             let target = null;
             const inputs = document.querySelectorAll('.tool-arg-input');
@@ -6010,7 +6021,9 @@
                     if (!target) throw new Error("Target required");
                 }
                 document.getElementById('target-input').value = target;
-                addTerminalLine("System", `Initializing session for ${currentToolConfig.name} against ${target}...`, "info");
+                
+                // Use local toolName variable
+                addTerminalLine("System", `Initializing session for ${toolName} against ${target}...`, "info");
                 
                 const response = await fetch('/missions/', {
                     method: 'POST',
@@ -6018,8 +6031,8 @@
                     body: JSON.stringify({
                         target: target,
                         mode: "Tool Execution",
-                        description: `Manual execution of ${currentToolConfig.name}`,
-                        selected_tools: [currentToolConfig.name]
+                        description: `Manual execution of ${toolName}`,
+                        selected_tools: [toolName]
                     })
                 });
                 
