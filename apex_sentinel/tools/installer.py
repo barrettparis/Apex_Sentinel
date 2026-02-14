@@ -76,7 +76,15 @@ class ToolInstaller:
             if name not in registry:
                 # Only add if actually available on system
                 exe_path = meta["executable"].split()[0]
-                if shutil.which(exe_path) or Path(exe_path).exists():
+                
+                is_available = False
+                try:
+                    if shutil.which(exe_path) or Path(exe_path).exists():
+                        is_available = True
+                except (PermissionError, OSError):
+                    pass
+
+                if is_available:
                     registry[name] = meta
                     defaults_added = True
         
