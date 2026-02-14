@@ -628,6 +628,53 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
+@app.get("/api/filesystem/list")
+async def list_filesystem(path: str = None):
+    """List files and directories for the file browser."""
+    if not path:
+        # Default to wordlists dir or home
+        target_path = settings.data_dir / "wordlists"
+        if not target_path.exists():
+            target_path = Path.home()
+    else:
+        target_path = Path(path)
+
+    try:
+        target_path = target_path.resolve()
+        if not target_path.exists():
+             # Fallback to root if path invalid
+             target_path = Path("/")
+    except Exception:
+        target_path = Path("/")
+
+    items = []
+    try:
+        # Add parent directory entry
+        if target_path.parent != target_path:
+             items.append({"name": "..", "type": "dir", "path": str(target_path.parent)})
+
+        for item in target_path.iterdir():
+            try:
+                stat = item.stat()
+                items.append({
+                    "name": item.name,
+                    "type": "dir" if item.is_dir() else "file",
+                    "path": str(item),
+                    "size": stat.st_size
+                })
+            except Exception:
+                continue # Skip unreadable items
+    except PermissionError:
+        pass # Return empty if permission denied on dir
+
+    # Sort directories first
+    items.sort(key=lambda x: (x["type"] != "dir", x["name"].lower()))
+
+    return {
+        "current_path": str(target_path),
+        "items": items
+    }
+
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
     dashboard_path = TEMPLATE_DIR / "dashboard.html"

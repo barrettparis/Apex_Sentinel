@@ -4262,6 +4262,30 @@
         </div>
     </div>
 
+    <!-- File Browser Modal -->
+    <div class="modal-overlay" id="file-browser-modal">
+        <div class="modal-content" style="width: 600px;">
+            <div class="modal-header">
+                <span class="modal-title">Select File</span>
+                <button class="close-modal-btn" onclick="closeFileBrowser()">
+                    <i data-lucide="x" width="20" height="20"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom: 10px; display: flex; gap: 8px;">
+                    <input type="text" id="fb-current-path" class="form-input" readonly style="color: #9ca3af; font-family: monospace;">
+                    <button onclick="loadFileBrowser(document.getElementById('fb-current-path').value)" class="btn-cancel" style="padding: 0 12px;">Go</button>
+                </div>
+                <div id="fb-list" style="height: 300px; overflow-y: auto; border: 1px solid #475569; border-radius: 8px; background-color: #0f172a;">
+                    <!-- Items -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" onclick="closeFileBrowser()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Tool Configurator Modal -->
     <div class="modal-overlay" id="tool-config-modal">
         <div class="modal-content" style="width: 800px; max-width: 95%;">
@@ -5942,7 +5966,7 @@
                                    placeholder="${arg.type === 'target' ? 'e.g. 192.168.1.1' : ''}"
                                    oninput="updateCommandPreview()">
                             ${(arg.type === 'file_in' || arg.type === 'path') ? 
-                              `<button style="padding: 0 12px; background-color: #334155; border: none; border-radius: 6px; color: #cbd5e1; font-size: 12px; cursor: pointer;" onclick="alert('File browser not implemented in demo')">Browse</button>` : ''}
+                              `<button style="padding: 0 12px; background-color: #334155; border: none; border-radius: 6px; color: #cbd5e1; font-size: 12px; cursor: pointer;" onclick="openFileBrowser('${inputName}')">Browse</button>` : ''}
                         </div>
                         ${help}
                     `;
@@ -6126,6 +6150,93 @@
                 console.error(e);
                 alert("Error connecting to server.");
             }
+        }
+        // --- FILE BROWSER LOGIC ---
+        let fileBrowserTargetInput = null;
+
+        function openFileBrowser(inputName) {
+            fileBrowserTargetInput = document.querySelector(`input[name="${inputName}"]`);
+            const modal = document.getElementById('file-browser-modal');
+            modal.classList.add('show');
+            
+            // Load initial path (either current value or default)
+            let initialPath = '';
+            if (fileBrowserTargetInput && fileBrowserTargetInput.value) {
+                // If it's a file, get parent dir
+                if (fileBrowserTargetInput.value.includes('/')) {
+                    initialPath = fileBrowserTargetInput.value.substring(0, fileBrowserTargetInput.value.lastIndexOf('/'));
+                }
+            }
+            loadFileBrowser(initialPath);
+        }
+
+        function closeFileBrowser() {
+            document.getElementById('file-browser-modal').classList.remove('show');
+            fileBrowserTargetInput = null;
+        }
+
+        async function loadFileBrowser(path) {
+            const list = document.getElementById('fb-list');
+            const pathInput = document.getElementById('fb-current-path');
+            list.innerHTML = '<div style="padding:20px;text-align:center;color:#9ca3af">Loading...</div>';
+            
+            try {
+                const url = path ? `/api/filesystem/list?path=${encodeURIComponent(path)}` : '/api/filesystem/list';
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                pathInput.value = data.current_path;
+                list.innerHTML = '';
+                
+                data.items.forEach(item => {
+                    const div = document.createElement('div');
+                    div.style.cssText = "padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #1e293b;";
+                    div.onmouseover = () => div.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                    div.onmouseout = () => div.style.backgroundColor = 'transparent';
+                    
+                    let icon = item.type === 'dir' ? 'folder' : 'file';
+                    let color = item.type === 'dir' ? '#eab308' : '#9ca3af';
+                    
+                    div.innerHTML = `
+                        <i data-lucide="${icon}" width="16" height="16" style="color: ${color}"></i>
+                        <span style="font-size: 13px; color: #e2e8f0; flex: 1;">${item.name}</span>
+                        ${item.type === 'file' ? `<span style="font-size: 11px; color: #6b7280;">${formatBytes(item.size)}</span>` : ''}
+                    `;
+                    
+                    div.onclick = () => {
+                        if (item.type === 'dir') {
+                            loadFileBrowser(item.path);
+                        } else {
+                            selectFile(item.path);
+                        }
+                    };
+                    
+                    list.appendChild(div);
+                });
+                
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+                
+            } catch (e) {
+                list.innerHTML = `<div style="padding:20px;text-align:center;color:#ef4444">Error: ${e.message}</div>`;
+            }
+        }
+
+        function selectFile(path) {
+            if (fileBrowserTargetInput) {
+                fileBrowserTargetInput.value = path;
+                // Trigger input event to update preview
+                fileBrowserTargetInput.dispatchEvent(new Event('input'));
+            }
+            closeFileBrowser();
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (!+bytes) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
         }
     </script>
 </body>
