@@ -22,6 +22,69 @@ class ToolInstaller:
     def _ensure_registry(self):
         if not self.registry_file.exists():
             self.registry_file.write_text("{}")
+        
+        try:
+            registry = self.get_installed_tools()
+        except:
+            registry = {}
+            
+        defaults_added = False
+        
+        # Helper to get current time safely
+        try:
+            loop = asyncio.get_running_loop()
+            now = str(loop.time())
+        except RuntimeError:
+            now = "0"
+
+        default_tools = {
+            "nmap": {
+                "name": "nmap",
+                "executable": settings.nmap_path,
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Network exploration tool and security / port scanner"
+            },
+            "nuclei": {
+                "name": "nuclei",
+                "executable": settings.nuclei_path,
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Fast and customizable vulnerability scanner based on templates"
+            },
+            "metasploit": {
+                "name": "metasploit",
+                "executable": "msfconsole",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Penetration testing framework"
+            },
+            "subfinder": {
+                "name": "subfinder",
+                "executable": "subfinder",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Subdomain discovery tool"
+            },
+            "httpx": {
+                "name": "httpx",
+                "executable": "httpx",
+                "source": "System/Pre-installed",
+                "installed_at": now,
+                "description": "Fast and multi-purpose HTTP toolkit"
+            }
+        }
+
+        for name, meta in default_tools.items():
+            if name not in registry:
+                # Only add if actually available on system
+                exe_path = meta["executable"].split()[0]
+                if shutil.which(exe_path) or Path(exe_path).exists():
+                    registry[name] = meta
+                    defaults_added = True
+        
+        if defaults_added:
+            self.registry_file.write_text(json.dumps(registry, indent=2))
 
     def get_installed_tools(self) -> Dict[str, Any]:
         try:
