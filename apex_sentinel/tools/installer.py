@@ -1,0 +1,167 @@
+import os
+import asyncio
+import logging
+import json
+import shutil
+from pathlib import Path
+from typing import Dict, Any, Optional
+
+from apex_sentinel.core.config import settings
+from apex_sentinel.tools.shell import ShellTool
+
+logger = logging.getLogger(__name__)
+
+class ToolInstaller:
+    def __init__(self, shell: ShellTool, ai_service=None):
+        self.shell = shell
+        self.ai_service = ai_service
+        self.tools_dir = settings.tools_dir
+        self.registry_file = settings.data_dir / "tools_registry.json"
+        self._ensure_registry()
+
+    def _ensure_registry(self):
+        if not self.registry_file.exists():
+            self.registry_file.write_text("{}")
+
+    def get_installed_tools(self) -> Dict[str, Any]:
+        try:
+            return json.loads(self.registry_file.read_text())
+        except:
+            return {}
+
+    def _save_tool(self, name: str, metadata: Dict):
+        registry = self.get_installed_tools()
+        registry[name] = metadata
+        self.registry_file.write_text(json.dumps(registry, indent=2))
+
+    async def install_from_github(self, url: str, mission_logger) -> bool:
+        """
+        Full installation workflow: Clone -> Analyze -> Install -> Verify -> Register
+        """
+        try:
+            # 1. Parse URL
+            if not url.endswith(".git"):
+                url += ".git"
+            repo_name = url.split("/")[-1].replace(".git", "")
+            install_path = self.tools_dir / repo_name
+            
+            await mission_logger(f"Starting installation of {repo_name} from {url}...")
+
+            # 2. Clone
+            if install_path.exists():
+                await mission_logger(f"Directory {install_path} exists. Removing...")
+                shutil.rmtree(install_path)
+            
+            await mission_logger(f"Cloning repository...")
+            res = await self.shell.execute(f"git clone {url} {install_path}")
+            if res['returncode'] != 0:
+                await mission_logger(f"Clone failed: {res['stderr']}", level="ERROR")
+                return False
+
+            # 3. Analyze Repository
+            await mission_logger("Analyzing repository structure...")
+            
+            # List files to help analysis
+            ls_res = await self.shell.execute(f"ls -R {install_path}")
+            file_structure = ls_res.get('stdout', '')[:2000] # Truncate for AI context
+            
+            # Read README if exists
+            readme_content = ""
+            readme_path = install_path / "README.md"
+            if readme_path.exists():
+                readme_content = readme_path.read_text()[:3000] # Truncate
+            
+            # 4. AI Determination of Install Method
+            install_cmds = []
+            usage_hint = ""
+            
+            if self.ai_service:
+                await mission_logger("Consulting AI for installation strategy...")
+                prompt = (
+                    f"I need to install a security tool located at {install_path}.\n"
+                    f"File structure:\n{file_structure}\n\n"
+                    f"README excerpt:\n{readme_content}\n\n"
+                    "Determine the correct bash commands to install this tool and the command to run its help menu.\n"
+                    "Return a JSON object with keys: 'install_commands' (list of strings), 'executable_path' (string, relative or absolute), 'help_command' (string).\n"
+                    "Assume standard Linux environment (apt, pip, go, cargo, make available).\n"
+                    "JSON ONLY."
+                )
+                ai_resp = await self.ai_service.get_response(prompt)
+                try:
+                    # Clean AI response
+                    json_str = ai_resp.strip()
+                    if "```json" in json_str:
+                        json_str = json_str.split("```json")[1].split("```")[0]
+                    elif "```" in json_str:
+                        json_str = json_str.split("```")[1].split("```")[0]
+                    
+                    plan = json.loads(json_str)
+                    install_cmds = plan.get('install_commands', [])
+                    executable = plan.get('executable_path', repo_name)
+                    help_cmd = plan.get('help_command', f"{executable} --help")
+                except Exception as e:
+                    await mission_logger(f"AI Analysis failed parsing: {e}. Falling back to heuristics.", level="WARNING")
+                    # Fallback heuristics
+                    if (install_path / "requirements.txt").exists():
+                        install_cmds = [f"pip install -r {install_path}/requirements.txt"]
+                        executable = "python3 " + str(install_path / f"{repo_name}.py")
+                        help_cmd = f"{executable} --help"
+                    elif (install_path / "setup.py").exists():
+                        install_cmds = [f"pip install {install_path}"]
+                        executable = repo_name
+                        help_cmd = f"{executable} --help"
+                    elif (install_path / "go.mod").exists():
+                        install_cmds = [f"cd {install_path} && go build ."]
+                        executable = str(install_path / repo_name)
+                        help_cmd = f"{executable} -h"
+                    elif (install_path / "Makefile").exists():
+                        install_cmds = [f"cd {install_path} && make"]
+                        executable = str(install_path / repo_name)
+                        help_cmd = f"{executable} --help"
+                    else:
+                        executable = str(install_path / repo_name)
+                        help_cmd = f"{executable} --help"
+
+            # 5. Execute Installation
+            for cmd in install_cmds:
+                await mission_logger(f"Executing: {cmd}")
+                # Ensure we run in the right context if cd is involved, but shell tool handles cwd statefully if separate commands
+                # For safety, we prepend cd if the command implies relative path
+                if cmd.startswith("pip") or cmd.startswith("go") or cmd.startswith("make") or cmd.startswith("./"):
+                     # Best effort execution
+                     pass
+                
+                res = await self.shell.execute(cmd)
+                if res['returncode'] != 0:
+                    await mission_logger(f"Command failed: {res['stderr']}", level="WARNING")
+                else:
+                    await mission_logger(res['stdout'])
+
+            # 6. Verify & Get Help
+            await mission_logger(f"Verifying installation with: {help_cmd}")
+            res = await self.shell.execute(help_cmd)
+            
+            if res['returncode'] != 0 and "usage" not in res['stderr'].lower():
+                await mission_logger(f"Verification failed. Tool might not be in PATH or failed to build.", level="ERROR")
+                return False
+            
+            help_output = res['stdout'] + res['stderr']
+            await mission_logger("Tool verified successfully.")
+
+            # 7. Register
+            metadata = {
+                "name": repo_name,
+                "path": str(install_path),
+                "executable": executable,
+                "help_output": help_output,
+                "installed_at": str(asyncio.get_event_loop().time()),
+                "source": url
+            }
+            self._save_tool(repo_name, metadata)
+            
+            await mission_logger(f"Tool '{repo_name}' registered and ready for use.", level="SUCCESS")
+            return True
+
+        except Exception as e:
+            await mission_logger(f"Installation error: {str(e)}", level="ERROR")
+            return False

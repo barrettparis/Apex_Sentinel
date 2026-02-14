@@ -21,6 +21,7 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel
 
 from apex_sentinel.tools.shell import ShellTool
+from apex_sentinel.tools.installer import ToolInstaller
 from apex_sentinel.core.orchestrator import PentestOrchestrator
 from apex_sentinel.core.config import settings
 
@@ -259,7 +260,7 @@ class MissionManager:
         self.active_missions = {}
         self.mission_history = []
 
-    async def start_mission(self, target: str, description: str, selected_tools: List[str]):
+    async def start_mission(self, target: str, description: str, selected_tools: List[str], mode: str = "standard"):
         mission_id = str(uuid.uuid4())
         start_time = datetime.now().isoformat()
         
@@ -268,6 +269,7 @@ class MissionManager:
             "id": mission_id,
             "target": target,
             "description": description,
+            "mode": mode,
             "selected_tools": selected_tools,
             "status": "running",
             "start_time": start_time,
@@ -278,12 +280,12 @@ class MissionManager:
                 {
                     "time": datetime.now().strftime("%H:%M:%S"),
                     "level": "INFO",
-                    "message": f"Mission initialized against {target}"
+                    "message": f"Mission initialized: {mode} - {target}"
                 }
             ]
         }
         
-        logger.info(f"Mission started: {mission_id} against {target}")
+        logger.info(f"Mission started: {mission_id} ({mode})")
         await notification_manager.add("Mission Started", f"Scan initiated against {target}", "info")
         return mission_id
 
@@ -339,12 +341,31 @@ class MissionManager:
         if not mission_data:
             return
 
-        target = mission_data["target"]
-        
         # Send existing logs
         for log in mission_data["logs"]:
             yield {"type": "log", **log}
 
+        if mission_data.get("mode") == "installation":
+            # Helper for logging inside installer
+            async def log_callback(message, level="INFO"):
+                log_entry = {"time": datetime.now().strftime("%H:%M:%S"), "level": level, "message": message}
+                mission_data["logs"].append(log_entry)
+                yield {"type": "log", **log_entry}
+
+            installer = ToolInstaller(mission_data["shell"], ai_service)
+            url = mission_data["target"]
+            
+            success = await installer.install_from_github(url, log_callback)
+            
+            if success:
+                yield {"type": "status", "status": "completed", "result": "success"}
+            else:
+                yield {"type": "status", "status": "failed", "result": "error"}
+            
+            await self.stop_mission(mission_id)
+            return
+
+        target = mission_data["target"]
         # Initialize Orchestrator with custom plan
         description = mission_data.get("description", "")
         orchestrator = PentestOrchestrator(target, custom_plan=description)
@@ -606,7 +627,7 @@ async def create_mission(
             db.commit()
             db.refresh(db_target)
 
-    mission_id = await manager.start_mission(request.target, request.description, request.selected_tools)
+    mission_id = await manager.start_mission(request.target, request.description, request.selected_tools, mode=request.mode)
 
     if AUTH_AVAILABLE:
         db_scan = DBScan(
@@ -619,6 +640,26 @@ async def create_mission(
         db.commit()
     
     return {"mission_id": mission_id}
+
+@app.get("/api/tools/installed")
+async def get_installed_tools():
+    installer = ToolInstaller(ShellTool())
+    return installer.get_installed_tools()
+
+@app.post("/api/tools/install")
+async def install_tool(request: Dict[str, str] = Body(...)):
+    url = request.get("url")
+    if not url:
+        raise HTTPException(status_code=400, detail="URL required")
+    
+    mission_id = await manager.start_mission(
+        target=url,
+        description=f"Installing tool from {url}",
+        selected_tools=[],
+        mode="installation"
+    )
+    
+    return {"mission_id": mission_id, "status": "started"}
 
 @app.post("/missions/{mission_id}/stop")
 async def stop_mission(mission_id: str):

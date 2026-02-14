@@ -3596,6 +3596,10 @@
                 <i data-lucide="message-square" width="18" height="18"></i>
                 AI Chat
             </button>
+            <button class="tab-btn" onclick="switchTab('tool-integration')">
+                <i data-lucide="package" width="18" height="18"></i>
+                Tool Integration
+            </button>
         </div>
 
         <!-- Tab Content -->
@@ -3975,6 +3979,40 @@
                             <button id="chat-send-btn" class="send-btn" onclick="sendChatMessage()">
                                 <i data-lucide="send" width="20" height="20"></i>
                             </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tool Integration Tab -->
+            <div id="tool-integration" class="tab-pane">
+                <div class="panel" style="height: auto; min-height: 200px; margin-bottom: 30px;">
+                    <div class="panel-header">
+                        <span class="panel-title">Add New Tool</span>
+                    </div>
+                    <div style="display: flex; gap: 12px;">
+                        <input type="text" id="new-tool-url" class="target-input" placeholder="GitHub Repository URL (e.g., https://github.com/projectdiscovery/subfinder)" style="flex: 1;">
+                        <button onclick="installTool()" class="btn btn-start" style="width: auto; padding: 0 20px;">
+                            <i data-lucide="download" width="16" height="16" style="margin-right: 8px;"></i> Install
+                        </button>
+                    </div>
+                    <p style="color: #6b7280; font-size: 12px; margin-top: 8px;">Apex will clone, analyze, and integrate the tool automatically.</p>
+                </div>
+
+                <div class="panel" style="height: auto;">
+                    <div class="panel-header">
+                        <span class="panel-title">Registered Tools</span>
+                    </div>
+                    <div class="table-container" style="border: none;">
+                        <div class="table-header" style="grid-template-columns: 1fr 1fr 1fr 1fr 100px;">
+                            <div>Name</div>
+                            <div>Executable</div>
+                            <div>Source</div>
+                            <div>Installed At</div>
+                            <div>Actions</div>
+                        </div>
+                        <div id="installed-tools-body">
+                            <!-- Populated by JS -->
                         </div>
                     </div>
                 </div>
@@ -4541,6 +4579,9 @@
             // Load specific tab data
             if (tabId === 'reports') {
                 loadReports();
+            }
+            if (tabId === 'tool-integration') {
+                loadInstalledTools();
             }
             if (tabId === 'dashboard') {
                 loadDashboardStats();
@@ -5555,6 +5596,81 @@
             originalSwitchTabForScan(tabId);
             if (tabId === 'scan-results') {
                 loadScanResults();
+            }
+        }
+
+        async function loadInstalledTools() {
+            const container = document.getElementById('installed-tools-body');
+            container.innerHTML = '<div style="padding: 20px; text-align: center; color: #9ca3af;">Loading...</div>';
+            
+            try {
+                const response = await fetch('/api/tools/installed');
+                const tools = await response.json();
+                
+                container.innerHTML = '';
+                
+                if (Object.keys(tools).length === 0) {
+                    container.innerHTML = '<div style="padding: 20px; text-align: center; color: #9ca3af;">No custom tools installed yet.</div>';
+                    return;
+                }
+
+                for (const [name, meta] of Object.entries(tools)) {
+                    const row = document.createElement('div');
+                    row.className = 'table-row';
+                    row.style.gridTemplateColumns = '1fr 1fr 1fr 1fr 100px';
+                    row.innerHTML = `
+                        <div style="font-weight: bold; color: white;">${name}</div>
+                        <div style="font-family: monospace; font-size: 12px;">${meta.executable}</div>
+                        <div style="color: #00f0ff; overflow: hidden; text-overflow: ellipsis;"><a href="${meta.source}" target="_blank" style="color: inherit; text-decoration: none;">${meta.source}</a></div>
+                        <div>${new Date(parseFloat(meta.installed_at) * 1000).toLocaleDateString()}</div>
+                        <div class="row-actions">
+                            <button class="row-action-btn" onclick="alert('Uninstall not implemented yet')"><i data-lucide="trash-2" width="14" height="14"></i></button>
+                        </div>
+                    `;
+                    container.appendChild(row);
+                }
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            } catch (e) {
+                console.error(e);
+                container.innerHTML = '<div style="padding: 20px; text-align: center; color: #ef4444;">Error loading tools.</div>';
+            }
+        }
+
+        async function installTool() {
+            const urlInput = document.getElementById('new-tool-url');
+            const url = urlInput.value.trim();
+            
+            if (!url) {
+                alert("Please enter a GitHub URL.");
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/tools/install', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+                
+                const data = await response.json();
+                
+                if (data.mission_id) {
+                    currentMissionId = data.mission_id;
+                    urlInput.value = ''; // Clear input
+                    
+                    // Switch to Live Logs to show progress
+                    switchTab('live-logs');
+                    connectWebSocket(currentMissionId);
+                    
+                    // Clear previous logs
+                    document.getElementById('logs-content').innerHTML = '';
+                    addTerminalLine("System", `Initiating installation of ${url}...`, "info");
+                } else {
+                    alert("Failed to start installation.");
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Error connecting to server.");
             }
         }
     </script>
