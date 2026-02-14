@@ -4158,29 +4158,7 @@
     <!-- Tooltip Element -->
     <div id="tooltip" class="tooltip"></div>
 
-    <!-- Login Modal -->
-    <div class="modal-overlay" id="login-modal" style="z-index: 3000;">
-        <div class="modal-content" style="width: 400px;">
-            <div class="modal-header">
-                <span class="modal-title">Apex Sentinel Login</span>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">Username</label>
-                    <input type="text" class="form-input" id="login-username">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Password</label>
-                    <input type="password" class="form-input" id="login-password">
-                </div>
-                <div id="login-error" style="color: #ef4444; font-size: 12px; margin-bottom: 10px; display: none;"></div>
-            </div>
-            <div class="modal-footer" style="justify-content: space-between;">
-                <button class="btn-cancel" onclick="toggleRegisterMode()">Need an account?</button>
-                <button class="btn-save" onclick="performLogin()">Login</button>
-            </div>
-        </div>
-    </div>
+    <!-- Login Modal Removed -->
 
     <!-- Settings Modal -->
     <div class="modal-overlay" id="settings-modal">
@@ -4235,16 +4213,13 @@
             }
         }
 
-        // Auth Logic
-        let authToken = localStorage.getItem('apex_token');
+        // Auth Logic - DISABLED
+        let authToken = "dummy_token";
         let isRegistering = false;
 
         function checkAuth() {
-            if (!authToken) {
-                document.getElementById('login-modal').classList.add('show');
-            } else {
-                // Optional: Verify token validity with a /me endpoint
-            }
+            // Auth check disabled
+            console.log("Auth check bypassed");
         }
 
         // Run diagnostics after load
@@ -4322,8 +4297,7 @@
         }
 
         function logout() {
-            localStorage.removeItem('apex_token');
-            location.reload();
+            alert("Logout disabled in no-auth mode.");
         }
 
         function generateNewReport() {
@@ -4356,69 +4330,8 @@
             alert("Details for: " + title + "\n\n(Full details modal implementation pending)");
         }
 
-        function toggleRegisterMode() {
-            isRegistering = !isRegistering;
-            const title = document.querySelector('#login-modal .modal-title');
-            const btn = document.querySelector('#login-modal .btn-save');
-            const toggleBtn = document.querySelector('#login-modal .btn-cancel');
-            
-            if (isRegistering) {
-                title.innerText = "Register New Agent";
-                btn.innerText = "Register";
-                toggleBtn.innerText = "Back to Login";
-            } else {
-                title.innerText = "Apex Sentinel Login";
-                btn.innerText = "Login";
-                toggleBtn.innerText = "Need an account?";
-            }
-        }
-
-        async function performLogin() {
-            const username = document.getElementById('login-username').value;
-            const password = document.getElementById('login-password').value;
-            const errorEl = document.getElementById('login-error');
-            
-            if (!username || !password) {
-                errorEl.innerText = "Please enter username and password";
-                errorEl.style.display = 'block';
-                return;
-            }
-
-            try {
-                let response;
-                if (isRegistering) {
-                    response = await fetch('/register', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ username, password })
-                    });
-                } else {
-                    const formData = new URLSearchParams();
-                    formData.append('username', username);
-                    formData.append('password', password);
-                    response = await fetch('/token', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: formData
-                    });
-                }
-
-                if (response.ok) {
-                    const data = await response.json();
-                    authToken = data.access_token;
-                    localStorage.setItem('apex_token', authToken);
-                    document.getElementById('login-modal').classList.remove('show');
-                    errorEl.style.display = 'none';
-                } else {
-                    const err = await response.json();
-                    errorEl.innerText = err.detail || "Authentication failed";
-                    errorEl.style.display = 'block';
-                }
-            } catch (e) {
-                errorEl.innerText = "Connection error";
-                errorEl.style.display = 'block';
-            }
-        }
+        function toggleRegisterMode() {}
+        async function performLogin() {}
 
         // Notification Logic
         function toggleNotifications() {
@@ -4906,8 +4819,7 @@
                 const response = await fetch('/missions/', {
                     method: 'POST',
                     headers: { 
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${authToken}`
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
                         target: target,
@@ -4918,13 +4830,6 @@
                     })
                 });
                 
-                if (response.status === 401) {
-                    alert("Session expired. Please login again.");
-                    localStorage.removeItem('apex_token');
-                    location.reload();
-                    return;
-                }
-
                 const data = await response.json();
                 currentMissionId = data.mission_id;
                 
