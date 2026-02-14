@@ -5,7 +5,7 @@ import json
 import shutil
 import time
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, AsyncGenerator
 
 from apex_sentinel.core.config import settings
 from apex_sentinel.tools.shell import ShellTool
@@ -102,10 +102,14 @@ class ToolInstaller:
         registry[name] = metadata
         self.registry_file.write_text(json.dumps(registry, indent=2))
 
-    async def install_from_github(self, url: str, mission_logger) -> bool:
+    async def install_from_github(self, url: str) -> AsyncGenerator[Dict[str, Any], None]:
         """
         Full installation workflow: Clone -> Analyze -> Install -> Verify -> Register
+        Yields log events.
         """
+        def log(msg, level="INFO"):
+            return {"type": "log", "level": level, "message": msg, "time": str(time.time())}
+
         try:
             # 1. Parse URL
             if not url.endswith(".git"):
@@ -113,34 +117,34 @@ class ToolInstaller:
             repo_name = url.split("/")[-1].replace(".git", "")
             install_path = self.tools_dir / repo_name
             
-            await mission_logger(f"Starting installation of {repo_name} from {url}...")
-            await mission_logger(f"Install path: {install_path}")
+            yield log(f"Starting installation of {repo_name} from {url}...")
+            yield log(f"Install path: {install_path}")
 
             # 2. Clone
             if install_path.exists():
-                await mission_logger(f"Directory {install_path} exists. Removing...")
+                yield log(f"Directory {install_path} exists. Removing...")
                 try:
                     shutil.rmtree(install_path)
                 except Exception as e:
-                    await mission_logger(f"Failed to remove existing directory: {e}", level="ERROR")
-                    return False
+                    yield log(f"Failed to remove existing directory: {e}", "ERROR")
+                    return
             
-            await mission_logger(f"Cloning repository...")
+            yield log(f"Cloning repository...")
             # Use longer timeout for cloning
             res = await self.shell.execute(f"git clone {url} {install_path}", timeout=300)
             
             if res['returncode'] != 0:
-                await mission_logger(f"Clone failed: {res['stderr']}", level="ERROR")
+                yield log(f"Clone failed: {res['stderr']}", "ERROR")
                 # Check if git is installed
                 git_check = await self.shell.execute("git --version")
                 if git_check['returncode'] != 0:
-                     await mission_logger("CRITICAL: 'git' command not found. Please install git.", level="ERROR")
-                return False
+                     yield log("CRITICAL: 'git' command not found. Please install git.", "ERROR")
+                return
             
-            await mission_logger(f"Clone successful. Analyzing...")
+            yield log(f"Clone successful. Analyzing...")
 
             # 3. Analyze Repository
-            await mission_logger("Analyzing repository structure...")
+            yield log("Analyzing repository structure...")
             
             # List files to help analysis
             ls_res = await self.shell.execute(f"ls -R {install_path}")
@@ -155,9 +159,11 @@ class ToolInstaller:
             # 4. AI Determination of Install Method
             install_cmds = []
             usage_hint = ""
+            executable = ""
+            help_cmd = ""
             
             if self.ai_service:
-                await mission_logger("Consulting AI for installation strategy...")
+                yield log("Consulting AI for installation strategy...")
                 prompt = (
                     f"I need to install a security tool located at {install_path}.\n"
                     f"File structure:\n{file_structure}\n\n"
@@ -181,10 +187,10 @@ class ToolInstaller:
                     executable = plan.get('executable_path', repo_name)
                     help_cmd = plan.get('help_command', f"{executable} --help")
                 except Exception as e:
-                    await mission_logger(f"AI Analysis failed parsing: {e}. Falling back to heuristics.", level="WARNING")
+                    yield log(f"AI Analysis failed parsing: {e}. Falling back to heuristics.", "WARNING")
                     # Fallback heuristics
                     if (install_path / "pyproject.toml").exists():
-                        await mission_logger("Detected pyproject.toml. Attempting install...", level="INFO")
+                        yield log("Detected pyproject.toml. Attempting install...", "INFO")
                         if shutil.which("uv"):
                             install_cmds = [f"cd {install_path} && uv sync"]
                             # Try to find the script name from the repo name
@@ -222,7 +228,7 @@ class ToolInstaller:
 
             # 5. Execute Installation
             for cmd in install_cmds:
-                await mission_logger(f"Executing: {cmd}")
+                yield log(f"Executing: {cmd}")
                 # Ensure we run in the right context if cd is involved, but shell tool handles cwd statefully if separate commands
                 # For safety, we prepend cd if the command implies relative path
                 if cmd.startswith("pip") or cmd.startswith("go") or cmd.startswith("make") or cmd.startswith("./"):
@@ -235,24 +241,24 @@ class ToolInstaller:
                 if res['returncode'] != 0:
                     err = res['stderr'].lower()
                     if "permission denied" in err or "root" in err or "eacces" in err:
-                        await mission_logger(f"Permission denied. Retrying with sudo...", level="WARNING")
+                        yield log(f"Permission denied. Retrying with sudo...", "WARNING")
                         res = await self.shell.execute_sudo(cmd)
 
                 if res['returncode'] != 0:
-                    await mission_logger(f"Command failed: {res['stderr']}", level="WARNING")
+                    yield log(f"Command failed: {res['stderr']}", "WARNING")
                 else:
-                    await mission_logger(res['stdout'])
+                    yield log(res['stdout'])
 
             # 6. Verify & Get Help
-            await mission_logger(f"Verifying installation with: {help_cmd}")
+            yield log(f"Verifying installation with: {help_cmd}")
             res = await self.shell.execute(help_cmd)
             
             if res['returncode'] != 0 and "usage" not in res['stderr'].lower():
-                await mission_logger(f"Verification failed. Tool might not be in PATH or failed to build.", level="ERROR")
-                return False
+                yield log(f"Verification failed. Tool might not be in PATH or failed to build.", "ERROR")
+                return
             
             help_output = res['stdout'] + res['stderr']
-            await mission_logger("Tool verified successfully.")
+            yield log("Tool verified successfully.")
 
             # 7. Register
             metadata = {
@@ -265,9 +271,9 @@ class ToolInstaller:
             }
             self._save_tool(repo_name, metadata)
             
-            await mission_logger(f"Tool '{repo_name}' registered and ready for use.", level="SUCCESS")
-            return True
+            yield log(f"Tool '{repo_name}' registered and ready for use.", "SUCCESS")
+            yield {"type": "status", "status": "completed", "result": "success"}
 
         except Exception as e:
-            await mission_logger(f"Installation error: {str(e)}", level="ERROR")
-            return False
+            yield log(f"Installation error: {str(e)}", "ERROR")
+            yield {"type": "status", "status": "failed", "result": "error"}
