@@ -352,14 +352,21 @@ class MissionManager:
                 mission_data["logs"].append(log_entry)
                 yield {"type": "log", **log_entry}
 
-            installer = ToolInstaller(mission_data["shell"], ai_service)
-            url = mission_data["target"]
-            
-            success = await installer.install_from_github(url, log_callback)
-            
-            if success:
-                yield {"type": "status", "status": "completed", "result": "success"}
-            else:
+            try:
+                installer = ToolInstaller(mission_data["shell"], ai_service)
+                url = mission_data["target"]
+                
+                success = await installer.install_from_github(url, log_callback)
+                
+                if success:
+                    yield {"type": "status", "status": "completed", "result": "success"}
+                else:
+                    yield {"type": "status", "status": "failed", "result": "error"}
+            except Exception as e:
+                logger.error(f"Installation crashed: {e}")
+                log_entry = {"time": datetime.now().strftime("%H:%M:%S"), "level": "ERROR", "message": f"CRITICAL ERROR: {str(e)}"}
+                mission_data["logs"].append(log_entry)
+                yield {"type": "log", **log_entry}
                 yield {"type": "status", "status": "failed", "result": "error"}
             
             await self.stop_mission(mission_id)

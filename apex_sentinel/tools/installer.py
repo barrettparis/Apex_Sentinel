@@ -114,11 +114,16 @@ class ToolInstaller:
             install_path = self.tools_dir / repo_name
             
             await mission_logger(f"Starting installation of {repo_name} from {url}...")
+            await mission_logger(f"Install path: {install_path}")
 
             # 2. Clone
             if install_path.exists():
                 await mission_logger(f"Directory {install_path} exists. Removing...")
-                shutil.rmtree(install_path)
+                try:
+                    shutil.rmtree(install_path)
+                except Exception as e:
+                    await mission_logger(f"Failed to remove existing directory: {e}", level="ERROR")
+                    return False
             
             await mission_logger(f"Cloning repository...")
             # Use longer timeout for cloning
@@ -126,6 +131,10 @@ class ToolInstaller:
             
             if res['returncode'] != 0:
                 await mission_logger(f"Clone failed: {res['stderr']}", level="ERROR")
+                # Check if git is installed
+                git_check = await self.shell.execute("git --version")
+                if git_check['returncode'] != 0:
+                     await mission_logger("CRITICAL: 'git' command not found. Please install git.", level="ERROR")
                 return False
             
             await mission_logger(f"Clone successful. Analyzing...")
