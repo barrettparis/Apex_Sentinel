@@ -128,7 +128,14 @@ class PentestOrchestrator:
         
         # Extract findings for global list
         new_findings = []
+        logs = [log_msg]
+
         if 'results' in result:
+            # Log RAW output for visibility
+            for res in result['results']:
+                if 'raw_output' in res:
+                    logs.append({"type": "log", "level": "TERM", "message": res['raw_output']})
+
             # Parse Nmap findings
             nmap_res = next((r for r in result['results'] if r.get('type') == 'nmap'), None)
             if nmap_res and 'ports' in nmap_res:
@@ -157,10 +164,12 @@ class PentestOrchestrator:
                     new_findings.append(finding)
                     self.correlator.add_finding("reconnaissance", finding)
 
+        logs.append({"type": "log", "level": "SUCCESS", "message": "Reconnaissance complete."})
+
         return {
             "recon_data": result,
             "findings": new_findings,
-            "logs": [log_msg, {"type": "log", "level": "SUCCESS", "message": "Reconnaissance complete."}],
+            "logs": logs,
             "current_phase": "reconnaissance",
             "progress": 20
         }
