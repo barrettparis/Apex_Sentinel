@@ -393,7 +393,7 @@
         }
 
         .category-content.open {
-            max-height: 500px;
+            max-height: 2000px;
             padding: 8px 0;
         }
 
@@ -646,7 +646,8 @@
         .main-content {
             margin-left: 280px;
             margin-top: 80px;
-            min-height: calc(100vh - 80px);
+            height: calc(100vh - 80px);
+            overflow-y: auto;
             background-color: #0f172a;
             position: relative;
             transition: margin-left 0.3s ease, margin-right 0.3s ease;
@@ -666,7 +667,7 @@
             padding: 0 30px;
             gap: 8px;
             position: sticky;
-            top: 80px;
+            top: 0;
             z-index: 90;
         }
 
@@ -1113,7 +1114,7 @@
             background-color: #0a0e27;
             border: 1px solid #1e293b;
             border-radius: 12px;
-            overflow: hidden;
+            overflow-x: auto;
         }
 
         .table-header {
