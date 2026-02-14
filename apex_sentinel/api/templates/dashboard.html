@@ -3534,7 +3534,21 @@
             </div>
         </div>
 
-        <!-- 6. AI Attack Planner -->
+        <!-- 6. Custom Tools (Dynamic) -->
+        <div class="category-section" id="custom-tools-section" style="display: none;">
+            <div class="category-header" onclick="toggleCategory(this)">
+                <div class="category-left">
+                    <i data-lucide="package" class="category-icon" width="18" height="18" style="color: #10b981;"></i>
+                    <span class="category-text">Custom Tools</span>
+                </div>
+                <i data-lucide="chevron-down" class="expand-icon" width="16" height="16"></i>
+            </div>
+            <div class="category-content" id="custom-tools-list">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+
+        <!-- 7. AI Attack Planner -->
         <div class="category-section">
             <div class="category-header active" onclick="toggleCategory(this)">
                 <div class="category-left">
@@ -4266,6 +4280,7 @@
             fullConnectionDiagnostics();
             loadNotifications();
             loadDashboardStats();
+            loadSidebarTools();
             
             // Start Resource Polling (every 2 seconds)
             setInterval(updateSystemResources, 2000);
@@ -4977,6 +4992,9 @@
                     
                     // Refresh reports list
                     loadReports();
+                    // Refresh tools
+                    loadSidebarTools();
+                    loadInstalledTools();
                 }
             } 
             else if (data.type === 'finding') {
@@ -5596,6 +5614,62 @@
             originalSwitchTabForScan(tabId);
             if (tabId === 'scan-results') {
                 loadScanResults();
+            }
+        }
+
+        async function loadSidebarTools() {
+            try {
+                const response = await fetch('/api/tools/installed');
+                const tools = await response.json();
+                
+                const container = document.getElementById('custom-tools-list');
+                const section = document.getElementById('custom-tools-section');
+                
+                if (!container || !section) return;
+                
+                container.innerHTML = '';
+                
+                // Get list of existing tools in sidebar to avoid duplicates
+                const existingTools = new Set();
+                document.querySelectorAll('.custom-checkbox[data-tool]').forEach(el => {
+                    existingTools.add(el.getAttribute('data-tool'));
+                });
+                
+                const toolNames = Object.keys(tools);
+                let addedCount = 0;
+
+                toolNames.forEach(name => {
+                    // Skip if already in sidebar
+                    if (existingTools.has(name)) return;
+
+                    const tool = tools[name];
+                    const item = document.createElement('div');
+                    item.className = 'tool-item';
+                    item.setAttribute('onmouseenter', `showTooltip(this, '${tool.description || "Custom Tool"}')`);
+                    item.setAttribute('onmouseleave', 'hideTooltip()');
+                    
+                    item.innerHTML = `
+                        <div class="tool-left">
+                            <div class="custom-checkbox" data-tool="${name}" onclick="toggleCheckbox(this, event)">
+                                <i data-lucide="check"></i>
+                            </div>
+                            <span class="tool-name">${name}</span>
+                        </div>
+                        <i data-lucide="settings" class="tool-settings" width="14" height="14"></i>
+                    `;
+                    container.appendChild(item);
+                    addedCount++;
+                });
+                
+                if (addedCount > 0) {
+                    section.style.display = 'block';
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                } else {
+                    section.style.display = 'none';
+                }
+                
+            } catch (e) {
+                console.error("Failed to load sidebar tools", e);
             }
         }
 
