@@ -121,10 +121,14 @@ class ToolInstaller:
                 shutil.rmtree(install_path)
             
             await mission_logger(f"Cloning repository...")
-            res = await self.shell.execute(f"git clone {url} {install_path}")
+            # Use longer timeout for cloning
+            res = await self.shell.execute(f"git clone {url} {install_path}", timeout=300)
+            
             if res['returncode'] != 0:
                 await mission_logger(f"Clone failed: {res['stderr']}", level="ERROR")
                 return False
+            
+            await mission_logger(f"Clone successful. Analyzing...")
 
             # 3. Analyze Repository
             await mission_logger("Analyzing repository structure...")
@@ -170,7 +174,24 @@ class ToolInstaller:
                 except Exception as e:
                     await mission_logger(f"AI Analysis failed parsing: {e}. Falling back to heuristics.", level="WARNING")
                     # Fallback heuristics
-                    if (install_path / "requirements.txt").exists():
+                    if (install_path / "pyproject.toml").exists():
+                        await mission_logger("Detected pyproject.toml. Attempting install...", level="INFO")
+                        if shutil.which("uv"):
+                            install_cmds = [f"cd {install_path} && uv sync"]
+                            # Try to find the script name from the repo name
+                            # For dnsrecon, the script is dnsrecon.py
+                            script_name = f"{repo_name}.py"
+                            if (install_path / script_name).exists():
+                                executable = f"cd {install_path} && uv run {script_name}"
+                            else:
+                                executable = f"cd {install_path} && uv run {repo_name}"
+                            
+                            help_cmd = f"{executable} --help"
+                        else:
+                            install_cmds = [f"pip install {install_path}"]
+                            executable = repo_name
+                            help_cmd = f"{executable} --help"
+                    elif (install_path / "requirements.txt").exists():
                         install_cmds = [f"pip install -r {install_path}/requirements.txt"]
                         executable = "python3 " + str(install_path / f"{repo_name}.py")
                         help_cmd = f"{executable} --help"

@@ -23,11 +23,14 @@ class ShellTool(BaseTool):
         # Initialize with current process working directory
         self._cwd = os.getcwd()
 
-    async def execute(self, command: str, **kwargs) -> Dict[str, Any]:
+    async def execute(self, command: str, timeout: int = None, **kwargs) -> Dict[str, Any]:
         log_cmd = command
         if kwargs.get('log_mask'):
             log_cmd = command.replace(kwargs['log_mask'], '******')
         logger.info(f"Executing shell command: {log_cmd} in {self._cwd}")
+        
+        # Use provided timeout or default
+        exec_timeout = timeout if timeout is not None else self.TIMEOUT_SECONDS
         
         # Magic string to capture CWD after execution
         cwd_marker = "___CWD_CAPTURE___="
@@ -48,7 +51,7 @@ class ShellTool(BaseTool):
             try:
                 stdout_bytes, stderr_bytes = await asyncio.wait_for(
                     process.communicate(), 
-                    timeout=self.TIMEOUT_SECONDS
+                    timeout=exec_timeout
                 )
             except asyncio.TimeoutError:
                 try:
@@ -56,7 +59,7 @@ class ShellTool(BaseTool):
                 except ProcessLookupError:
                     pass
                 return {
-                    "error": f"Command timed out after {self.TIMEOUT_SECONDS} seconds",
+                    "error": f"Command timed out after {exec_timeout} seconds",
                     "returncode": -1,
                     "cwd": self._cwd
                 }
