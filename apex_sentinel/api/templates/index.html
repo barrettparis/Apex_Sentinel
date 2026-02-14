@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Apex Sentinel</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -249,6 +252,21 @@
 
     </main>
 
-    <script src="/static/js/app.js?v=no_auth_fix"></script>
+    <script>
+        // Emergency Login Removal Script
+        (function() {
+            localStorage.removeItem('apex_token');
+            const observer = new MutationObserver(function(mutations) {
+                const modal = document.getElementById('login-modal');
+                if (modal) {
+                    console.log("Removing rogue login modal");
+                    modal.remove();
+                    document.body.classList.remove('modal-open');
+                }
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        })();
+    </script>
+    <script src="/static/js/app.js?v=force_no_login_v3"></script>
 </body>
 </html>

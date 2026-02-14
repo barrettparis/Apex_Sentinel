@@ -4,7 +4,12 @@ let scanTimerInterval;
 
 // Initialization
 document.addEventListener('DOMContentLoaded', function() {
-    console.log("Apex Sentinel UI Initialized");
+    console.log("Apex Sentinel UI Initialized - NO AUTH MODE");
+    
+    // Clear legacy tokens and modals
+    localStorage.removeItem('apex_token');
+    const modal = document.getElementById('login-modal');
+    if (modal) modal.remove();
     
     // Initial Loads
     loadDashboardStats();
