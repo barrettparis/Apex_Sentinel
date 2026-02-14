@@ -111,12 +111,14 @@ def generate_ai_command(prompt: str, api_key: str) -> str:
     )
 
     # 1. Check for Custom Endpoint
-    if settings.custom_api_url and settings.custom_api_key:
+    if settings.custom_api_url:
         try:
             headers = {
-                "Authorization": f"Bearer {settings.custom_api_key}",
                 "Content-Type": "application/json"
             }
+            if settings.custom_api_key:
+                headers["Authorization"] = f"Bearer {settings.custom_api_key}"
+
             payload = {
                 "model": settings.custom_api_model,
                 "messages": [
@@ -266,12 +268,14 @@ class AutonomousMission:
         )
 
         # 1. Use Custom Endpoint if configured
-        if self.settings.custom_api_url and self.settings.custom_api_key:
+        if self.settings.custom_api_url:
             try:
                 headers = {
-                    "Authorization": f"Bearer {settings.custom_api_key}",
                     "Content-Type": "application/json"
                 }
+                if self.settings.custom_api_key:
+                    headers["Authorization"] = f"Bearer {settings.custom_api_key}"
+
                 payload = {
                     "model": self.settings.custom_api_model,
                     "messages": [
@@ -403,7 +407,7 @@ def create_app(settings):
             'ai': {
                 'claude_configured': bool(settings.claude_api_key),
                 'openrouter_configured': bool(settings.openrouter_api_key),
-                'custom_configured': bool(settings.custom_api_key),
+                'custom_configured': bool(settings.custom_api_url),
                 'claude_model': settings.claude_model,
                 'custom_api_url': settings.custom_api_url,
                 'custom_api_model': settings.custom_api_model,
@@ -450,7 +454,7 @@ def create_app(settings):
         return jsonify({
             'success': True,
             'message': 'AI settings updated',
-            'configured': settings.has_ai_configured
+            'configured': settings.has_ai_configured or bool(settings.custom_api_url)
         })
     
     @app.route('/api/settings/network', methods=['POST'])
@@ -664,14 +668,14 @@ def create_app(settings):
         
         # Intercept AI commands
         if command.strip().startswith('ai '):
-            if not settings.claude_api_key:
+            if not settings.claude_api_key and not settings.custom_api_url:
                 return jsonify({
-                    'error': 'AI API Key not configured. Go to Settings.'
+                    'error': 'AI API Key or Custom URL not configured. Go to Settings.'
                 })
             
             natural_query = command[3:].strip()
             # Generate the real command
-            real_command = generate_ai_command(natural_query, settings.claude_api_key)
+            real_command = generate_ai_command(natural_query, settings.claude_api_key or "")
             ai_generated = real_command
             command = real_command # Swap for execution
 
@@ -799,10 +803,10 @@ def create_app(settings):
         if not target:
             return jsonify({'error': 'Target required'}), 400
         
-        if not settings.has_ai_configured:
+        if not settings.has_ai_configured and not settings.custom_api_url:
             return jsonify({
                 'success': False,
-                'error': 'AI API not configured. Set CLAUDE_API_KEY in settings.',
+                'error': 'AI API not configured. Set CLAUDE_API_KEY or Custom URL in settings.',
                 'tool': 'ai_scanner'
             })
         
@@ -846,7 +850,7 @@ def create_app(settings):
         return jsonify({
             'application': 'Apex Sentinel',
             'version': '1.0.0',
-            'ai_configured': settings.has_ai_configured,
+            'ai_configured': settings.has_ai_configured or bool(settings.custom_api_url),
             'tools_available': list(settings.get_configured_tools().keys()),
         })
 
