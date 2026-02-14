@@ -105,7 +105,7 @@ class PentestOrchestrator:
         plan = self.custom_plan or "Standard Assessment"
         logs = [
             {"type": "log", "level": "INFO", "message": f"Analyzing Mission Objective: {plan}"},
-            {"type": "log", "level": "INFO", "message": "Generating custom attack vectors..."}
+            {"type": "log", "level": "INFO", "message": "Generating custom attack vectors based on plan..."}
         ]
         
         # Simulate AI planning logic based on description

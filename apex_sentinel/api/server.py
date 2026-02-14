@@ -263,7 +263,7 @@ class MissionManager:
         mission_id = str(uuid.uuid4())
         start_time = datetime.now().isoformat()
         
-        # Initialize mission data structure
+        # Initialize mission data structure with custom plan
         self.active_missions[mission_id] = {
             "id": mission_id,
             "target": target,
@@ -345,7 +345,7 @@ class MissionManager:
         for log in mission_data["logs"]:
             yield {"type": "log", **log}
 
-        # Initialize Orchestrator
+        # Initialize Orchestrator with custom plan
         description = mission_data.get("description", "")
         orchestrator = PentestOrchestrator(target, custom_plan=description)
         

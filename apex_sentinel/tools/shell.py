@@ -103,7 +103,7 @@ class ShellTool(BaseTool):
 
     async def stream_execute(self, command: str):
         """Execute command and yield output line by line."""
-        logger.info(f"Streaming: {command}")
+        logger.info(f"Streaming shell command: {command}")
         process = await asyncio.create_subprocess_shell(
             command,
             stdout=asyncio.subprocess.PIPE,
