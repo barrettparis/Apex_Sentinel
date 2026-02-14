@@ -1697,7 +1697,7 @@
             padding: 20px;
             font-family: 'JetBrains Mono', 'Fira Code', monospace;
             height: calc(100vh - 340px);
-            overflow-y: auto;
+            overflow: hidden;
             position: relative;
             display: flex;
             flex-direction: column;
@@ -1731,6 +1731,18 @@
             flex-direction: column;
             gap: 4px;
             flex: 1;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        .terminal-input-line {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            margin-top: 8px;
+            padding-left: 8px;
+            border-top: 1px solid #333;
+            padding-top: 8px;
         }
 
         .log-entry {
@@ -4970,7 +4982,8 @@
                 }
                 
                 stopLiveStats();
-                addLogEntry(new Date().toLocaleTimeString(), "INFO", "system", "Mission stopped by user.");
+                addTerminalLine("System", "Mission stopped by user.", "info");
+                currentMissionId = null;
                 
             } catch (error) {
                 console.error("Stop scan failed:", error);
@@ -5028,9 +5041,10 @@
                     document.getElementById('btn-start').disabled = false;
                     document.getElementById('btn-start').innerText = "Start Scan";
                     document.getElementById('btn-stop').disabled = true;
-                    document.getElementById('manual-cmd-input').disabled = true; 
+                    // document.getElementById('manual-cmd-input').disabled = true; 
                     addTerminalLine("System", "Session closed.", "info");
                     stopLiveStats();
+                    currentMissionId = null;
                     
                     // Refresh reports list
                     loadReports();
@@ -5207,7 +5221,8 @@
 
         function scrollToBottom() {
             if (autoScrollEnabled) {
-                terminalContainer.scrollTop = terminalContainer.scrollHeight;
+                const logs = document.getElementById('logs-content');
+                if (logs) logs.scrollTop = logs.scrollHeight;
             }
         }
 
@@ -5984,63 +5999,70 @@
             // Fallback: check main target input
             if (!target) target = document.getElementById('target-input').value;
 
-            // Close modal
+            // Close modal & switch tab
             closeToolConfig();
-            
-            // Switch to terminal
             switchTab('live-logs');
 
-            // 2. Ensure Mission Exists
-            if (!currentMissionId) {
+            // Helper to start mission
+            const ensureMission = async () => {
                 if (!target) {
                     target = prompt("Target required to initialize session:", "127.0.0.1");
-                    if (!target) return;
+                    if (!target) throw new Error("Target required");
                 }
-                
-                // Update main target input for consistency
                 document.getElementById('target-input').value = target;
-
                 addTerminalLine("System", `Initializing session for ${currentToolConfig.name} against ${target}...`, "info");
                 
-                try {
-                    const response = await fetch('/missions/', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            target: target,
-                            mode: "Tool Execution",
-                            description: `Manual execution of ${currentToolConfig.name}`,
-                            selected_tools: [currentToolConfig.name]
-                        })
-                    });
-                    
-                    if (!response.ok) throw new Error("Server rejected mission start");
-                    
-                    const data = await response.json();
-                    currentMissionId = data.mission_id;
-                    
-                    // Setup UI for active mission
-                    connectWebSocket(currentMissionId);
-                    document.getElementById('manual-cmd-input').disabled = false;
-                    document.getElementById('btn-start').innerText = "Scanning...";
-                    document.getElementById('btn-stop').disabled = false;
-                    startLiveStats();
-                    
-                } catch (e) {
-                    addTerminalLine("System", "Failed to start session: " + e.message, "error");
-                    return;
-                }
-            }
+                const response = await fetch('/missions/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        target: target,
+                        mode: "Tool Execution",
+                        description: `Manual execution of ${currentToolConfig.name}`,
+                        selected_tools: [currentToolConfig.name]
+                    })
+                });
+                
+                if (!response.ok) throw new Error("Server rejected mission start");
+                
+                const data = await response.json();
+                currentMissionId = data.mission_id;
+                
+                connectWebSocket(currentMissionId);
+                document.getElementById('manual-cmd-input').disabled = false;
+                document.getElementById('btn-start').innerText = "Scanning...";
+                document.getElementById('btn-stop').disabled = false;
+                startLiveStats();
+            };
 
-            // 3. Execute Command
-            addTerminalLine("USER", "root@apex:~# " + cmd, "user-cmd");
-            
             try {
-                const response = await fetch(`/missions/${currentMissionId}/command`, {
+                // Ensure mission exists
+                if (!currentMissionId) {
+                    await ensureMission();
+                }
+
+                // Optimistic UI update
+                addTerminalLine("USER", "root@apex:~# " + cmd, "user-cmd");
+                
+                // Try executing
+                let response = await fetch(`/missions/${currentMissionId}/command`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ command: cmd })
                 });
+
+                // If 404 (Mission not found/expired), retry once with new session
+                if (response.status === 404) {
+                    addTerminalLine("System", "Session expired. Starting new session...", "warning");
+                    currentMissionId = null;
+                    await ensureMission();
+                    // Retry command
+                    response = await fetch(`/missions/${currentMissionId}/command`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ command: cmd })
+                    });
+                }
                 
                 if (!response.ok) {
                     addTerminalLine("System", "Failed to send command.", "error");
@@ -6050,8 +6072,8 @@
                          addTerminalLine("TERM", data.output, "output");
                     }
                 }
-            } catch (err) {
-                addTerminalLine("System", "Connection error.", "error");
+            } catch (e) {
+                addTerminalLine("System", "Error: " + e.message, "error");
             }
         }
 
