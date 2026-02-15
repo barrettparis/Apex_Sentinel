@@ -11,7 +11,7 @@ class HttpxTool(BaseTool):
     description = "Web probe and technology fingerprinting"
 
     def validate_input(self, **kwargs) -> bool:
-        return "targets" in kwargs
+        return "targets" in kwargs and isinstance(kwargs["targets"], list) and len(kwargs["targets"]) > 0
 
     def get_input_schema(self) -> Dict[str, Any]:
         """Return JSON schema for HTTPX tool inputs."""
@@ -20,11 +20,16 @@ class HttpxTool(BaseTool):
             "properties": {
                 "targets": {
                     "type": "array",
-                    "items": {"type": "string"},
-                    "description": "List of URLs or domains to probe"
+                    "items": {
+                        "type": "string",
+                        "pattern": "^(https?://)?(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}(?:/[\\w\\-\\._~:/?#\\[\\]@!\\$&'\\(\\)\\*\\+,;=.]+)?$|^(https?://)?(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]{1,5})?(?:/[\\w\\-\\._~:/?#\\[\\]@!\\$&'\\(\\)\\*\\+,;=.]+)?$"
+                    },
+                    "description": "List of URLs or domains to probe",
+                    "minItems": 1
                 }
             },
-            "required": ["targets"]
+            "required": ["targets"],
+            "additionalProperties": False
         }
 
     async def execute(self, targets: List[str], **kwargs) -> List[str]:

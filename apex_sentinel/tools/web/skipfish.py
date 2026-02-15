@@ -13,6 +13,21 @@ class SkipfishTool(BaseTool):
     name = "skipfish"
     description = "Active web application security reconnaissance tool. Generates an interactive sitemap and checks for vulnerabilities."
 
+    def get_input_schema(self) -> Dict[str, Any]:
+        """Return JSON schema for Skipfish tool inputs."""
+        return {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "description": "Target URL to scan (must start with http:// or https://)",
+                    "pattern": "^https?://(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}(?:/[\\w\\-\\._~:/?#\\[\\]@!\\$&'\\(\\)\\*\\+,;=.]+)?$|^https?://(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]{1,5})?(?:/[\\w\\-\\._~:/?#\\[\\]@!\\$&'\\(\\)\\*\\+,;=.]+)?$"
+                }
+            },
+            "required": ["target"],
+            "additionalProperties": False
+        }
+
     async def execute(self, target: str, **kwargs) -> Dict[str, Any]:
         if not shutil.which("skipfish"):
             return {"error": "skipfish executable not found in PATH"}

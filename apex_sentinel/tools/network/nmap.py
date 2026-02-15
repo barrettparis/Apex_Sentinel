@@ -42,12 +42,14 @@ class NmapTool(BaseTool):
             "properties": {
                 "target": {
                     "type": "string",
-                    "description": "IP address or domain name to scan"
+                    "description": "IP address or domain name to scan",
+                    "pattern": "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$|^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}$|localhost$"
                 },
                 "ports": {
                     "type": "string",
-                    "description": "Port range to scan (e.g., '1-1000', '80,443')",
-                    "default": "1-1000"
+                    "description": "Port range to scan (e.g., '1-1000', '80,443', '22,80,443')",
+                    "default": "1-1000",
+                    "pattern": "^([0-9]{1,5}(-[0-9]{1,5})?)(,[0-9]{1,5}(-[0-9]{1,5})?)*$"
                 },
                 "scan_type": {
                     "type": "string",
@@ -56,7 +58,8 @@ class NmapTool(BaseTool):
                     "default": "syn"
                 }
             },
-            "required": ["target"]
+            "required": ["target"],
+            "additionalProperties": False
         }
 
     @retry_with_backoff(retries=2, backoff_in_seconds=2.0, exceptions=(TimeoutError, RuntimeError))

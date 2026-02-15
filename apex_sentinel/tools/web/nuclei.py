@@ -37,15 +37,18 @@ class NucleiTool(BaseTool):
             "properties": {
                 "target": {
                     "type": "string",
-                    "description": "URL or domain to scan for vulnerabilities"
+                    "description": "URL or domain to scan for vulnerabilities",
+                    "pattern": "^(https?://)?(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}(?:/[\\w\\-\\._~:/?#\\[\\]@!\\$&'\\(\\)\\*\\+,;=.]+)?$|^(https?://)?(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]{1,5})?(?:/[\\w\\-\\._~:/?#\\[\\]@!\\$&'\\(\\)\\*\\+,;=.]+)?$"
                 },
                 "templates": {
                     "type": "string",
-                    "description": "Nuclei templates to use (e.g., 'cves', 'misconfigurations')",
-                    "default": "cves"
+                    "description": "Nuclei templates to use (e.g., 'cves', 'misconfigurations', 'technologies')",
+                    "default": "cves",
+                    "pattern": "^[a-zA-Z0-9_,\\-\\./]+$"
                 }
             },
-            "required": ["target"]
+            "required": ["target"],
+            "additionalProperties": False
         }
 
     @retry_with_backoff(retries=2, backoff_in_seconds=5.0, exceptions=(TimeoutError, RuntimeError))

@@ -32,16 +32,20 @@ class ShellTool(BaseTool):
             "properties": {
                 "command": {
                     "type": "string",
-                    "description": "Shell command to execute"
+                    "description": "Shell command to execute",
+                    "pattern": "^[^\\n\\r]+$",
+                    "minLength": 1
                 },
                 "timeout": {
                     "type": "integer",
                     "description": "Timeout in seconds for command execution",
                     "minimum": 1,
-                    "maximum": 300
+                    "maximum": 300,
+                    "default": 60
                 }
             },
-            "required": ["command"]
+            "required": ["command"],
+            "additionalProperties": False
         }
 
     def _get_env(self) -> Dict[str, str]:
