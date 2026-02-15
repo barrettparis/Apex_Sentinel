@@ -9,6 +9,9 @@ from pydantic import ConfigDict
 from pathlib import Path
 from typing import Optional, List, Dict
 
+# Determine the project root (assuming config.py is in apex_sentinel/core/)
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
 
 class Settings(BaseSettings):
     """
@@ -131,7 +134,7 @@ class Settings(BaseSettings):
     # =========================================================================
     
     model_config = ConfigDict(
-        env_file=".env",
+        env_file=str(PROJECT_ROOT / ".env"),  # Use absolute path to project root .env
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
