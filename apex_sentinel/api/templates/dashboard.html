@@ -630,8 +630,7 @@
         .sidebar.collapsed .sidebar-footer {
             padding: 12px 5px;
             justify-content: center;
-            flex-direction: column;
-            gap: 5px;
+            flex-direction: gap: 5px;
         }
 
         .sidebar.collapsed .tool-count {
@@ -2289,7 +2288,7 @@
         .ai .msg-bubble {
             background-color: rgba(255, 255, 255, 0.05);
             border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 4px 16px 16px 16px;
+            border-radius: 4px 16px 16px 4px;
             color: #e5e7eb;
             line-height: 1.7;
         }
@@ -4254,6 +4253,10 @@
                     <label class="form-label">Model Name (Optional)</label>
                     <input type="text" class="form-input" id="ai-model-name" placeholder="e.g., anthropic/claude-3-opus">
                 </div>
+                <div class="form-group">
+                    <label class="form-label">Ollama Model</label>
+                    <input type="text" class="form-input" id="ollama-model-name" placeholder="e.g., llama3">
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn-cancel" onclick="toggleSettingsModal()">Cancel</button>
@@ -4746,6 +4749,7 @@
                         document.getElementById('ai-provider-select').value = data.ai_provider || 'openrouter';
                         document.getElementById('ai-api-key').value = data.api_key || '';
                         document.getElementById('ai-model-name').value = data.model_name || '';
+                        document.getElementById('ollama-model-name').value = data.ollama_model || 'llama3';
                     }
                 } catch(e) { 
                     console.error("Failed to load settings:", e); 
@@ -4760,13 +4764,16 @@
         function handleProviderChange() {
             const provider = document.getElementById('ai-provider-select').value;
             const apiKeyInput = document.getElementById('ai-api-key');
+            const ollamaModelInput = document.getElementById('ollama-model-name');
             
             if (provider === 'ollama') {
                 apiKeyInput.disabled = true;
                 apiKeyInput.placeholder = "Not required for Ollama";
+                ollamaModelInput.disabled = false;
             } else {
                 apiKeyInput.disabled = false;
                 apiKeyInput.placeholder = "sk-...";
+                ollamaModelInput.disabled = true;
             }
         }
 
@@ -4774,6 +4781,7 @@
             const provider = document.getElementById('ai-provider-select').value;
             const apiKey = document.getElementById('ai-api-key').value;
             const model = document.getElementById('ai-model-name').value;
+            const ollamaModel = document.getElementById('ollama-model-name').value;
 
             const btn = document.querySelector('.btn-save');
             const originalText = btn.innerText;
@@ -4789,7 +4797,8 @@
                     body: JSON.stringify({
                         ai_provider: provider,
                         api_key: apiKey,
-                        model_name: model
+                        model_name: model,
+                        ollama_model: ollamaModel
                     })
                 });
                 
