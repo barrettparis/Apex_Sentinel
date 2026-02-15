@@ -212,18 +212,53 @@ async function loadDashboardStats() {
         if (!response.ok) return;
         const data = await response.json();
         
-        // Update Stats
+        // Update AI Status
         const aiStatus = document.getElementById('ai-status');
-        if (aiStatus) aiStatus.innerText = '✅'; 
+        if (aiStatus) {
+            if (data.ai && data.ai.provider) {
+                // Provider is set - show it with checkmark
+                let statusText = data.ai.provider + ' ✅';
+                // Special case: Ollama selected but not reachable
+                if (data.ai.provider === 'ollama' && data.ai.ollama_reachable === false) {
+                    statusText = 'Ollama ❌ (offline)';
+                }
+                aiStatus.innerText = statusText;
+                aiStatus.className = 'text-2xl font-bold mt-2';
+                if (data.ai.provider === 'ollama' && data.ai.ollama_reachable) {
+                    aiStatus.classList.add('text-green-500');
+                } else if (data.ai.provider && (!data.ai.ollama_reachable || data.ai.ollama_reachable === null)) {
+                    aiStatus.classList.add('text-blue-500');
+                } else {
+                    aiStatus.classList.add('text-yellow-500');
+                }
+            } else if (data.ai && data.ai.configured) {
+                // API keys configured but no provider selected (will auto-detect)
+                aiStatus.innerText = 'Auto-detect ✅';
+                aiStatus.className = 'text-2xl font-bold mt-2 text-yellow-500';
+            } else {
+                // Not configured
+                aiStatus.innerText = 'Not configured ❌';
+                aiStatus.className = 'text-2xl font-bold mt-2 text-red-500';
+            }
+        }
         
+        // Update Nmap Status (keep existing logic)
         const nmapStatus = document.getElementById('nmap-status');
-        if (nmapStatus) nmapStatus.innerText = '✅';
+        if (nmapStatus) {
+            // You could enhance this by checking if nmap is actually available
+            nmapStatus.innerText = '✅';
+            nmapStatus.className = 'text-2xl font-bold mt-2 text-green-500';
+        }
 
-        // Update Tools Count
+        // Update Tools Count (scans count)
         const toolsCount = document.getElementById('tools-count');
-        if (toolsCount && data.stats) toolsCount.innerText = data.stats.total_scans; 
+        if (toolsCount && data.stats) {
+            toolsCount.innerText = data.stats.total_scans;
+        }
         
-    } catch (e) { console.error(e); }
+    } catch (e) { 
+        console.error('Failed to load dashboard stats:', e); 
+    }
 }
 
 async function updateSystemResources() {

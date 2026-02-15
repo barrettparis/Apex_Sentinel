@@ -815,6 +815,19 @@ def create_app(settings):
         # Sort by timestamp desc and take top 5
         recent_activity = sorted(activity, key=lambda x: x['timestamp'], reverse=True)[:5]
 
+        # Determine AI provider status
+        ai_provider = settings.ai_provider
+        ai_configured = settings.has_ai_configured or bool(settings.custom_api_url)
+        
+        # Check if Ollama is reachable if that's the selected provider
+        ollama_reachable = None
+        if ai_provider == "ollama":
+            try:
+                resp = requests.get(settings.ollama_base_url + "/api/tags", timeout=1)
+                ollama_reachable = resp.status_code == 200
+            except:
+                ollama_reachable = False
+
         return jsonify({
             'stats': {
                 'total_scans': len(SCAN_HISTORY),
@@ -822,7 +835,13 @@ def create_app(settings):
                 'high_severity': severity_counts['HIGH'],
                 'reports_generated': len(REPORTS)
             },
-            'recent_activity': recent_activity
+            'recent_activity': recent_activity,
+            'ai': {
+                'provider': ai_provider,
+                'configured': ai_configured,
+                'ollama_reachable': ollama_reachable,
+                'ollama_base_url': settings.ollama_base_url if ai_provider == "ollama" else None
+            }
         })
 
     # ====================================================================
