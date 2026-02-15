@@ -372,54 +372,41 @@ async function loadAISettings() {
         const providerSelect = document.getElementById('ai-provider');
         if (providerSelect) {
             providerSelect.value = ai.provider || '';
-            // Toggle visibility of provider-specific fields
             toggleProviderFields(ai.provider);
         }
         
         // Set values (never pre-fill API keys for security)
-        const claudeKeyField = document.getElementById('claude-key');
-        if (claudeKeyField) claudeKeyField.value = '';
-        
-        const openrouterKeyField = document.getElementById('openrouter-key');
-        if (openrouterKeyField) openrouterKeyField.value = '';
-        
-        const customUrlField = document.getElementById('custom-url');
-        if (customUrlField) customUrlField.value = ai.custom_api_url || '';
-        
-        const customKeyField = document.getElementById('custom-key');
-        if (customKeyField) customKeyField.value = '';
-        
-        const customModelField = document.getElementById('custom-model');
-        if (customModelField) customModelField.value = ai.custom_api_model || 'gpt-4-turbo';
-        
-        const ollamaModelField = document.getElementById('ollama-model');
-        if (ollamaModelField) ollamaModelField.value = ai.ollama_model || 'llama3';
-        
-        const openrouterModelField = document.getElementById('openrouter-model');
-        if (openrouterModelField) openrouterModelField.value = ai.openrouter_model || 'openrouter/claude-3-5-sonnet';
+        document.getElementById('claude-key').value = '';
+        document.getElementById('openrouter-key').value = '';
+        document.getElementById('custom-key').value = '';
+        document.getElementById('custom-url').value = ai.custom_api_url || '';
+        document.getElementById('custom-model').value = ai.custom_api_model || 'gpt-4-turbo';
+        document.getElementById('ollama-model').value = ai.ollama_model || 'llama3';
+        document.getElementById('openrouter-model').value = ai.openrouter_model || 'openrouter/claude-3-5-sonnet';
         
         // Show detection status
         const detectionStatus = document.getElementById('detection-status');
         if (detectionStatus) {
-            if (ai.provider === 'ollama') {
-                detectionStatus.innerHTML = '<span class="text-green-500">✓ Ollama auto-detected on ' + ai.ollama_base_url + '</span>';
-            } else if (ai.provider) {
-                detectionStatus.innerHTML = '<span class="text-blue-500">Using provider: ' + ai.provider + '</span>';
+            if (ai.provider) {
+                if (ai.provider === 'ollama') {
+                    detectionStatus.innerHTML = '<span class="text-green-500">✓ Ollama auto-detected on ' + ai.ollama_base_url + '</span>';
+                } else {
+                    detectionStatus.innerHTML = '<span class="text-blue-500">Using provider: ' + ai.provider + '</span>';
+                }
             } else {
-                // Check if Ollama is reachable if no provider set
+                // Try to detect Ollama immediately
                 try {
                     const ollamaResp = await fetch('http://localhost:11434/api/tags', { 
                         method: 'GET',
-                        headers: { 'Content-Type': 'application/json' },
                         signal: AbortSignal.timeout(2000)
                     });
                     if (ollamaResp.ok) {
-                        detectionStatus.innerHTML = '<span class="text-green-500">✓ Ollama detected locally. Select "Ollama" to enable.</span>';
+                        detectionStatus.innerHTML = '<span class="text-green-500">✓ Ollama detected locally. Select "Ollama" to enable auto-detection.</span>';
                     } else {
-                        detectionStatus.innerHTML = '<span class="text-yellow-500">No provider configured or detected.</span>';
+                        detectionStatus.innerHTML = '<span class="text-yellow-500">No provider configured. Select one above.</span>';
                     }
                 } catch (e) {
-                    detectionStatus.innerHTML = '<span class="text-yellow-500">No provider configured or detected.</span>';
+                    detectionStatus.innerHTML = '<span class="text-yellow-500">No provider configured. Select one above.</span>';
                 }
             }
         }
@@ -477,7 +464,7 @@ async function saveAISettings() {
         const data = await response.json();
         if (data.success) {
             alert("Settings saved!");
-            loadAISettings(); // Refresh to show detection status
+            loadDashboardStats(); // Refresh dashboard status immediately
         } else {
             alert("Error: " + (data.error || "Unknown error"));
         }
