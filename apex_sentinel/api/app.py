@@ -99,74 +99,204 @@ def load_data():
         print(f"Error loading data: {e}")
 
 
-def generate_ai_command(prompt: str, api_key: str) -> str:
-    """Convert natural language to shell command using Claude or Custom API."""
-    from apex_sentinel.core.config import settings
+def generate_with_ollama(prompt: str, system_prompt: str, settings) -> str:
+    """Generate command using local Ollama."""
+    try:
+        payload = {
+            "model": settings.ollama_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt}
+            ],
+            "stream": False
+        }
+        resp = requests.post(
+            settings.ollama_base_url + "/api/chat",
+            json=payload,
+            timeout=30
+        )
+        if resp.status_code == 200:
+            content = resp.json()["message"]["content"].strip()
+            # Clean markdown if present
+            if "```" in content:
+                content = content.split("```")[1].strip()
+                if content.startswith("bash"): content = content[4:].strip()
+                if content.startswith("sh"): content = content[2:].strip()
+            return content
+        return f"echo 'Ollama Error: {resp.text}'"
+    except Exception as e:
+        return f"echo 'Ollama Connection Failed: {str(e)}'"
 
-    system_prompt = (
-        "You are an expert Linux security engineer. "
-        "Convert the user's natural language request into a single, executable bash command. "
-        "Output ONLY the raw command string. Do not use markdown, backticks, or explanations. "
-        "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
-    )
-
-    # 1. Check for Custom Endpoint
-    if settings.custom_api_url:
-        try:
-            headers = {
-                "Content-Type": "application/json"
-            }
-            if settings.custom_api_key:
-                headers["Authorization"] = f"Bearer {settings.custom_api_key}"
-
-            payload = {
-                "model": settings.custom_api_model,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": prompt}
-                ]
-            }
-            response = requests.post(settings.custom_api_url, headers=headers, json=payload, timeout=10)
-            if response.status_code == 200:
-                content = response.json()['choices'][0]['message']['content'].strip()
-                # Clean markdown if present
-                if "```" in content:
-                    content = content.split("```")[1].strip()
-                    if content.startswith("bash"): content = content[4:].strip()
-                    if content.startswith("sh"): content = content[2:].strip()
-                return content
-        except Exception as e:
-            print(f"Custom API failed: {e}")
-            # Fallback to Anthropic if configured
-
-    # 2. Fallback to Anthropic
+def generate_with_claude(prompt: str, system_prompt: str, api_key: str, model: str) -> str:
+    """Generate command using Claude API."""
     try:
         headers = {
             "x-api-key": api_key,
             "anthropic-version": "2023-06-01",
             "content-type": "application/json"
         }
-        
         payload = {
-            "model": "claude-3-haiku-20240307",
+            "model": model,
             "max_tokens": 200,
             "system": system_prompt,
             "messages": [{"role": "user", "content": prompt}]
         }
-        
         response = requests.post(
             "https://api.anthropic.com/v1/messages", 
             headers=headers, 
             json=payload,
             timeout=10
         )
-        
         if response.status_code != 200:
             return f"echo 'AI Error: {response.text}'"
-            
         return response.json()['content'][0]['text'].strip()
     except Exception as e:
         return f"echo 'AI Connection Failed: {str(e)}'"
+
+def generate_with_openrouter(prompt: str, system_prompt: str, api_key: str, model: str) -> str:
+    """Generate command using OpenRouter."""
+    try:
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt}
+            ],
+            "max_tokens": 200
+        }
+        response = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=10
+        )
+        if response.status_code != 200:
+            return f"echo 'OpenRouter Error: {response.text}'"
+        content = response.json()['choices'][0]['message']['content'].strip()
+        if "```" in content:
+            content = content.split("```")[1].strip()
+            if content.startswith("bash"): content = content[4:].strip()
+            if content.startswith("sh"): content = content[2:].strip()
+        return content
+    except Exception as e:
+        return f"echo 'OpenRouter Connection Failed: {str(e)}'"
+
+def generate_with_custom(prompt: str, system_prompt: str, settings) -> str:
+    """Generate command using custom API endpoint."""
+    try:
+        headers = {"Content-Type": "application/json"}
+        if settings.custom_api_key:
+            headers["Authorization"] = f"Bearer {settings.custom_api_key}"
+        
+        payload = {
+            "model": settings.custom_api_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt}
+            ]
+        }
+        response = requests.post(
+            settings.custom_api_url,
+            headers=headers,
+            json=payload,
+            timeout=settings.custom_api_timeout
+        )
+        if response.status_code != 200:
+            return f"echo 'Custom API Error: {response.text}'"
+        content = response.json()['choices'][0]['message']['content'].strip()
+        if "```" in content:
+            content = content.split("```")[1].strip()
+            if content.startswith("bash"): content = content[4:].strip()
+            if content.startswith("sh"): content = content[2:].strip()
+        return content
+    except Exception as e:
+        return f"echo 'Custom API Connection Failed: {str(e)}'"
+
+def generate_with_gemini(prompt: str, system_prompt: str, api_key: str) -> str:
+    """Generate command using Gemini API."""
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={api_key}"
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": system_prompt},
+                    {"text": prompt}
+                ]
+            }],
+            "generationConfig": {
+                "maxOutputTokens": 200
+            }
+        }
+        response = requests.post(url, json=payload, timeout=10)
+        if response.status_code != 200:
+            return f"echo 'Gemini Error: {response.text}'"
+        candidates = response.json().get("candidates", [])
+        if candidates:
+            content = candidates[0]["content"]["parts"][0]["text"].strip()
+            if "```" in content:
+                content = content.split("```")[1].strip()
+                if content.startswith("bash"): content = content[4:].strip()
+                if content.startswith("sh"): content = content[2:].strip()
+            return content
+        return "echo 'Gemini: No response generated'"
+    except Exception as e:
+        return f"echo 'Gemini Connection Failed: {str(e)}'"
+
+def generate_ai_command(prompt: str, api_key: str = None) -> str:
+    """Convert natural language to shell command using configured AI provider."""
+    from apex_sentinel.core.config import settings
+    
+    system_prompt = (
+        "You are an expert Linux security engineer. "
+        "Convert the user's natural language request into a single, executable bash command. "
+        "Output ONLY the raw command string. Do not use markdown, backticks, or explanations. "
+        "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
+    )
+    
+    # Determine provider (check setting, fallback to detection)
+    provider = settings.ai_provider
+    if not provider:
+        # For sync context, we'll do a quick sync check for Ollama
+        try:
+            resp = requests.get(
+                settings.ollama_base_url + "/api/tags", 
+                timeout=1
+            )
+            if resp.status_code == 200 and resp.json().get("models"):
+                provider = "ollama"
+        except:
+            pass
+    
+    if not provider:
+        # Fallback priority
+        if settings.claude_api_key:
+            provider = "claude"
+        elif settings.openrouter_api_key:
+            provider = "openrouter"
+        elif settings.custom_api_url and settings.custom_api_key:
+            provider = "custom"
+        elif settings.gemini_api_key:
+            provider = "gemini"
+        else:
+            return "echo 'Error: No AI provider configured. Please set up an API key or enable Ollama.'"
+    
+    # Route to appropriate provider
+    if provider == "ollama":
+        return generate_with_ollama(prompt, system_prompt, settings)
+    elif provider == "claude":
+        return generate_with_claude(prompt, system_prompt, settings.claude_api_key, settings.claude_model)
+    elif provider == "openrouter":
+        return generate_with_openrouter(prompt, system_prompt, settings.openrouter_api_key, settings.openrouter_model)
+    elif provider == "custom":
+        return generate_with_custom(prompt, system_prompt, settings)
+    elif provider == "gemini":
+        return generate_with_gemini(prompt, system_prompt, settings.gemini_api_key)
+    else:
+        return f"echo 'Error: Unknown AI provider: {provider}'"
 
 def parse_nmap_output(target, output, timestamp):
     """Helper to extract vulns from nmap output."""
@@ -267,70 +397,203 @@ class AutonomousMission:
             "Do not include explanations. Do not include markdown formatting."
         )
 
-        # 1. Use Custom Endpoint if configured
-        if self.settings.custom_api_url:
+        # Determine provider
+        provider = self.settings.ai_provider
+        if not provider:
+            # Quick sync check for Ollama
             try:
-                headers = {
-                    "Content-Type": "application/json"
-                }
-                if self.settings.custom_api_key:
-                    headers["Authorization"] = f"Bearer {settings.custom_api_key}"
+                resp = requests.get(
+                    self.settings.ollama_base_url + "/api/tags", 
+                    timeout=1
+                )
+                if resp.status_code == 200 and resp.json().get("models"):
+                    provider = "ollama"
+            except:
+                pass
+        
+        if not provider:
+            if self.settings.claude_api_key:
+                provider = "claude"
+            elif self.settings.openrouter_api_key:
+                provider = "openrouter"
+            elif self.settings.custom_api_url and self.settings.custom_api_key:
+                provider = "custom"
+            elif self.settings.gemini_api_key:
+                provider = "gemini"
+            else:
+                return []
 
-                payload = {
-                    "model": self.settings.custom_api_model,
-                    "messages": [
-                        {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
-                        {"role": "user", "content": prompt}
-                    ]
-                }
-                response = requests.post(self.settings.custom_api_url, headers=headers, json=payload, timeout=20)
-                if response.status_code == 200:
-                    content = response.json()['choices'][0]['message']['content'].strip()
-                    # Attempt to extract JSON list if wrapped in text
-                    start = content.find('[')
-                    end = content.rfind(']') + 1
-                    if start != -1 and end != -1:
-                        return json.loads(content[start:end])
-            except Exception as e:
-                print(f"Custom API Analysis failed: {e}")
-                # Fall through to Anthropic
+        # Route to appropriate provider
+        try:
+            if provider == "ollama":
+                return self._analyze_with_ollama(prompt)
+            elif provider == "claude":
+                return self._analyze_with_claude(prompt)
+            elif provider == "openrouter":
+                return self._analyze_with_openrouter(prompt)
+            elif provider == "custom":
+                return self._analyze_with_custom(prompt)
+            elif provider == "gemini":
+                return self._analyze_with_gemini(prompt)
+            else:
+                print(f"Unknown AI provider: {provider}")
+                return []
+        except Exception as e:
+            print(f"AI Analysis failed with {provider}: {e}")
+            return []
 
+    def _analyze_with_ollama(self, prompt: str) -> List[str]:
+        """Use Ollama for analysis."""
+        try:
+            payload = {
+                "model": self.settings.ollama_model,
+                "messages": [
+                    {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
+                    {"role": "user", "content": prompt}
+                ],
+                "stream": False
+            }
+            resp = requests.post(
+                self.settings.ollama_base_url + "/api/chat",
+                json=payload,
+                timeout=30
+            )
+            if resp.status_code == 200:
+                content = resp.json()["message"]["content"].strip()
+                return self._extract_json_list(content)
+            return []
+        except Exception as e:
+            print(f"Ollama analysis failed: {e}")
+            return []
+
+    def _analyze_with_claude(self, prompt: str) -> List[str]:
+        """Use Claude for analysis."""
         if not self.settings.claude_api_key:
             return []
-        
         try:
-            # We use a direct request here instead of generate_ai_command because the system prompt differs
             headers = {
                 "x-api-key": self.settings.claude_api_key,
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json"
             }
-            
             payload = {
-                "model": "claude-3-haiku-20240307",
+                "model": self.settings.claude_model,
                 "max_tokens": 500,
                 "system": "You are a security automation engine. Output valid JSON only.",
                 "messages": [{"role": "user", "content": prompt}]
             }
-            
             response = requests.post(
                 "https://api.anthropic.com/v1/messages", 
                 headers=headers, 
                 json=payload,
                 timeout=20
             )
-            
             if response.status_code == 200:
                 content = response.json()['content'][0]['text'].strip()
-                # Attempt to extract JSON list if wrapped in text
-                start = content.find('[')
-                end = content.rfind(']') + 1
-                if start != -1 and end != -1:
-                    return json.loads(content[start:end])
+                return self._extract_json_list(content)
             return []
         except Exception as e:
-            print(f"AI Analysis failed: {e}")
+            print(f"Claude analysis failed: {e}")
             return []
+
+    def _analyze_with_openrouter(self, prompt: str) -> List[str]:
+        """Use OpenRouter for analysis."""
+        if not self.settings.openrouter_api_key:
+            return []
+        try:
+            headers = {
+                "Authorization": f"Bearer {self.settings.openrouter_api_key}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": self.settings.openrouter_model,
+                "messages": [
+                    {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
+                    {"role": "user", "content": prompt}
+                ],
+                "max_tokens": 500
+            }
+            response = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers=headers,
+                json=payload,
+                timeout=20
+            )
+            if response.status_code == 200:
+                content = response.json()['choices'][0]['message']['content'].strip()
+                return self._extract_json_list(content)
+            return []
+        except Exception as e:
+            print(f"OpenRouter analysis failed: {e}")
+            return []
+
+    def _analyze_with_custom(self, prompt: str) -> List[str]:
+        """Use custom API for analysis."""
+        if not self.settings.custom_api_url or not self.settings.custom_api_key:
+            return []
+        try:
+            headers = {"Content-Type": "application/json"}
+            if self.settings.custom_api_key:
+                headers["Authorization"] = f"Bearer {self.settings.custom_api_key}"
+            payload = {
+                "model": self.settings.custom_api_model,
+                "messages": [
+                    {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
+                    {"role": "user", "content": prompt}
+                ]
+            }
+            response = requests.post(
+                self.settings.custom_api_url,
+                headers=headers,
+                json=payload,
+                timeout=self.settings.custom_api_timeout
+            )
+            if response.status_code == 200:
+                content = response.json()['choices'][0]['message']['content'].strip()
+                return self._extract_json_list(content)
+            return []
+        except Exception as e:
+            print(f"Custom API analysis failed: {e}")
+            return []
+
+    def _analyze_with_gemini(self, prompt: str) -> List[str]:
+        """Use Gemini for analysis."""
+        if not self.settings.gemini_api_key:
+            return []
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={self.settings.gemini_api_key}"
+            payload = {
+                "contents": [{
+                    "parts": [
+                        {"text": "You are a security automation engine. Output valid JSON only."},
+                        {"text": prompt}
+                    ]
+                }],
+                "generationConfig": {
+                    "maxOutputTokens": 500
+                }
+            }
+            response = requests.post(url, json=payload, timeout=20)
+            if response.status_code == 200:
+                candidates = response.json().get("candidates", [])
+                if candidates:
+                    content = candidates[0]["content"]["parts"][0]["text"].strip()
+                    return self._extract_json_list(content)
+            return []
+        except Exception as e:
+            print(f"Gemini analysis failed: {e}")
+            return []
+
+    def _extract_json_list(self, content: str) -> List[str]:
+        """Extract JSON list from AI response."""
+        start = content.find('[')
+        end = content.rfind(']') + 1
+        if start != -1 and end != -1:
+            try:
+                return json.loads(content[start:end])
+            except:
+                pass
+        return []
 
     async def _phase_execute(self, commands):
         """Execute the AI-suggested commands."""
@@ -405,12 +668,17 @@ def create_app(settings):
         """Get all current settings (excluding sensitive data)."""
         return jsonify({
             'ai': {
+                'provider': settings.ai_provider,
                 'claude_configured': bool(settings.claude_api_key),
-                'openrouter_configured': bool(settings.openrouter_api_key),
-                'custom_configured': bool(settings.custom_api_url),
                 'claude_model': settings.claude_model,
+                'openrouter_configured': bool(settings.openrouter_api_key),
+                'openrouter_model': settings.openrouter_model,
+                'custom_configured': bool(settings.custom_api_url and settings.custom_api_key),
                 'custom_api_url': settings.custom_api_url,
                 'custom_api_model': settings.custom_api_model,
+                'ollama_configured': settings.ollama_enabled,
+                'ollama_model': settings.ollama_model,
+                'ollama_base_url': settings.ollama_base_url,
             },
             'network': {
                 'tor_enabled': settings.tor_enabled,
@@ -429,6 +697,10 @@ def create_app(settings):
     def update_ai_settings():
         """Update AI API configuration."""
         data = request.get_json()
+        
+        if 'provider' in data:
+            settings.ai_provider = data['provider']
+            update_env('AI_PROVIDER', data['provider'])
         
         if 'claude_api_key' in data:
             settings.claude_api_key = data['claude_api_key']
@@ -451,10 +723,19 @@ def create_app(settings):
             settings.custom_api_model = data['custom_api_model']
             update_env('CUSTOM_API_MODEL', data['custom_api_model'])
         
+        if 'ollama_model' in data:
+            settings.ollama_model = data['ollama_model']
+            update_env('OLLAMA_MODEL', data['ollama_model'])
+        
+        if 'openrouter_model' in data:
+            settings.openrouter_model = data['openrouter_model']
+            update_env('OPENROUTER_MODEL', data['openrouter_model'])
+        
         return jsonify({
             'success': True,
             'message': 'AI settings updated',
-            'configured': settings.has_ai_configured or bool(settings.custom_api_url)
+            'configured': settings.has_ai_configured or bool(settings.custom_api_url),
+            'provider': settings.ai_provider
         })
     
     @app.route('/api/settings/network', methods=['POST'])
@@ -668,7 +949,7 @@ def create_app(settings):
         
         # Intercept AI commands
         if command.strip().startswith('ai '):
-            if not settings.claude_api_key and not settings.custom_api_url:
+            if not settings.has_ai_configured and not settings.custom_api_url:
                 return jsonify({
                     'error': 'AI API Key or Custom URL not configured. Go to Settings.'
                 })

@@ -65,6 +65,7 @@ function switchTab(tabId) {
     if (tabId === 'scan-results') loadScanHistory();
     if (tabId === 'vulnerabilities') loadVulnerabilities();
     if (tabId === 'reports') loadReports();
+    if (tabId === 'settings') loadAISettings();
 }
 
 // Mission Control
@@ -325,22 +326,116 @@ async function loadReports() {
 }
 
 // Settings
+async function loadAISettings() {
+    try {
+        const response = await fetch('/api/settings');
+        if (!response.ok) return;
+        const data = await response.json();
+        const ai = data.ai;
+        
+        // Set provider dropdown
+        const providerSelect = document.getElementById('ai-provider');
+        if (providerSelect) {
+            providerSelect.value = ai.provider || '';
+            // Toggle visibility of provider-specific fields
+            toggleProviderFields(ai.provider);
+        }
+        
+        // Set values (never pre-fill API keys for security)
+        const claudeKeyField = document.getElementById('claude-key');
+        if (claudeKeyField) claudeKeyField.value = '';
+        
+        const openrouterKeyField = document.getElementById('openrouter-key');
+        if (openrouterKeyField) openrouterKeyField.value = '';
+        
+        const customUrlField = document.getElementById('custom-url');
+        if (customUrlField) customUrlField.value = ai.custom_api_url || '';
+        
+        const customKeyField = document.getElementById('custom-key');
+        if (customKeyField) customKeyField.value = '';
+        
+        const customModelField = document.getElementById('custom-model');
+        if (customModelField) customModelField.value = ai.custom_api_model || 'gpt-4-turbo';
+        
+        const ollamaModelField = document.getElementById('ollama-model');
+        if (ollamaModelField) ollamaModelField.value = ai.ollama_model || 'llama3';
+        
+        const openrouterModelField = document.getElementById('openrouter-model');
+        if (openrouterModelField) openrouterModelField.value = ai.openrouter_model || 'openrouter/claude-3-5-sonnet';
+        
+        // Show detection status
+        const detectionStatus = document.getElementById('detection-status');
+        if (detectionStatus) {
+            if (ai.provider === 'ollama') {
+                detectionStatus.innerHTML = '<span class="text-green-500">✓ Ollama auto-detected on ' + ai.ollama_base_url + '</span>';
+            } else if (ai.provider) {
+                detectionStatus.innerHTML = '<span class="text-blue-500">Using provider: ' + ai.provider + '</span>';
+            } else {
+                detectionStatus.innerHTML = '<span class="text-yellow-500">No provider detected. Please select one.</span>';
+            }
+        }
+        
+    } catch (e) { 
+        console.error('Failed to load AI settings:', e); 
+    }
+}
+
+function toggleProviderFields(provider) {
+    // Hide all provider-specific sections first
+    const sections = ['claude-section', 'openrouter-section', 'custom-section', 'ollama-section'];
+    sections.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+    });
+    
+    // Show selected provider's section
+    if (provider === 'claude') {
+        document.getElementById('claude-section').classList.remove('hidden');
+    } else if (provider === 'openrouter') {
+        document.getElementById('openrouter-section').classList.remove('hidden');
+    } else if (provider === 'custom') {
+        document.getElementById('custom-section').classList.remove('hidden');
+    } else if (provider === 'ollama') {
+        document.getElementById('ollama-section').classList.remove('hidden');
+    }
+}
+
 async function saveAISettings() {
+    const provider = document.getElementById('ai-provider').value;
     const claudeKey = document.getElementById('claude-key').value;
+    const openrouterKey = document.getElementById('openrouter-key').value;
     const customUrl = document.getElementById('custom-url').value;
+    const customKey = document.getElementById('custom-key').value;
+    const customModel = document.getElementById('custom-model').value;
+    const ollamaModel = document.getElementById('ollama-model').value;
+    const openrouterModel = document.getElementById('openrouter-model').value;
     
     try {
         const response = await fetch('/api/settings/ai', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+                provider: provider,
                 claude_api_key: claudeKey,
-                custom_api_url: customUrl
+                openrouter_api_key: openrouterKey,
+                custom_api_url: customUrl,
+                custom_api_key: customKey,
+                custom_api_model: customModel,
+                ollama_model: ollamaModel,
+                openrouter_model: openrouterModel
             })
         });
         const data = await response.json();
-        if (data.success) alert("Settings saved!");
-    } catch (e) { alert("Error saving settings"); }
+        if (data.success) {
+            alert("Settings saved!");
+            loadAISettings(); // Refresh to show detection status
+        } else {
+            alert("Error: " + (data.error || "Unknown error"));
+        }
+    } catch (e) { 
+        console.error("Save failed:", e);
+        alert("Error saving settings"); 
+    }
 }
 
 async function saveToolSettings() {

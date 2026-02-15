@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # AI API CONFIGURATION (Claude, OpenRouter, etc.)
     # =========================================================================
     
+    # AI Provider Selection (auto-detected if None)
+    ai_provider: Optional[str] = None  # "claude", "openrouter", "ollama", "custom", "gemini"
+    
     # Claude/Anthropic API
     claude_api_key: Optional[str] = None
     claude_model: str = "claude-3-5-sonnet-20241022"
@@ -140,6 +143,23 @@ class Settings(BaseSettings):
         # Ensure all directories exist
         for directory in [self.data_dir, self.tools_dir, self.results_dir]:
             directory.mkdir(parents=True, exist_ok=True)
+    
+    async def auto_detect_llm(self) -> Optional[str]:
+        """Auto-detect local LLM availability. Returns provider name if detected."""
+        try:
+            import aiohttp
+            async with aiohttp.ClientSession() as session:
+                async with session.get(
+                    self.ollama_base_url + "/api/tags", 
+                    timeout=aiohttp.ClientTimeout(total=2)
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        if data.get("models"):
+                            return "ollama"
+        except:
+            pass
+        return None
     
     @property
     def has_ai_configured(self) -> bool:
