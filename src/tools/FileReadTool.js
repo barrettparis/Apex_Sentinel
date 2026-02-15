@@ -13,16 +13,21 @@ class FileReadTool extends Tool {
         type: 'object',
         required: ['path'],
         properties: {
-          path: { type: 'string' }
+          path: { type: 'string' },
+          encoding: { 
+            type: 'string', 
+            enum: ['utf8', 'base64', 'hex', 'binary'], 
+            default: 'utf8' 
+          }
         }
       }
     );
   }
 
   async execute(params) {
-    const { path } = params;
+    const { path, encoding = 'utf8' } = params;
     try {
-      const content = await fs.readFile(path, 'utf8');
+      const content = await fs.readFile(path, { encoding });
       return content;
     } catch (error) {
       throw new Error(`Failed to read file "${path}": ${error.message}`);

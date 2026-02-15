@@ -7,14 +7,14 @@ class CalculatorTool extends Tool {
   constructor() {
     super(
       'calculator',
-      'Performs basic arithmetic operations: add, subtract, multiply, divide',
+      'Performs basic arithmetic operations: add, subtract, multiply, divide, power, sqrt',
       {
         type: 'object',
-        required: ['operation', 'a', 'b'],
+        required: ['operation'],
         properties: {
           operation: {
             type: 'string',
-            enum: ['add', 'subtract', 'multiply', 'divide']
+            enum: ['add', 'subtract', 'multiply', 'divide', 'power', 'sqrt']
           },
           a: { type: 'number' },
           b: { type: 'number' }
@@ -38,6 +38,13 @@ class CalculatorTool extends Tool {
           throw new Error('Division by zero is not allowed');
         }
         return a / b;
+      case 'power':
+        return Math.pow(a, b);
+      case 'sqrt':
+        if (a < 0) {
+          throw new Error('Cannot calculate square root of negative number');
+        }
+        return Math.sqrt(a);
       default:
         throw new Error(`Unsupported operation: ${operation}`);
     }

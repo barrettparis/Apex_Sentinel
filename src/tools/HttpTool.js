@@ -1,9 +1,7 @@
-const https = require('https');
-const http = require('http');
 const Tool = require('./Tool');
 
 /**
- * Tool for making HTTP/HTTPS requests.
+ * Tool for making HTTP/HTTPS requests using fetch API.
  */
 class HttpTool extends Tool {
   constructor() {
@@ -14,43 +12,47 @@ class HttpTool extends Tool {
         type: 'object',
         required: ['url'],
         properties: {
-          url: { type: 'string' }
+          url: { type: 'string' },
+          method: { 
+            type: 'string', 
+            enum: ['GET', 'POST', 'PUT', 'DELETE'], 
+            default: 'GET' 
+          },
+          headers: { type: 'object' },
+          body: { type: 'string' }
         }
       }
     );
   }
 
   async execute(params) {
-    const { url } = params;
+    const { url, method = 'GET', headers = {}, body } = params;
     
-    return new Promise((resolve, reject) => {
-      const protocol = url.startsWith('https') ? https : http;
+    const options = {
+      method,
+      headers
+    };
+    
+    if (body && (method === 'POST' || method === 'PUT')) {
+      options.body = body;
+    }
+    
+    try {
+      const response = await fetch(url, options);
       
-      const request = protocol.get(url, (response) => {
-        let data = '';
-        
-        response.on('data', (chunk) => {
-          data += chunk;
-        });
-        
-        response.on('end', () => {
-          if (response.statusCode >= 200 && response.statusCode < 300) {
-            resolve(data);
-          } else {
-            reject(new Error(`HTTP ${response.statusCode}: ${response.statusMessage}`));
-          }
-        });
-      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
       
-      request.on('error', (error) => {
-        reject(new Error(`Request failed: ${error.message}`));
-      });
-      
-      request.setTimeout(10000, () => {
-        request.destroy();
-        reject(new Error('Request timeout'));
-      });
-    });
+      const contentType = response.headers.get('content-type');
+      if (contentType && contentType.includes('application/json')) {
+        return await response.json();
+      } else {
+        return await response.text();
+      }
+    } catch (error) {
+      throw new Error(`Request failed: ${error.message}`);
+    }
   }
 }
 
