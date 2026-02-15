@@ -268,6 +268,10 @@ def generate_ai_command(prompt: str, api_key: str = None) -> str:
             )
             if resp.status_code == 200 and resp.json().get("models"):
                 provider = "ollama"
+                # Persist auto-detection
+                if provider != settings.ai_provider:
+                    settings.ai_provider = provider
+                    update_env('AI_PROVIDER', provider)
         except:
             pass
     
@@ -408,6 +412,10 @@ class AutonomousMission:
                 )
                 if resp.status_code == 200 and resp.json().get("models"):
                     provider = "ollama"
+                    # Persist auto-detection
+                    if provider != self.settings.ai_provider:
+                        self.settings.ai_provider = provider
+                        update_env('AI_PROVIDER', provider)
             except:
                 pass
         

@@ -371,7 +371,21 @@ async function loadAISettings() {
             } else if (ai.provider) {
                 detectionStatus.innerHTML = '<span class="text-blue-500">Using provider: ' + ai.provider + '</span>';
             } else {
-                detectionStatus.innerHTML = '<span class="text-yellow-500">No provider detected. Please select one.</span>';
+                // Check if Ollama is reachable if no provider set
+                try {
+                    const ollamaResp = await fetch('http://localhost:11434/api/tags', { 
+                        method: 'GET',
+                        headers: { 'Content-Type': 'application/json' },
+                        signal: AbortSignal.timeout(2000)
+                    });
+                    if (ollamaResp.ok) {
+                        detectionStatus.innerHTML = '<span class="text-green-500">✓ Ollama detected locally. Select "Ollama" to enable.</span>';
+                    } else {
+                        detectionStatus.innerHTML = '<span class="text-yellow-500">No provider configured or detected.</span>';
+                    }
+                } catch (e) {
+                    detectionStatus.innerHTML = '<span class="text-yellow-500">No provider configured or detected.</span>';
+                }
             }
         }
         

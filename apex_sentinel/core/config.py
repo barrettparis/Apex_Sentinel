@@ -169,7 +169,8 @@ class Settings(BaseSettings):
             self.openrouter_api_key or 
             (self.custom_api_url and self.custom_api_key) or
             self.ollama_enabled or 
-            self.gemini_api_key
+            self.gemini_api_key or
+            self.ai_provider == "ollama"
         )
     
     @property
