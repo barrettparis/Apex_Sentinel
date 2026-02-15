@@ -1,22 +1,47 @@
 const Tool = require('./Tool');
 
 /**
- * Example implementation of a tool that adds two numbers.
+ * A practical calculator tool that can perform basic arithmetic operations.
  */
-class ExampleTool extends Tool {
+class CalculatorTool extends Tool {
   constructor() {
-    super('add', 'Adds two numbers together');
+    super(
+      'calculator',
+      'Performs basic arithmetic operations: add, subtract, multiply, divide',
+      {
+        type: 'object',
+        required: ['operation', 'a', 'b'],
+        properties: {
+          operation: {
+            type: 'string',
+            enum: ['add', 'subtract', 'multiply', 'divide']
+          },
+          a: { type: 'number' },
+          b: { type: 'number' }
+        }
+      }
+    );
   }
 
   async execute(params) {
-    const { a, b } = params;
+    const { operation, a, b } = params;
     
-    if (typeof a !== 'number' || typeof b !== 'number') {
-      throw new Error('Both parameters "a" and "b" must be numbers');
+    switch (operation) {
+      case 'add':
+        return a + b;
+      case 'subtract':
+        return a - b;
+      case 'multiply':
+        return a * b;
+      case 'divide':
+        if (b === 0) {
+          throw new Error('Division by zero is not allowed');
+        }
+        return a / b;
+      default:
+        throw new Error(`Unsupported operation: ${operation}`);
     }
-    
-    return a + b;
   }
 }
 
-module.exports = ExampleTool;
+module.exports = CalculatorTool;

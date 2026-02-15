@@ -26,6 +26,16 @@ class ToolManager {
   }
 
   /**
+   * Register multiple tools at once.
+   * @param {Tool[]} tools - Array of Tool instances
+   */
+  registerTools(tools) {
+    for (const tool of tools) {
+      this.registerTool(tool);
+    }
+  }
+
+  /**
    * Get a tool by name.
    * @param {string} name - The name of the tool to retrieve
    * @returns {Tool|null} The tool instance or null if not found
@@ -68,6 +78,21 @@ class ToolManager {
       descriptions[name] = tool.description;
     }
     return descriptions;
+  }
+
+  /**
+   * Get detailed information about all tools including their input schemas.
+   * @returns {Object} Object with tool metadata
+   */
+  getToolMetadata() {
+    const metadata = {};
+    for (const [name, tool] of this.tools.entries()) {
+      metadata[name] = {
+        description: tool.description,
+        inputSchema: tool.inputSchema
+      };
+    }
+    return metadata;
   }
 }
 
