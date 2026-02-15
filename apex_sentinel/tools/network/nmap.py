@@ -39,6 +39,7 @@ class NmapTool(BaseTool):
     async def execute(self, target: str, ports: str = "1-1000", scan_type: str = "syn", **kwargs) -> dict:
         """
         Run actual nmap scan using subprocess
+        Enhanced with script scanning and OS detection for better vulnerability intelligence
         """
         if not shutil.which(settings.nmap_path):
             raise RuntimeError("Nmap is not installed or not found in path")
@@ -49,15 +50,20 @@ class NmapTool(BaseTool):
         cmd = [settings.nmap_path, "-oX", "-"]
         cmd.extend(["-p", ports])
         
+        # Enhanced scan types with script scanning and version detection
         if scan_type == "syn":
-            cmd.append("-sS")
+            cmd.extend(["-sS", "-sV", "-sC"])  # SYN scan with version and default scripts
         elif scan_type == "connect":
-            cmd.append("-sT")
+            cmd.extend(["-sT", "-sV", "-sC"])  # Connect scan with version and default scripts
         elif scan_type == "version":
-            cmd.append("-sV")
+            cmd.extend(["-sV", "-sC", "--version-intensity", "5"])  # Intensive version detection with scripts
         elif scan_type == "quick":
-            cmd.extend(["-T4", "-F"])
+            cmd.extend(["-T4", "-F", "-sV"])  # Fast scan with basic version detection
+        elif scan_type == "comprehensive":
+            cmd.extend(["-sS", "-sV", "-sC", "-O", "-T4", "--script=vuln"])  # Full scan with vuln scripts
         
+        # Add additional options for better detection
+        cmd.extend(["--open"])  # Only show open ports
         cmd.append(target)
 
         try:
@@ -107,6 +113,18 @@ class NmapTool(BaseTool):
                 if status is not None and status.get("state") != "up":
                     continue
                 
+                # Extract OS information if available
+                os_info = None
+                os_elem = host.find("os")
+                if os_elem is not None:
+                    os_match = os_elem.find("osmatch")
+                    if os_match is not None:
+                        os_info = {
+                            "name": os_match.get("name"),
+                            "accuracy": os_match.get("accuracy"),
+                            "type": "os_detection"
+                        }
+                
                 ports_elem = host.find("ports")
                 if ports_elem is not None:
                     for port_elem in ports_elem.findall("port"):
@@ -116,28 +134,58 @@ class NmapTool(BaseTool):
                         service_elem = port_elem.find("service")
                         service_name = "unknown"
                         service_version = None
+                        service_product = None
+                        service_extrainfo = None
                         
                         if service_elem is not None:
                             service_name = service_elem.get("name", "unknown")
-                            product = service_elem.get("product")
-                            version = service_elem.get("version")
-                            if product and version:
-                                service_version = f"{product} {version}"
-                            elif product:
-                                service_version = product
+                            service_product = service_elem.get("product")
+                            service_version = service_elem.get("version")
+                            service_extrainfo = service_elem.get("extrainfo")
+                            
+                            # Construct comprehensive version string
+                            version_parts = []
+                            if service_product:
+                                version_parts.append(service_product)
+                            if service_version:
+                                version_parts.append(service_version)
+                            if service_extrainfo:
+                                version_parts.append(f"({service_extrainfo})")
+                            
+                            if version_parts:
+                                service_version = " ".join(version_parts)
                         
-                        found_ports.append(Port(
+                        # Extract script outputs for vulnerability intelligence
+                        script_outputs = {}
+                        scripts_elem = port_elem.find("scripts")
+                        if scripts_elem is not None:
+                            for script_elem in scripts_elem.findall("script"):
+                                script_id = script_elem.get("id")
+                                script_output = script_elem.get("output")
+                                if script_id and script_output:
+                                    script_outputs[script_id] = script_output
+                        
+                        port_obj = Port(
                             number=port_id,
                             state=state,
                             service=service_name,
                             version=service_version
-                        ))
+                        )
+                        
+                        # Store script outputs in port metadata if needed
+                        if script_outputs:
+                            port_dict = port_obj.to_dict()
+                            port_dict["script_outputs"] = script_outputs
+                            found_ports.append(port_dict)
+                        else:
+                            found_ports.append(port_obj)
                         
                         if service_name != "unknown":
-                            found_services.append(Service(
+                            service_obj = Service(
                                 name=service_name,
                                 version=service_version
-                            ))
+                            )
+                            found_services.append(service_obj)
 
             # Construct Target model
             target_kwargs = {"port_range": ports, "scan_type": scan_type}
@@ -156,7 +204,12 @@ class NmapTool(BaseTool):
                 timestamp=datetime.now()
             )
             
-            return result.to_dict()
+            # Convert to dict and add OS info if available
+            result_dict = result.to_dict()
+            if 'os_info' in locals() and os_info:
+                result_dict['os_info'] = os_info
+            
+            return result_dict
 
         except ET.ParseError as e:
             logging.error(f"Failed to parse Nmap XML: {e}")
