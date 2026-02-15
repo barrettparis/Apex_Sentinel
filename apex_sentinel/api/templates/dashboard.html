@@ -4257,6 +4257,10 @@
                     <label class="form-label">Ollama Model</label>
                     <input type="text" class="form-input" id="ollama-model-name" placeholder="e.g., llama3">
                 </div>
+                <div class="form-group">
+                    <label class="form-label">Custom API Endpoint</label>
+                    <input type="text" class="form-input" id="custom-api-endpoint" placeholder="e.g., http://localhost:8000/v1/chat/completions">
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn-cancel" onclick="toggleSettingsModal()">Cancel</button>
@@ -4750,6 +4754,7 @@
                         document.getElementById('ai-api-key').value = data.api_key || '';
                         document.getElementById('ai-model-name').value = data.model_name || '';
                         document.getElementById('ollama-model-name').value = data.ollama_model || 'llama3';
+                        document.getElementById('custom-api-endpoint').value = data.custom_api_endpoint || '';
                     }
                 } catch(e) { 
                     console.error("Failed to load settings:", e); 
@@ -4782,6 +4787,7 @@
             const apiKey = document.getElementById('ai-api-key').value;
             const model = document.getElementById('ai-model-name').value;
             const ollamaModel = document.getElementById('ollama-model-name').value;
+            const customEndpoint = document.getElementById('custom-api-endpoint').value;
 
             const btn = document.querySelector('.btn-save');
             const originalText = btn.innerText;
@@ -4798,7 +4804,8 @@
                         ai_provider: provider,
                         api_key: apiKey,
                         model_name: model,
-                        ollama_model: ollamaModel
+                        ollama_model: ollamaModel,
+                        custom_api_endpoint: customEndpoint
                     })
                 });
                 
