@@ -4243,6 +4243,7 @@
                         <option value="anthropic">Anthropic (Claude 3)</option>
                         <option value="openrouter">OpenRouter</option>
                         <option value="ollama">Local LLM (Ollama)</option>
+                        <option value="custom">Custom API</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -4770,15 +4771,23 @@
             const provider = document.getElementById('ai-provider-select').value;
             const apiKeyInput = document.getElementById('ai-api-key');
             const ollamaModelInput = document.getElementById('ollama-model-name');
+            const customEndpointInput = document.getElementById('custom-api-endpoint');
             
             if (provider === 'ollama') {
                 apiKeyInput.disabled = true;
                 apiKeyInput.placeholder = "Not required for Ollama";
                 ollamaModelInput.disabled = false;
+                customEndpointInput.disabled = true;
+            } else if (provider === 'custom') {
+                apiKeyInput.disabled = false;
+                apiKeyInput.placeholder = "sk-...";
+                ollamaModelInput.disabled = true;
+                customEndpointInput.disabled = false;
             } else {
                 apiKeyInput.disabled = false;
                 apiKeyInput.placeholder = "sk-...";
                 ollamaModelInput.disabled = true;
+                customEndpointInput.disabled = true;
             }
         }
 
