@@ -5876,7 +5876,7 @@
             modal.classList.add('show');
             title.innerText = `Configure ${toolName}`;
 
-            try {
+            try:
                 // Fetch tool details from registry
                 const response = await fetch('/api/tools/installed');
                 const tools = await response.json();
