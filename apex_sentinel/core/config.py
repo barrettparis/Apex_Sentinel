@@ -147,6 +147,29 @@ class Settings(BaseSettings):
         for directory in [self.data_dir, self.tools_dir, self.results_dir]:
             directory.mkdir(parents=True, exist_ok=True)
     
+    def get_model(self, provider: str) -> str:
+        """Get the model for a given provider with fallback defaults."""
+        defaults = {
+            "claude": "claude-3-5-sonnet-20241022",
+            "openrouter": "openrouter/claude-3-5-sonnet",
+            "ollama": "llama3",
+            "custom": "gpt-4-turbo",
+            "gemini": "gemini-pro"
+        }
+        
+        if provider == "claude":
+            return self.claude_model or defaults["claude"]
+        elif provider == "openrouter":
+            return self.openrouter_model or defaults["openrouter"]
+        elif provider == "ollama":
+            return self.ollama_model or defaults["ollama"]
+        elif provider == "custom":
+            return self.custom_api_model or defaults["custom"]
+        elif provider == "gemini":
+            return defaults["gemini"]  # Gemini uses fixed model in URL
+        else:
+            return ""
+    
     async def auto_detect_llm(self) -> Optional[str]:
         """Auto-detect local LLM availability. Returns provider name if detected."""
         try:

@@ -99,11 +99,11 @@ def load_data():
         print(f"Error loading data: {e}")
 
 
-def generate_with_ollama(prompt: str, system_prompt: str, settings) -> str:
+def generate_with_ollama(prompt: str, system_prompt: str, settings, model: str) -> str:
     """Generate command using local Ollama."""
     try:
         payload = {
-            "model": settings.ollama_model,
+            "model": model,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt}
@@ -185,7 +185,7 @@ def generate_with_openrouter(prompt: str, system_prompt: str, api_key: str, mode
     except Exception as e:
         return f"echo 'OpenRouter Connection Failed: {str(e)}'"
 
-def generate_with_custom(prompt: str, system_prompt: str, settings) -> str:
+def generate_with_custom(prompt: str, system_prompt: str, settings, model: str) -> str:
     """Generate command using custom API endpoint."""
     try:
         headers = {"Content-Type": "application/json"}
@@ -193,7 +193,7 @@ def generate_with_custom(prompt: str, system_prompt: str, settings) -> str:
             headers["Authorization"] = f"Bearer {settings.custom_api_key}"
         
         payload = {
-            "model": settings.custom_api_model,
+            "model": model,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt}
@@ -288,15 +288,20 @@ def generate_ai_command(prompt: str, api_key: str = None) -> str:
         else:
             return "echo 'Error: No AI provider configured. Please set up an API key or enable Ollama.'"
     
+    # Get model for provider with fallback to default
+    model = settings.get_model(provider)
+    if not model:
+        return f"echo 'Error: No model configured for provider: {provider}'"
+    
     # Route to appropriate provider
     if provider == "ollama":
-        return generate_with_ollama(prompt, system_prompt, settings)
+        return generate_with_ollama(prompt, system_prompt, settings, model)
     elif provider == "claude":
-        return generate_with_claude(prompt, system_prompt, settings.claude_api_key, settings.claude_model)
+        return generate_with_claude(prompt, system_prompt, settings.claude_api_key, model)
     elif provider == "openrouter":
-        return generate_with_openrouter(prompt, system_prompt, settings.openrouter_api_key, settings.openrouter_model)
+        return generate_with_openrouter(prompt, system_prompt, settings.openrouter_api_key, model)
     elif provider == "custom":
-        return generate_with_custom(prompt, system_prompt, settings)
+        return generate_with_custom(prompt, system_prompt, settings, model)
     elif provider == "gemini":
         return generate_with_gemini(prompt, system_prompt, settings.gemini_api_key)
     else:
@@ -453,8 +458,9 @@ class AutonomousMission:
     def _analyze_with_ollama(self, prompt: str) -> List[str]:
         """Use Ollama for analysis."""
         try:
+            model = self.settings.get_model("ollama")
             payload = {
-                "model": self.settings.ollama_model,
+                "model": model,
                 "messages": [
                     {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
                     {"role": "user", "content": prompt}
@@ -479,13 +485,14 @@ class AutonomousMission:
         if not self.settings.claude_api_key:
             return []
         try:
+            model = self.settings.get_model("claude")
             headers = {
                 "x-api-key": self.settings.claude_api_key,
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json"
             }
             payload = {
-                "model": self.settings.claude_model,
+                "model": model,
                 "max_tokens": 500,
                 "system": "You are a security automation engine. Output valid JSON only.",
                 "messages": [{"role": "user", "content": prompt}]
@@ -509,12 +516,13 @@ class AutonomousMission:
         if not self.settings.openrouter_api_key:
             return []
         try:
+            model = self.settings.get_model("openrouter")
             headers = {
                 "Authorization": f"Bearer {self.settings.openrouter_api_key}",
                 "Content-Type": "application/json"
             }
             payload = {
-                "model": self.settings.openrouter_model,
+                "model": model,
                 "messages": [
                     {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
                     {"role": "user", "content": prompt}
@@ -540,11 +548,12 @@ class AutonomousMission:
         if not self.settings.custom_api_url or not self.settings.custom_api_key:
             return []
         try:
+            model = self.settings.get_model("custom")
             headers = {"Content-Type": "application/json"}
             if self.settings.custom_api_key:
                 headers["Authorization"] = f"Bearer {self.settings.custom_api_key}"
             payload = {
-                "model": self.settings.custom_api_model,
+                "model": model,
                 "messages": [
                     {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
                     {"role": "user", "content": prompt}
