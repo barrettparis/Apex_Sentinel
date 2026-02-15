@@ -30,6 +30,24 @@ class NucleiTool(BaseTool):
         except ValueError:
             return False
 
+    def get_input_schema(self) -> Dict[str, Any]:
+        """Return JSON schema for Nuclei tool inputs."""
+        return {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "description": "URL or domain to scan for vulnerabilities"
+                },
+                "templates": {
+                    "type": "string",
+                    "description": "Nuclei templates to use (e.g., 'cves', 'misconfigurations')",
+                    "default": "cves"
+                }
+            },
+            "required": ["target"]
+        }
+
     @retry_with_backoff(retries=2, backoff_in_seconds=5.0, exceptions=(TimeoutError, RuntimeError))
     async def execute(self, **kwargs) -> Dict[str, Any]:
         target = kwargs.get("target")

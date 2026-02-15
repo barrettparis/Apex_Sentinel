@@ -25,6 +25,25 @@ class ShellTool(BaseTool):
         # Initialize with current process working directory
         self._cwd = os.getcwd()
 
+    def get_input_schema(self) -> Dict[str, Any]:
+        """Return JSON schema for Shell tool inputs."""
+        return {
+            "type": "object",
+            "properties": {
+                "command": {
+                    "type": "string",
+                    "description": "Shell command to execute"
+                },
+                "timeout": {
+                    "type": "integer",
+                    "description": "Timeout in seconds for command execution",
+                    "minimum": 1,
+                    "maximum": 300
+                }
+            },
+            "required": ["command"]
+        }
+
     def _get_env(self) -> Dict[str, str]:
         """Construct environment with enhanced PATH."""
         env = os.environ.copy()

@@ -2,7 +2,7 @@ import asyncio
 import shutil
 import logging
 import json
-from typing import List
+from typing import List, Dict, Any
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.core.config import settings
 
@@ -12,6 +12,20 @@ class HttpxTool(BaseTool):
 
     def validate_input(self, **kwargs) -> bool:
         return "targets" in kwargs
+
+    def get_input_schema(self) -> Dict[str, Any]:
+        """Return JSON schema for HTTPX tool inputs."""
+        return {
+            "type": "object",
+            "properties": {
+                "targets": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "List of URLs or domains to probe"
+                }
+            },
+            "required": ["targets"]
+        }
 
     async def execute(self, targets: List[str], **kwargs) -> List[str]:
         if not shutil.which(settings.httpx_path):

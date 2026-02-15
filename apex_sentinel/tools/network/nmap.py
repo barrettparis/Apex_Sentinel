@@ -4,7 +4,7 @@ import logging
 import ipaddress
 import xml.etree.ElementTree as ET
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Dict, Any
 
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.models.core import ScanResult, Target, Port, Service
@@ -34,6 +34,30 @@ class NmapTool(BaseTool):
                 return True
         except ValueError:
             return False
+
+    def get_input_schema(self) -> Dict[str, Any]:
+        """Return JSON schema for Nmap tool inputs."""
+        return {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "description": "IP address or domain name to scan"
+                },
+                "ports": {
+                    "type": "string",
+                    "description": "Port range to scan (e.g., '1-1000', '80,443')",
+                    "default": "1-1000"
+                },
+                "scan_type": {
+                    "type": "string",
+                    "enum": ["syn", "connect", "version", "quick", "comprehensive"],
+                    "description": "Type of scan to perform",
+                    "default": "syn"
+                }
+            },
+            "required": ["target"]
+        }
 
     @retry_with_backoff(retries=2, backoff_in_seconds=2.0, exceptions=(TimeoutError, RuntimeError))
     async def execute(self, target: str, ports: str = "1-1000", scan_type: str = "syn", **kwargs) -> dict:
