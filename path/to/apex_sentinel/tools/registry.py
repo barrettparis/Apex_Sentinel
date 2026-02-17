@@ -12,7 +12,7 @@ class ToolRegistry:
         self._load_tools()
 
     def _load_tools(self):
-        """Load tools from actual installed locations with better structure"""
+        """Load tools from actual installed locations"""
         common_paths = [
             os.path.join(os.getcwd(), "..", "tools"),
             os.path.join(os.getcwd(), "..", "src"),
@@ -29,7 +29,7 @@ class ToolRegistry:
                         self._tools[item] = self._create_tool_instance(item, full_path)
 
     def _create_tool_instance(self, name: str, path: str) -> BaseTool:
-        """Create a tool instance for a discovered tool with better error handling"""
+        """Create a tool instance for a discovered tool"""
         class DiscoveredTool(BaseTool):
             tool_name = name
 
@@ -41,41 +41,38 @@ class ToolRegistry:
                         return {"error": f"Shell tool not available for {name}"}
                     
                     result = await shell_tool.execute(**kwargs)
-                    return {"status": "success", "result": result}
+                    return result
                 except Exception as e:
                     logger.error(f"Error executing {name}: {e}")
-                    return {"status": "failed", "error": str(e)}
+                    return {"error": str(e)}
 
         return DiscoveredTool()
 
     def get(self, tool_name: str) -> BaseTool:
-        """Get a tool by name with better error handling"""
-        tool = self._tools.get(tool_name)
-        if tool:
-            return tool.execute(**self._get_parameters(tool))
-        return {"error": f"Tool {tool_name} not found"}
-
-    def _get_parameters(self, tool: BaseTool) -> Dict[str, Any]:
-        """Extract parameters needed for execution"""
-        return {"args": tool._get_args(tool)}
+        """Get a tool by name"""
+        return self._tools.get(tool_name)
 
     def save_registry(self):
-        """Save the registry state to a JSON file with better formatting"""
+        """Save the registry state to a JSON file"""
         registry_data = {
             "tools": list(self._tools.keys()),
             "logs": self._collect_logs()
         }
-        with open(os.path.expanduser("~/.apex_sentinel/registry.json"), "w") as f:
+        with open(os.path.expanduser("~/.apex_sentinel/tools_registry.json"), "w") as f:
             json.dump(registry_data, f, indent=2)
 
     def load_registry(self):
-        """Load the registry state from a JSON file with better error handling"""
+        """Load the registry state from a JSON file"""
         try:
             with open(os.path.expanduser("~/.apex_sentinel/tools_registry.json"), "r") as f:
-                data = json.load(f)
-                self._tools = {k: self._create_tool_instance(v, k) for k, v in data["tools"].items()}
-                self._collect_logs()
-                logger.info(f"Registry loaded with {len(data['tools'])} tools")
+                registry_data = json.load(f)
+                
+                # Restore actual tool instances
+                for tool_name in registry_data["tools"]:
+                    if tool_name not in self._tools:
+                        self._tools[tool_name] = self._create_tool_instance(tool_name, tool_name)
+                
+                logger.info(f"Loaded registry with {len(registry_data['tools'])} tools")
         except Exception as e:
             logger.error(f"Failed to load registry: {e}")
 
