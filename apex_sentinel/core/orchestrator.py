@@ -179,7 +179,7 @@ class PentestOrchestrator:
             "findings": new_findings,
             "logs": logs,
             "current_phase": "reconnaissance",
-            "progress": 20
+            "progress": 15
         }
 
     async def auth_step(self, state: ScanState) -> Dict:
@@ -213,7 +213,7 @@ class PentestOrchestrator:
             "creds": creds,
             "logs": [log_msg],
             "current_phase": "authentication",
-            "progress": 40
+            "progress": 35
         }
 
     async def web_step(self, state: ScanState) -> Dict:
@@ -249,7 +249,7 @@ class PentestOrchestrator:
             "shell_access": shell_access,
             "logs": [log_msg],
             "current_phase": "web_vulnerabilities",
-            "progress": 60
+            "progress": 55
         }
 
     async def network_step(self, state: ScanState) -> Dict:
@@ -468,3 +468,9 @@ class PentestOrchestrator:
                         nmap_res = next((r for r in recon_res['results'] if r.get('type') == 'nmap'), None)
                         if nmap_res and 'ports' in nmap_res:
                             yield {"type": "stat", "key": "ports", "value": len(nmap_res['ports'])}
+                
+                # Update port counts again after deep network scan
+                if node_name == "network_scan" and "network_data" in state_update:
+                    net_res = state_update["network_data"]
+                    if 'raw_data' in net_res and 'open_ports' in net_res['raw_data']:
+                        yield {"type": "stat", "key": "ports", "value": len(net_res['raw_data']['open_ports'])}

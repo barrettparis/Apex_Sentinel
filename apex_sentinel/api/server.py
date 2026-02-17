@@ -983,12 +983,22 @@ async def get_system_resources():
     try:
         cpu = psutil.cpu_percent(interval=None)
         memory = psutil.virtual_memory().percent
-        # Simple network activity check placeholder
+        
+        # Real network bandwidth calculation
+        net_1 = psutil.net_io_counters()
+        await asyncio.sleep(0.5)
+        net_2 = psutil.net_io_counters()
+        
+        # KB/s calculation
+        kb_sent = (net_2.bytes_sent - net_1.bytes_sent) / 1024
+        kb_recv = (net_2.bytes_recv - net_1.bytes_recv) / 1024
+        network_load = min(100, int((kb_sent + kb_recv) / 10)) # Normalize to 0-100 scale
+
         return {
             "cpu": cpu,
             "memory": memory,
-            "network": random.randint(5, 15), 
-            "api_credits": 100
+            "network": network_load,
+            "api_credits": 0 # Real credits would require specific LLM billing API integration
         }
     except Exception:
         return {"cpu": 0, "memory": 0, "network": 0, "api_credits": 0}
