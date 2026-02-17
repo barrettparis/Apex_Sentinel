@@ -1,4 +1,5 @@
 import os
+import json
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool
@@ -58,5 +59,31 @@ class ToolRegistry:
 
         return DiscoveredTool()
 
+    def get(self, tool_name: str) -> BaseTool:
+        """Get a tool by name"""
+        return self._tools.get(tool_name)
+
+    def save_registry(self):
+        """Save the registry state to a JSON file"""
+        registry_data = {
+            "tools": list(self._tools.keys())
+        }
+        with open(os.path.expanduser("~/.apex_sentinel/tools_registry.json"), "w") as f:
+            json.dump(registry_data, f, indent=2)
+
+    def load_registry(self):
+        """Load the registry state from a JSON file"""
+        try:
+            with open(os.path.expanduser("~/.apex_sentinel/tools_registry.json"), "r") as f:
+                registry_data = json.load(f)
+                # In a real implementation, we'd restore the actual tool instances
+                # For now, we'll just log what was saved
+                print(f"Loaded registry with {len(registry_data['tools'])} tools")
+        except FileNotFoundError:
+            print("No existing registry found")
+        except json.JSONDecodeError as e:
+            print(f"Error loading registry: {e}")
+
 # Create and export a global registry instance
 registry = ToolRegistry()
+registry.load_registry()
