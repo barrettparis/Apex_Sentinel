@@ -1,4 +1,6 @@
-from typing import Dict, List, Optional, Type
+import os
+import subprocess
+from typing import Dict, List, Optional, Type, Any
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.tools.shell import ShellTool
 from apex_sentinel.tools.network.nmap import NmapTool
