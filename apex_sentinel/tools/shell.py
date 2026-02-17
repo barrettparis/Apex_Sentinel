@@ -3,6 +3,7 @@ import logging
 import subprocess
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
+from apex_sentinel.tools.registry import registry
 
 logger = logging.getLogger(__name__)
 
@@ -52,3 +53,6 @@ class ShellTool(BaseTool):
             logger.error(f"Command execution failed: {e}")
         
         return result
+
+# Register the shell tool when imported
+registry.register(ShellTool())

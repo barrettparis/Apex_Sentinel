@@ -3,11 +3,6 @@ import subprocess
 from typing import Dict, List, Optional, Type, Any
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.tools.shell import ShellTool
-from apex_sentinel.tools.network.nmap import NmapTool
-from apex_sentinel.tools.web.subfinder import SubfinderTool
-from apex_sentinel.tools.web.httpx import HttpxTool
-from apex_sentinel.tools.web.nuclei import NucleiTool
-from apex_sentinel.tools.web.skipfish import SkipfishTool
 
 class ToolRegistry:
     def __init__(self):
@@ -18,11 +13,6 @@ class ToolRegistry:
         """Load tools from actual installed locations"""
         # Register built-in tools
         self._tools["shell"] = ShellTool()
-        self._tools["nmap"] = NmapTool()
-        self._tools["subfinder"] = SubfinderTool()
-        self._tools["httpx"] = HttpxTool()
-        self._tools["nuclei"] = NucleiTool()
-        self._tools["skipfish"] = SkipfishTool()
         
         # Discover additional tools
         self._discover_installed_tools()

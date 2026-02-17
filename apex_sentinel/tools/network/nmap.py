@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
-from apex_sentinel.tools.registry import registry
+from apex_sentinel.tools.shell import ShellTool
 
 logger = logging.getLogger(__name__)
 
@@ -25,12 +25,15 @@ class NmapTool(BaseTool):
             Dictionary with command output
         """
         command = f"nmap {options} {target}"
-        shell_tool = registry.get("shell")
-        
-        if not shell_tool:
-            return {"error": "Shell tool not available"}
         
         try:
+            # Get shell tool instance from registry
+            from apex_sentinel.tools.registry import registry
+            shell_tool = registry.get("shell")
+            
+            if not shell_tool:
+                return {"error": "Shell tool not available"}
+            
             result = await shell_tool.execute(command)
             return result
         except Exception as e:
