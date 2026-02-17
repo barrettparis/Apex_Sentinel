@@ -1,5 +1,6 @@
 import os
 import subprocess
+import json
 from typing import Dict, List, Optional, Type, Any
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.tools.shell import ShellTool

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import json
 from typing import Dict, Any, List
 from apex_sentinel.tools.registry import registry
 
