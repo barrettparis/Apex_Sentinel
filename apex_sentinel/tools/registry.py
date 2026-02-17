@@ -1,8 +1,15 @@
 import os
 import json
+import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool
+from .network.nmap import NmapTool
+from .web.subfinder import SubfinderTool
+from .web.httpx import HttpxTool
+from .web.nuclei import NucleiTool
+
+logger = logging.getLogger(__name__)
 
 class ToolRegistry:
     def __init__(self):
@@ -13,6 +20,10 @@ class ToolRegistry:
         """Load tools from actual installed locations"""
         # Register built-in tools
         self._tools["shell"] = ShellTool()
+        self._tools["nmap"] = NmapTool()
+        self._tools["subfinder"] = SubfinderTool()
+        self._tools["httpx"] = HttpxTool()
+        self._tools["nuclei"] = NucleiTool()
 
         # Discover additional tools
         self._discover_installed_tools()
@@ -48,8 +59,6 @@ class ToolRegistry:
 
     def _create_tool_instance(self, name: str, path: str) -> BaseTool:
         """Create a tool instance for a discovered tool"""
-        # In a real implementation, we'd have specific tool classes
-        # For now, we'll create a generic shell tool wrapper
         class DiscoveredTool(BaseTool):
             tool_name = name
 

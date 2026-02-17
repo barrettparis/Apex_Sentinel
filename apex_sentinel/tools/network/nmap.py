@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
-from apex_sentinel.tools.shell import ShellTool
+from apex_sentinel.tools.registry import registry
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,6 @@ class NmapTool(BaseTool):
         
         try:
             # Get shell tool instance from registry
-            from apex_sentinel.tools.registry import registry
             shell_tool = registry.get("shell")
             
             if not shell_tool:
