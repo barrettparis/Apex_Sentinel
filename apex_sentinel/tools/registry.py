@@ -61,7 +61,7 @@ class ToolRegistry:
         # For now, we'll just create a generic shell tool wrapper
         # In a real implementation, we'd have specific tool classes
         class DiscoveredTool(BaseTool):
-            name = name
+            tool_name = name  # Changed from 'name' to 'tool_name'
             
             async def execute(self, **kwargs) -> Dict[str, Any]:
                 shell_tool = ShellTool()
