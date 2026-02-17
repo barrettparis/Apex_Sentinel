@@ -57,3 +57,6 @@ class ToolRegistry:
                 return await shell_tool.execute(f"{path} {' '.join(kwargs.get('args', []))}")
 
         return DiscoveredTool()
+
+# Create and export a global registry instance
+registry = ToolRegistry()
