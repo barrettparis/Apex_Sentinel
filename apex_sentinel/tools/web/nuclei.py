@@ -2,6 +2,7 @@ import asyncio
 import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
+from apex_sentinel.tools.registry import registry  # Added missing import
 
 logger = logging.getLogger(__name__)
 
