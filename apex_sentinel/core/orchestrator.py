@@ -101,20 +101,28 @@ class PentestOrchestrator:
     # --- Node Implementations ---
 
     async def planning_step(self, state: ScanState) -> Dict:
-        """Phase 0: Planning"""
-        plan = self.custom_plan or "Standard Assessment"
-        logs = [
-            {"type": "log", "level": "INFO", "message": f"Analyzing Mission Objective: {plan}"},
-            {"type": "log", "level": "INFO", "message": "Generating custom attack vectors based on plan..."}
-        ]
+        """Phase 0: Planning using AI to interpret mission objectives"""
+        from apex_sentinel.api.server import ai_service
+        import re
+        import json
         
-        # Simulate AI planning logic based on description
-        if "sql" in plan.lower():
-            logs.append({"type": "log", "level": "WARNING", "message": "Custom Vector: Prioritizing SQL Injection tests"})
-        if "bypass" in plan.lower() or "auth" in plan.lower():
-            logs.append({"type": "log", "level": "WARNING", "message": "Custom Vector: Aggressive authentication bypass enabled"})
-        if "dos" in plan.lower():
-             logs.append({"type": "log", "level": "WARNING", "message": "Custom Vector: Denial of Service testing enabled"})
+        plan_text = self.custom_plan or "Standard Assessment"
+        prompt = (
+            f"Mission Objective: {plan_text}\n"
+            "As a lead penetrator, determine if this mission requires specific tool focus. "
+            "Return a JSON object with keys: 'focus' (list of tags like 'web', 'auth', 'network'), "
+            "'priority_ports' (list of ints), 'risk_level' (1-10)."
+        )
+        
+        logs = [{"type": "log", "level": "INFO", "message": f"Analyzing Objective: {plan_text}"}]
+        
+        try:
+            ai_plan = await ai_service.get_response(prompt)
+            clean_plan = re.sub(r'```json|```', '', ai_plan).strip()
+            plan_data = json.loads(clean_plan)
+            logs.append({"type": "log", "level": "SUCCESS", "message": f"AI Strategy: Focusing on {', '.join(plan_data['focus'])}"})
+        except:
+            logs.append({"type": "log", "level": "INFO", "message": "Using standard assessment profile."})
 
         return {"logs": logs, "current_phase": "planning", "progress": 5}
 

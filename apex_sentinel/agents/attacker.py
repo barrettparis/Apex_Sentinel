@@ -56,26 +56,24 @@ class ScriptIntelligence:
         
         vuln_context = json.dumps(vulnerabilities[:5], indent=2)
         prompt = (
-            f"Analyze these vulnerabilities and select the most appropriate Metasploit module for exploitation:\n{vuln_context}\n\n"
-            "Respond ONLY with a JSON object containing: 'cve_id', 'module', 'payload', 'options' (dictionary), and 'reason'. "
-            "Example: {\"cve_id\": \"CVE-2017-0144\", \"module\": \"exploit/windows/smb/ms17_010_eternalblue\", \"payload\": \"windows/x64/meterpreter/reverse_tcp\", \"options\": {\"RPORT\": 445}, \"reason\": \"Vulnerable SMB version detected\"}. "
-            "If no clear module exists, respond with exactly: null"
+            "Analyze these vulnerabilities for an automated penetration test. "
+            f"Target: {vulnerabilities[0].get('target', 'unknown')}\n"
+            f"Vulnerabilities: {vuln_context}\n\n"
+            "Select the single most effective Metasploit exploit module. "
+            "Respond ONLY with a JSON object. "
+            "Fields: 'cve_id' (string), 'module' (the msf path), 'payload' (compatible msf payload), "
+            "'options' (dict of RPORT, URI, etc.), 'reason' (short explanation).\n"
+            "If no exploit is suitable, return 'null'."
         )
         
         try:
             response = await ai_service.get_response(prompt)
-            if response.strip().lower() == "null":
+            # Remove markdown formatting if present
+            clean_resp = re.sub(r'```json|```', '', response).strip()
+            if clean_resp.lower() == "null":
                 return None
             
-            # Clean response for JSON parsing
-            json_str = response.strip()
-            if "```json" in json_str:
-                json_str = json_str.split("```json")[1].split("```")[0].strip()
-            elif "```" in json_str:
-                json_str = json_str.split("```")[1].split("```")[0].strip()
-                
-            plan = json.loads(json_str)
-            return plan
+            return json.loads(clean_resp)
         except Exception as e:
             logger.error(f"AI Exploitation Analysis failed: {e}")
             return None

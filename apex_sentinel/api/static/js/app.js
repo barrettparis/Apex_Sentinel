@@ -76,7 +76,13 @@ async function startScan() {
     if (!target) { alert("Please enter a target."); return; }
 
     const isAuto = document.getElementById('auto-mode-checkbox') ? document.getElementById('auto-mode-checkbox').checked : false;
-    const endpoint = isAuto ? '/api/scan/ai' : '/api/scan/nmap';
+    const endpoint = '/missions/'; // Use the FastAPI endpoint
+    const body = {
+        target: target,
+        description: isAuto ? "AI Autonomous Scan" : "Standard Nmap Scan",
+        selected_tools: isAuto ? ["all"] : ["nmap"],
+        mode: "docker"
+    };
 
     const btnStart = document.getElementById('btn-start-scan');
     if (btnStart) {
@@ -88,12 +94,13 @@ async function startScan() {
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ target: target })
+            body: JSON.stringify(body)
         });
         
         const data = await response.json();
-        
-        if (data.success || data.status === 'started') {
+        const missionId = data.mission_id;
+
+        if (missionId) {
             if (btnStart) {
                 btnStart.innerText = "Scanning...";
                 // Re-enable button after a delay
@@ -105,15 +112,11 @@ async function startScan() {
             
             // Switch to terminal to show feedback
             switchTab('terminal');
-            addTerminalLine("System", `Scan initiated against ${target} (${isAuto ? 'AI Mode' : 'Nmap Mode'})`, "success");
+            addTerminalLine("System", `Mission ${missionId} started against ${target}`, "success");
             
-            if (data.output) {
-                // Nmap output
-                addTerminalLine("Nmap", "Scan completed successfully.", "success");
-                addTerminalLine("Output", data.output, "output");
-            } else if (data.message) {
-                // AI Async message
-                addTerminalLine("System", data.message, "info");
+            // Connect WebSocket for real-time logs
+            if (typeof setupMissionWebSocket === 'function') {
+                setupMissionWebSocket(missionId);
             }
             
             loadDashboardStats();
