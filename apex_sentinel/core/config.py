@@ -1,258 +1,85 @@
-"""
-Apex Sentinel Configuration Management
+import os
+from typing import Dict, Any
 
-Real settings for API keys, tools, and penetration testing configuration.
-"""
-
-from pydantic_settings import BaseSettings
-from pydantic import ConfigDict
-from pathlib import Path
-from typing import Optional, List, Dict
-
-# Determine the project root (assuming config.py is in apex_sentinel/core/)
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-
-
-class Settings(BaseSettings):
-    """
-    Application settings with real API configuration.
-    """
+class Settings:
+    def __init__(self):
+        self.ai_provider = os.getenv("AI_PROVIDER", "openai")
+        self.claude_api_key = os.getenv("CLAUDE_API_KEY", "")
+        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "")
+        self.custom_api_url = os.getenv("CUSTOM_API_URL", "")
+        self.custom_api_key = os.getenv("CUSTOM_API_KEY", "")
+        self.custom_api_model = os.getenv("CUSTOM_API_MODEL", "gpt-3.5-turbo")
+        self.ollama_enabled = os.getenv("OLLAMA_ENABLED", "false").lower() == "true"
+        self.ollama_model = os.getenv("OLLAMA_MODEL", "llama2")
+        self.ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+        self.tor_enabled = os.getenv("TOR_ENABLED", "false").lower() == "true"
+        self.tor_socks_proxy = os.getenv("TOR_SOCKS_PROXY", "socks5://127.0.0.1:9050")
+        self.nmap_enabled = os.getenv("NMAP_ENABLED", "true").lower() == "true"
+        self.nuclei_enabled = os.getenv("NUCLEI_ENABLED", "true").lower() == "true"
+        self.metasploit_enabled = os.getenv("METASPLOIT_ENABLED", "false").lower() == "true"
+        self.nmap_path = os.getenv("NMAP_PATH", "nmap")
+        self.nuclei_path = os.getenv("NUCLEI_PATH", "nuclei")
+        self.metasploit_path = os.getenv("METASPLOIT_PATH", "msfconsole")
+        self.scan_timeout = int(os.getenv("SCAN_TIMEOUT", "300"))
+        self.max_concurrent_scans = int(os.getenv("MAX_CONCURRENT_SCANS", "5"))
+        self.flask_debug = os.getenv("FLASK_DEBUG", "false").lower() == "true"
+        self.flask_host = os.getenv("FLASK_HOST", "0.0.0.0")
+        self.flask_port = int(os.getenv("FLASK_PORT", "5000"))
     
-    # =========================================================================
-    # CORE APPLICATION SETTINGS
-    # =========================================================================
+    def get_ai_config(self) -> Dict[str, Any]:
+        """Get AI configuration"""
+        return {
+            "provider": self.ai_provider,
+            "claude_api_key": self.claude_api_key,
+            "openrouter_api_key": self.openrouter_api_key,
+            "custom_api_url": self.custom_api_url,
+            "custom_api_key": self.custom_api_key,
+            "custom_api_model": self.custom_api_model,
+            "ollama_enabled": self.ollama_enabled,
+            "ollama_model": self.ollama_model,
+            "ollama_base_url": self.ollama_base_url
+        }
     
-    # Database Configuration
-    database_url: str = "sqlite:///apex_sentinel.db"
+    def get_configured_tools(self) -> Dict[str, bool]:
+        """Get configured tools"""
+        return {
+            "nmap": self.nmap_enabled,
+            "nuclei": self.nuclei_enabled,
+            "metasploit": self.metasploit_enabled
+        }
     
-    # Logging Configuration
-    log_level: str = "INFO"
-    log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    def has_ai_configured(self) -> bool:
+        """Check if AI is configured"""
+        return bool(self.claude_api_key or self.openrouter_api_key or 
+                   (self.custom_api_url and self.custom_api_key) or 
+                   self.ollama_enabled)
     
-    # Flask Configuration
-    flask_debug: bool = False
-    flask_host: str = "0.0.0.0"
-    flask_port: int = 5000
+    def has_nmap(self) -> bool:
+        """Check if nmap is available"""
+        try:
+            subprocess.run([self.nmap_path, "--version"], capture_output=True, check=True)
+            return True
+        except:
+            return False
     
-    # Docker Configuration
-    docker_enabled: bool = True
-    docker_network: str = "apex_sentinel_net"
-    
-    # Execution Configuration
-    max_workers: int = 4
-    timeout_seconds: int = 300
-    max_requests_per_minute: int = 60
-    
-    # =========================================================================
-    # AI API CONFIGURATION (Claude, OpenRouter, etc.)
-    # =========================================================================
-    
-    # AI Provider Selection (auto-detected if None)
-    ai_provider: Optional[str] = None  # "claude", "openrouter", "ollama", "custom", "gemini"
-    
-    # Claude/Anthropic API
-    claude_api_key: Optional[str] = None
-    claude_model: str = "claude-3-5-sonnet-20241022"
-    claude_max_tokens: int = 2048
-    
-    # OpenRouter API (alternative/additional)
-    openrouter_api_key: Optional[str] = None
-    openrouter_model: str = "openrouter/claude-3-5-sonnet"
-    
-    # Custom API Configuration
-    custom_api_url: Optional[str] = None
-    custom_api_key: Optional[str] = None
-    custom_api_model: str = "gpt-4-turbo"
-    custom_api_endpoint: Optional[str] = None  # NEW: Custom endpoint URL
-    custom_api_timeout: int = 30  # NEW: Custom endpoint timeout
-    
-    # Ollama Configuration (Local)
-    ollama_enabled: bool = False
-    ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3"
-    
-    # Gemini Configuration
-    gemini_api_key: Optional[str] = None
-    gemini_safety_settings: List[Dict[str, str]] = [
-        {'category': 'HARM_CATEGORY_HARASSMENT', 'threshold': 'BLOCK_NONE'},
-        {'category': 'HARM_CATEGORY_HATE_SPEECH', 'threshold': 'BLOCK_NONE'},
-        {'category': 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'threshold': 'BLOCK_NONE'},
-        {'category': 'HARM_CATEGORY_DANGEROUS_CONTENT', 'threshold': 'BLOCK_NONE'},
-    ]
-    
-    # Tor Network Configuration
-    tor_enabled: bool = False
-    tor_socks_proxy: str = "socks5://127.0.0.1:9050"
-
-    # System Configuration
-    root_password: str = "toor"
-
-    # =========================================================================
-    # SECURITY TOOL CONFIGURATION
-    # =========================================================================
-    
-    # Nmap settings
-    nmap_enabled: bool = True
-    nmap_path: str = "/usr/bin/nmap"
-    nmap_timeout: int = 300
-    
-    # Nuclei settings (vulnerability scanner)
-    nuclei_enabled: bool = False
-    nuclei_path: str = "/root/nuclei"
-    nuclei_templates_path: str = "/root/nuclei-templates"
-    
-    # Metasploit settings
-    metasploit_enabled: bool = False
-    metasploit_host: str = "localhost"
-    metasploit_port: int = 55553
-    metasploit_password: Optional[str] = None
-    
-    # =========================================================================
-    # SCANNING CONFIGURATION
-    # =========================================================================
-    
-    # Scan behavior
-    scan_timeout: int = 600
-    max_concurrent_scans: int = 2
-    save_scan_results: bool = True
-    
-    # Target validation
-    allow_private_ips: bool = True
-    allow_localhost: bool = False
-    
-    # =========================================================================
-    # DIRECTORIES AND PATHS
-    # =========================================================================
-    
-    base_dir: Path = Path(__file__).parent.parent.parent
-    data_dir: Path = Path.home() / ".apex_sentinel" / "data"
-    tools_dir: Path = Path.home() / ".apex_sentinel" / "tools"
-    results_dir: Path = Path.home() / ".apex_sentinel" / "results"
-    
-    # =========================================================================
-    # PYDANTIC V2 CONFIGURATION
-    # =========================================================================
-    
-    model_config = ConfigDict(
-        env_file=str(PROJECT_ROOT / ".env"),  # Use absolute path to project root .env
-        env_file_encoding="utf-8",
-        extra="ignore",
-        case_sensitive=False,
-    )
-    
-    def __init__(self, **data):
-        """Initialize settings and create required directories."""
-        super().__init__(**data)
-        # Ensure all directories exist
-        for directory in [self.data_dir, self.tools_dir, self.results_dir]:
-            directory.mkdir(parents=True, exist_ok=True)
+    def has_nuclei(self) -> bool:
+        """Check if nuclei is available"""
+        try:
+            subprocess.run([self.nuclei_path, "-version"], capture_output=True, check=True)
+            return True
+        except:
+            return False
     
     def get_model(self, provider: str) -> str:
-        """Get the model for a given provider with fallback defaults."""
-        defaults = {
-            "claude": "claude-3-5-sonnet-20241022",
-            "openrouter": "openrouter/claude-3-5-sonnet",
-            "ollama": "llama3",
-            "custom": "gpt-4-turbo",
-            "gemini": "gemini-pro"
-        }
-        
+        """Get model for provider"""
         if provider == "claude":
-            return self.claude_model or defaults["claude"]
+            return self.claude_model
         elif provider == "openrouter":
-            return self.openrouter_model or defaults["openrouter"]
-        elif provider == "ollama":
-            return self.ollama_model or defaults["ollama"]
+            return self.openrouter_model
         elif provider == "custom":
-            return self.custom_api_model or defaults["custom"]
-        elif provider == "gemini":
-            return defaults["gemini"]  # Gemini uses fixed model in URL
-        else:
-            return ""
-    
-    async def auto_detect_llm(self) -> Optional[str]:
-        """Auto-detect local LLM availability. Returns provider name if detected."""
-        try:
-            import aiohttp
-            async with aiohttp.ClientSession() as session:
-                async with session.get(
-                    self.ollama_base_url + "/api/tags", 
-                    timeout=aiohttp.ClientTimeout(total=2)
-                ) as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        if data.get("models"):
-                            return "ollama"
-        except:
-            pass
-        return None
-    
-    @property
-    def has_ai_configured(self) -> bool:
-        """Check if AI API is configured."""
-        return bool(
-            self.claude_api_key or 
-            self.openrouter_api_key or 
-            (self.custom_api_url and self.custom_api_key) or
-            self.ollama_enabled or 
-            self.gemini_api_key or
-            self.ai_provider == "ollama"
-        )
-    
-    @property
-    def has_nmap(self) -> bool:
-        """Check if nmap is available."""
-        if not self.nmap_enabled:
-            return False
-        return Path(self.nmap_path).exists()
-    
-    @property
-    def has_nuclei(self) -> bool:
-        """Check if nuclei is available."""
-        if not self.nuclei_enabled:
-            return False
-        return Path(self.nuclei_path).exists()
-    
-    @property
-    def msf_password(self) -> Optional[str]:
-        """Alias for metasploit_password for backward compatibility."""
-        return self.metasploit_password
+            return self.custom_api_model
+        elif provider == "ollama":
+            return self.ollama_model
+        return "gpt-3.5-turbo"
 
-    @property
-    def msf_host(self) -> str:
-        """Alias for metasploit_host."""
-        return self.metasploit_host
-
-    @property
-    def msf_port(self) -> int:
-        """Alias for metasploit_port."""
-        return self.metasploit_port
-
-    @property
-    def msf_ssl(self) -> bool:
-        """Default SSL setting for Metasploit RPC."""
-        return True
-
-    def get_configured_tools(self) -> dict:
-        """Get list of configured and available tools."""
-        tools = {
-            'nmap': self.has_nmap,
-            'nuclei': self.has_nuclei,
-            'metasploit': self.metasploit_enabled,
-        }
-        return {k: v for k, v in tools.items() if v}
-
-
-# Create global settings instance
-try:
-    settings = Settings()
-except Exception as e:
-    print(f"ERROR: Failed to load settings: {e}")
-    print("\nYour .env file needs at least:")
-    print("  DATABASE_URL=sqlite:///apex_sentinel.db")
-    print("  LOG_LEVEL=INFO")
-    print("\nOptional for AI features:")
-    print("  CLAUDE_API_KEY=your_api_key_here")
-    print("  OPENROUTER_API_KEY=your_api_key_here")
-    print("  OLLAMA_ENABLED=true")
-    raise
+settings = Settings()

@@ -1,1 +1,3 @@
-__version__ = "0.1.0"
+from apex_sentinel.api import create_flask_app
+
+app = create_flask_app()
