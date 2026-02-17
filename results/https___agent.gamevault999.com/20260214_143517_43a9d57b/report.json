@@ -1,0 +1,122 @@
+{
+  "id": "43a9d57b-554d-484d-822d-d886adf14fc8",
+  "target": "https://agent.gamevault999.com",
+  "description": "Perform a standard security assessment.",
+  "mode": "Quick Scan",
+  "selected_tools": [],
+  "status": "stopped",
+  "start_time": "2026-02-14T14:35:12.692104",
+  "shell": "<apex_sentinel.tools.shell.ShellTool object at 0x7f6fbbb47ce0>",
+  "findings": [],
+  "phases": [
+    {
+      "phase": "reconnaissance",
+      "target": "https://agent.gamevault999.com",
+      "results": [
+        {
+          "type": "nmap",
+          "ports": []
+        },
+        {
+          "type": "subdomains",
+          "domains": []
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ],
+      "ready_for_next_phase": true
+    },
+    {
+      "phase": "authentication",
+      "findings": [],
+      "critical_count": 0
+    },
+    {
+      "phase": "web_vulnerabilities",
+      "findings": [],
+      "raw_results": [
+        {
+          "type": "nuclei",
+          "vulnerabilities": []
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ]
+    },
+    {
+      "phase": "network_scan",
+      "findings": [],
+      "raw_data": {
+        "success": true,
+        "open_ports": [],
+        "services": [],
+        "raw_output": "Starting Nmap 7.98 ( https://nmap.org ) at 2026-02-14 14:35 -0600\nNmap done: 0 IP addresses (0 hosts up) scanned in 0.18 seconds\n"
+      }
+    }
+  ],
+  "logs": [
+    {
+      "time": "14:35:12",
+      "level": "INFO",
+      "message": "Mission initialized: Quick Scan - https://agent.gamevault999.com"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Analyzing Mission Objective: Perform a standard security assessment.",
+      "time": "14:35:12"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Generating custom attack vectors based on plan...",
+      "time": "14:35:13"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[1/6] Starting Reconnaissance Agent...",
+      "time": "14:35:13"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Reconnaissance complete.",
+      "time": "14:35:13"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[2/6] Starting Authentication Agent...",
+      "time": "14:35:16"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[3/6] Starting Web Vulnerability Agent...",
+      "time": "14:35:16"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[4/6] Starting Deep Network Scan...",
+      "time": "14:35:17"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Mission Complete. Generating Report...",
+      "time": "14:35:17"
+    },
+    {
+      "time": "14:35:17",
+      "level": "INFO",
+      "message": "Mission finished."
+    }
+  ],
+  "end_time": "2026-02-14T14:35:17.808237"
+}

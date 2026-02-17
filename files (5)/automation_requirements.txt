@@ -1,0 +1,14 @@
+# Requirements for Apex Sentinel Automation Script
+
+# Core automation
+pexpect>=4.9.0
+
+# Aider (the AI coding assistant)
+aider-chat>=0.86.0
+
+# Optional: For better logging and monitoring
+colorama>=0.4.6
+python-dotenv>=1.0.0
+
+# Optional: For token counting (verify instruction sizes)
+tiktoken>=0.5.0

@@ -1,0 +1,37 @@
+════════════════════════════════════════════════════════════════════════════
+🔴 CRITICAL: NO PLACEHOLDERS - PRODUCTION CODE ONLY 🔴
+════════════════════════════════════════════════════════════════════════════
+
+❌ FORBIDDEN:
+- NO TODO comments
+- NO "pass" in functions
+- NO mocked/simulated/fake data
+- NO placeholders or stubs
+- NO hardcoded sample responses
+
+✅ REQUIRED:
+- Complete, working implementations
+- Real tool integrations (actual subprocess calls)
+- Real database operations (SQLAlchemy queries)
+- Real AI calls (OpenAI/Anthropic/Ollama APIs)
+- Full error handling (try/except blocks)
+- Input validation that actually validates
+- All tests must pass
+
+❌ WRONG:
+    def exploit(target):
+        # TODO: implement
+        pass
+
+✅ CORRECT:
+    async def exploit(target: str) -> ExploitResult:
+        msf = MetasploitClient(host=settings.msf_host)
+        try:
+            result = msf.modules.use('exploit', module)
+            return ExploitResult(success=True, data=result)
+        except Exception as e:
+            return ExploitResult(success=False, error=str(e))
+
+COMPLETION: Say "I HAVE FINISHED" ONLY when 100% complete with zero placeholders.
+
+════════════════════════════════════════════════════════════════════════════

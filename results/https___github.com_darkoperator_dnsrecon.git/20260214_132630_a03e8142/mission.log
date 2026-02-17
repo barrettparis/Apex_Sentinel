@@ -1,0 +1,20 @@
+[13:26:16] [INFO] Mission initialized: installation - https://github.com/darkoperator/dnsrecon.git
+[1771097176.9748025] [INFO] Starting installation of dnsrecon from https://github.com/darkoperator/dnsrecon.git...
+[1771097176.975084] [INFO] Install path: /home/harmless/.apex_sentinel/tools/dnsrecon
+[1771097176.9829798] [INFO] Cloning repository...
+[1771097178.665393] [INFO] Clone successful. Analyzing...
+[1771097178.6655698] [INFO] Analyzing repository structure...
+[1771097178.674222] [INFO] Consulting AI for installation strategy...
+[1771097183.9137938] [INFO] Executing: curl -LsSf https://astral.sh/uv/install.sh | sh
+[1771097188.264944] [INFO] no checksums to verify
+installing to /home/harmless/.local/bin
+  uv
+  uvx
+everything's installed!
+[1771097188.265142] [INFO] Executing: cd /home/harmless/.apex_sentinel/tools/dnsrecon
+[1771097188.2710013] [INFO] 
+[1771097188.2712126] [INFO] Executing: uv sync
+[1771097190.2388368] [INFO] 
+[1771097190.2390215] [INFO] Verifying installation with: uv run dnsrecon --help
+[1771097190.7868268] [INFO] Tool verified successfully.
+[1771097190.7873702] [SUCCESS] Tool 'dnsrecon' registered and ready for use.

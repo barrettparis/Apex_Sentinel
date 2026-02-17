@@ -1,0 +1,231 @@
+{
+  "id": "53b1891d-c2de-491e-bd04-46219f9fa7e7",
+  "target": "agent.gamevault999.com",
+  "description": "perform skipfish on target\n",
+  "selected_tools": [],
+  "status": "stopped",
+  "start_time": "2026-02-13T17:55:46.249841",
+  "shell": "<apex_sentinel.tools.shell.ShellTool object at 0x7f6a6acbe5d0>",
+  "findings": [
+    {
+      "title": "Open Port 80/http",
+      "severity": "INFO",
+      "description": "Port 80 is open running http",
+      "location": "agent.gamevault999.com:80",
+      "tool": "nmap",
+      "timestamp": "2026-02-13T17:55:50.086364"
+    },
+    {
+      "title": "Open Port 443/https",
+      "severity": "INFO",
+      "description": "Port 443 is open running https",
+      "location": "agent.gamevault999.com:443",
+      "tool": "nmap",
+      "timestamp": "2026-02-13T17:55:50.186862"
+    },
+    {
+      "title": "Open Port 8888/sun-answerbook",
+      "severity": "INFO",
+      "description": "Port 8888 is open running sun-answerbook",
+      "location": "agent.gamevault999.com:8888",
+      "tool": "nmap",
+      "timestamp": "2026-02-13T17:55:50.287338"
+    },
+    {
+      "title": "Service: http",
+      "severity": "INFO",
+      "description": "Version: nginx",
+      "location": "Port ?",
+      "tool": "network_agent",
+      "timestamp": "2026-02-13T17:56:18.495569"
+    },
+    {
+      "title": "Service: ssl/http",
+      "severity": "INFO",
+      "description": "Version: nginx",
+      "location": "Port ?",
+      "tool": "network_agent",
+      "timestamp": "2026-02-13T17:56:18.596000"
+    },
+    {
+      "title": "Service: http",
+      "severity": "INFO",
+      "description": "Version: nginx",
+      "location": "Port ?",
+      "tool": "network_agent",
+      "timestamp": "2026-02-13T17:56:18.696460"
+    }
+  ],
+  "phases": [
+    {
+      "phase": "reconnaissance",
+      "target": "agent.gamevault999.com",
+      "results": [
+        {
+          "type": "nmap",
+          "ports": [
+            {
+              "port": 80,
+              "protocol": "tcp",
+              "service": "http",
+              "version": ""
+            },
+            {
+              "port": 443,
+              "protocol": "tcp",
+              "service": "https",
+              "version": ""
+            },
+            {
+              "port": 8888,
+              "protocol": "tcp",
+              "service": "sun-answerbook",
+              "version": ""
+            }
+          ]
+        },
+        {
+          "type": "subdomains",
+          "domains": []
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ],
+      "ready_for_next_phase": true
+    },
+    {
+      "phase": "authentication",
+      "findings": [],
+      "critical_count": 0
+    },
+    {
+      "phase": "web_vulnerabilities",
+      "findings": [],
+      "raw_results": [
+        {
+          "type": "nuclei",
+          "vulnerabilities": []
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ]
+    },
+    {
+      "phase": "network_scan",
+      "findings": [
+        {
+          "type": "Service Detected",
+          "title": "Service: http",
+          "severity": "INFO",
+          "description": "Version: nginx",
+          "location": "Port ?"
+        },
+        {
+          "type": "Service Detected",
+          "title": "Service: ssl/http",
+          "severity": "INFO",
+          "description": "Version: nginx",
+          "location": "Port ?"
+        },
+        {
+          "type": "Service Detected",
+          "title": "Service: http",
+          "severity": "INFO",
+          "description": "Version: nginx",
+          "location": "Port ?"
+        }
+      ],
+      "raw_data": {
+        "success": true,
+        "open_ports": [
+          {
+            "port": 80,
+            "protocol": "tcp",
+            "service": "http",
+            "version": "nginx"
+          },
+          {
+            "port": 443,
+            "protocol": "tcp",
+            "service": "ssl/http",
+            "version": "nginx"
+          },
+          {
+            "port": 8888,
+            "protocol": "tcp",
+            "service": "http",
+            "version": "nginx"
+          }
+        ],
+        "services": [
+          {
+            "name": "http",
+            "version": "nginx"
+          },
+          {
+            "name": "ssl/http",
+            "version": "nginx"
+          },
+          {
+            "name": "http",
+            "version": "nginx"
+          }
+        ],
+        "raw_output": "Starting Nmap 7.98 ( https://nmap.org ) at 2026-02-13 17:55 -0600\nNmap scan report for agent.gamevault999.com (47.251.66.131)\nHost is up (0.070s latency).\nNot shown: 995 filtered tcp ports (no-response)\nPORT     STATE  SERVICE  VERSION\n80/tcp   open   http     nginx\n|_http-title: Did not follow redirect to https://agent.gamevault999.com/\n443/tcp  open   ssl/http nginx\n|_ssl-date: TLS randomness does not represent time\n| tls-nextprotoneg: \n|   h2\n|_  http/1.1\n| ssl-cert: Subject: commonName=agent.gamevault999.com\n| Subject Alternative Name: DNS:agent.gamevault999.com\n| Not valid before: 2025-12-21T05:12:07\n|_Not valid after:  2026-03-21T05:12:06\n|_http-title: Backend\n| tls-alpn: \n|   h2\n|_  http/1.1\n1801/tcp closed msmq\n3306/tcp closed mysql\n8888/tcp open   http     nginx\n|_http-title: 404 Not Found\n\nService detection performed. Please report any incorrect results at https://nmap.org/submit/ .\nNmap done: 1 IP address (1 host up) scanned in 25.72 seconds\n"
+      }
+    }
+  ],
+  "logs": [
+    {
+      "time": "17:55:46",
+      "level": "INFO",
+      "message": "Mission initialized against agent.gamevault999.com"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[1/6] Starting Reconnaissance Agent...",
+      "time": "17:55:49"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Reconnaissance complete.",
+      "time": "17:55:49"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[2/6] Starting Authentication Agent...",
+      "time": "17:55:51"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[3/6] Starting Web Vulnerability Agent...",
+      "time": "17:55:52"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[4/6] Starting Deep Network Scan...",
+      "time": "17:56:18"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Mission Complete. Generating Report...",
+      "time": "17:56:19"
+    },
+    {
+      "time": "17:56:19",
+      "level": "INFO",
+      "message": "Mission finished."
+    }
+  ],
+  "end_time": "2026-02-13T17:56:19.202107"
+}

@@ -1,0 +1,8 @@
+# Kali Linux Repository
+# Updated for Kali Rolling
+deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
+deb-src http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
+
+# Kali Linux Security Repository
+deb http://security.kali.org/kali-security kali-rolling main contrib non-free non-free-firmware
+deb-src http://security.kali.org/kali-security kali-rolling main contrib non-free non-free-firmware

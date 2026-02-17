@@ -1,0 +1,2 @@
+[13:23:45] [INFO] Mission initialized: installation - https://github.com/darkoperator/dnsrecon.git
+[13:23:45] [ERROR] CRITICAL ERROR: object async_generator can't be used in 'await' expression
