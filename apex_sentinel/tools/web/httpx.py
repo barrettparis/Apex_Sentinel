@@ -1,44 +1,37 @@
 import asyncio
-import subprocess
-from typing import Dict, Any
+import logging
+from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 
-class HttpxTool(BaseTool):
-    name = "httpx"
-    
-    async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
-        """Execute httpx scan"""
-        try:
-            # Build command
-            cmd = ["httpx", target]
-            if options:
-                cmd.extend(options.split())
-            
-            # Run httpx
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            
-            stdout, stderr = await process.communicate()
-            return {
-                "success": process.returncode == 0,
-                "stdout": stdout.decode(),
-                "stderr": stderr.decode(),
-                "command": " ".join(cmd)
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-                "command": " ".join(cmd)
-            }
+logger = logging.getLogger(__name__)
 
-    def check_available(self) -> bool:
-        """Check if httpx is available"""
+class HttpxTool(BaseTool):
+    """
+    HTTPX web server discovery tool.
+    """
+    
+    tool_name = "httpx"
+    
+    async def execute(self, targets: List[str]) -> Dict[str, Any]:
+        """
+        Execute HTTPX to find live web servers.
+        
+        Args:
+            targets: List of targets to scan
+            
+        Returns:
+            Dictionary with command output
+        """
+        targets_str = " ".join(targets)
+        command = f"httpx -silent -follow-redirects -timeout 5 {targets_str}"
+        shell_tool = registry.get("shell")
+        
+        if not shell_tool:
+            return {"error": "Shell tool not available"}
+        
         try:
-            subprocess.run(["httpx", "--version"], capture_output=True, check=True)
-            return True
-        except:
-            return False
+            result = await shell_tool.execute(command)
+            return result
+        except Exception as e:
+            logger.error(f"HTTPX execution failed: {e}")
+            return {"error": str(e)}

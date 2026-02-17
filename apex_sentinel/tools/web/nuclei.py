@@ -1,44 +1,36 @@
 import asyncio
-import subprocess
+import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
 
-class NucleiTool(BaseTool):
-    name = "nuclei"
-    
-    async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
-        """Execute nuclei scan"""
-        try:
-            # Build command
-            cmd = ["nuclei", "-u", target]
-            if options:
-                cmd.extend(options.split())
-            
-            # Run nuclei
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            
-            stdout, stderr = await process.communicate()
-            return {
-                "success": process.returncode == 0,
-                "stdout": stdout.decode(),
-                "stderr": stderr.decode(),
-                "command": " ".join(cmd)
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-                "command": " ".join(cmd)
-            }
+logger = logging.getLogger(__name__)
 
-    def check_available(self) -> bool:
-        """Check if nuclei is available"""
+class NucleiTool(BaseTool):
+    """
+    Nuclei vulnerability scanner.
+    """
+    
+    tool_name = "nuclei"
+    
+    async def execute(self, target: str) -> Dict[str, Any]:
+        """
+        Execute Nuclei vulnerability scan.
+        
+        Args:
+            target: Target URL or IP
+            
+        Returns:
+            Dictionary with command output
+        """
+        command = f"nuclei -silent -target {target}"
+        shell_tool = registry.get("shell")
+        
+        if not shell_tool:
+            return {"error": "Shell tool not available"}
+        
         try:
-            subprocess.run(["nuclei", "-version"], capture_output=True, check=True)
-            return True
-        except:
-            return False
+            result = await shell_tool.execute(command)
+            return result
+        except Exception as e:
+            logger.error(f"Nuclei execution failed: {e}")
+            return {"error": str(e)}

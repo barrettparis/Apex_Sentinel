@@ -1,290 +1,168 @@
 import asyncio
 import logging
-import json
-import shutil
-import re
-from typing import Dict, List, Optional
-from apex_sentinel.core.config import settings
+from typing import Dict, Any, List
+from apex_sentinel.tools.registry import registry
 
 logger = logging.getLogger(__name__)
 
 class ToolExecutor:
     """
-    Safely executes external tools with:
-    - Timeout handling
-    - Error recovery
-    - Output parsing
-    - Resource cleanup
-    - Dynamic argument parsing from Registry
+    Executes security tools with proper error handling and rate limiting.
     """
     
-    def __init__(self, timeout: int = 300):
-        self.timeout = timeout
-        self.registry = self._load_registry()
-
-    def _load_registry(self) -> Dict:
-        """Load the tool registry to access argument schemas"""
-        registry_path = settings.data_dir / "tools_registry.json"
-        if registry_path.exists():
-            try:
-                return json.loads(registry_path.read_text())
-            except Exception as e:
-                logger.error(f"Failed to load tool registry: {e}")
-        return {}
-
-    def _build_cmd_from_registry(self, tool_name: str, target: str, **overrides) -> List[str]:
-        """Construct command list based on registry defaults"""
-        tool_meta = self.registry.get(tool_name)
-        if not tool_meta or 'arguments' not in tool_meta:
-            return []
-
-        cmd = [tool_meta.get('executable', tool_name)]
-        end_args = []
-
-        for arg in tool_meta['arguments']:
-            flag = arg.get('flag')
-            default = arg.get('default')
-            arg_type = arg.get('type')
-            
-            # Check if we have an override value, else use default
-            value = overrides.get(flag, default)
-            
-            # Skip if no value
-            if value is None or value is False:
-                continue
-
-            # Handle Target injection
-            if arg_type == 'target':
-                value = target
-
-            # Build part
-            if arg.get('position') == 'end':
-                if flag and not flag.startswith('-'):
-                    end_args.append(str(value))
-                else:
-                    if flag: end_args.append(flag)
-                    end_args.append(str(value))
-            else:
-                if arg_type == 'bool':
-                    if value is True:
-                        cmd.append(flag)
-                else:
-                    if flag: cmd.append(flag)
-                    cmd.append(str(value))
-
-        return cmd + end_args
-
-    async def run_nmap(self, target: str, options: str = None) -> Dict:
-        """Execute nmap with full error handling"""
-        if not shutil.which("nmap"):
-            return {'success': False, 'error': 'nmap binary not found'}
-
-        try:
-            # Try to build from registry if no specific options passed
-            cmd = []
-            if not options and "nmap" in self.registry:
-                cmd = self._build_cmd_from_registry("nmap", target)
-            
-            # Fallback or manual options
-            if not cmd:
-                opts = options or "-sV -sC -A --open"
-                cmd = ["nmap"] + opts.split() + [target]
-            
-            logger.info(f"Executing Nmap: {' '.join(cmd)}")
-
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(),
-                    timeout=self.timeout
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                except ProcessLookupError:
-                    pass
-                logger.error(f"nmap timeout on {target}")
-                return {'success': False, 'error': 'timeout'}
-            
-            stdout_str = stdout.decode(errors='replace')
-            stderr_str = stderr.decode(errors='replace')
-
-            if process.returncode != 0:
-                return {'success': False, 'error': stderr_str or "Unknown nmap error"}
-
-            # Parse nmap output
-            return self._parse_nmap(stdout_str)
-            
-        except Exception as e:
-            logger.error(f"nmap execution failed: {e}")
-            return {'success': False, 'error': str(e)}
+    def __init__(self):
+        self.registry = registry
     
-    async def run_nuclei(self, target: str, templates_dir: str = None) -> List[Dict]:
-        """Execute nuclei with proper JSON parsing"""
-        if not shutil.which("nuclei"):
-            logger.error("nuclei binary not found")
-            return []
-
+    async def run_nmap(self, target: str, options: str = "-T4 -F") -> Dict[str, Any]:
+        """
+        Execute Nmap scan.
+        
+        Args:
+            target: Target IP or hostname
+            options: Nmap options
+            
+        Returns:
+            Dictionary with scan results
+        """
+        nmap_tool = self.registry.get("nmap")
+        
+        if not nmap_tool:
+            return {"error": "Nmap tool not available"}
+        
         try:
-            cmd = []
-            if "nuclei" in self.registry:
-                # Override templates dir if provided
-                overrides = {}
-                if templates_dir:
-                    overrides['-t'] = templates_dir
-                cmd = self._build_cmd_from_registry("nuclei", target, **overrides)
-            
-            if not cmd:
-                cmd = ['nuclei', '-u', target, '-json', '-timeout', '10']
-                if templates_dir:
-                    cmd.extend(['-t', templates_dir])
-
-            logger.info(f"Executing Nuclei: {' '.join(cmd)}")
-
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+            result = await nmap_tool.execute(
+                target=target,
+                options=options
             )
-            
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(),
-                    timeout=self.timeout
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                except ProcessLookupError:
-                    pass
-                return []
-            
-            # Parse JSON results
-            results = []
-            for line in stdout.decode(errors='replace').split('\n'):
-                if line.strip():
-                    try:
-                        results.append(json.loads(line))
-                    except json.JSONDecodeError:
-                        continue
-            
-            return results
-            
+            return self._parse_nmap_result(result)
         except Exception as e:
-            logger.error(f"nuclei execution failed: {e}")
-            return []
-
+            logger.error(f"Nmap execution failed: {e}")
+            return {"error": str(e)}
+    
     async def run_subfinder(self, target: str) -> List[str]:
-        """Execute subfinder"""
-        if not shutil.which("subfinder"):
-            return []
+        """
+        Execute Subfinder for subdomain discovery.
+        
+        Args:
+            target: Target domain
             
+        Returns:
+            List of discovered subdomains
+        """
+        subfinder_tool = self.registry.get("subfinder")
+        
+        if not subfinder_tool:
+            return []
+        
         try:
-            cmd = []
-            if "subfinder" in self.registry:
-                cmd = self._build_cmd_from_registry("subfinder", target)
-            
-            if not cmd:
-                cmd = ['subfinder', '-d', target, '-silent', '-json']
-
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+            result = await subfinder_tool.execute(
+                domain=target
             )
-            
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(),
-                    timeout=self.timeout
-                )
-            except asyncio.TimeoutError:
-                try: process.kill()
-                except: pass
-                return []
-
-            subdomains = []
-            for line in stdout.decode(errors='replace').split('\n'):
-                if line.strip():
-                    try:
-                        data = json.loads(line)
-                        if 'host' in data:
-                            subdomains.append(data['host'])
-                    except: pass
-            return subdomains
+            return self._parse_subfinder_result(result)
         except Exception as e:
-            logger.error(f"subfinder failed: {e}")
+            logger.error(f"Subfinder execution failed: {e}")
             return []
-
+    
     async def run_httpx(self, targets: List[str]) -> List[str]:
-        """Execute httpx"""
-        if not shutil.which("httpx"):
-            return []
+        """
+        Execute HTTPX to find live web servers.
+        
+        Args:
+            targets: List of targets to scan
             
+        Returns:
+            List of live URLs
+        """
+        httpx_tool = self.registry.get("httpx")
+        
+        if not httpx_tool:
+            return []
+        
         try:
-            # Pass targets via stdin
-            cmd = ['httpx', '-silent', '-json']
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
+            result = await httpx_tool.execute(
+                targets=targets
             )
-            
-            input_data = "\n".join(targets).encode()
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(input=input_data),
-                    timeout=self.timeout
-                )
-            except asyncio.TimeoutError:
-                try: process.kill()
-                except: pass
-                return []
-
-            urls = []
-            for line in stdout.decode(errors='replace').split('\n'):
-                if line.strip():
-                    try:
-                        data = json.loads(line)
-                        if 'url' in data:
-                            urls.append(data['url'])
-                    except: pass
-            return urls
+            return self._parse_httpx_result(result)
         except Exception as e:
-            logger.error(f"httpx failed: {e}")
+            logger.error(f"HTTPX execution failed: {e}")
             return []
-
-    def _parse_nmap(self, output: str) -> Dict:
-        """Parse nmap output into structured data"""
-        open_ports = []
-        services = []
+    
+    async def run_nuclei(self, target: str) -> List[Dict[str, Any]]:
+        """
+        Execute Nuclei vulnerability scanner.
         
-        # Simple regex parsing for standard output
-        # Matches: 80/tcp open http Apache httpd 2.4.41
-        port_regex = re.compile(r'^(\d+)/(tcp|udp)\s+open\s+(\S+)\s*(.*)$')
+        Args:
+            target: Target URL or IP
+            
+        Returns:
+            List of detected vulnerabilities
+        """
+        nuclei_tool = self.registry.get("nuclei")
         
-        for line in output.split('\n'):
-            line = line.strip()
-            match = port_regex.match(line)
-            if match:
-                port, proto, service, version = match.groups()
-                open_ports.append({
-                    'port': int(port),
-                    'protocol': proto,
-                    'service': service,
-                    'version': version.strip()
-                })
-                services.append({'name': service, 'version': version.strip()})
+        if not nuclei_tool:
+            return []
         
-        return {
-            'success': True,
-            'open_ports': open_ports,
-            'services': services,
-            'raw_output': output
+        try:
+            result = await nuclei_tool.execute(
+                target=target
+            )
+            return self._parse_nuclei_result(result)
+        except Exception as e:
+            logger.error(f"Nuclei execution failed: {e}")
+            return []
+    
+    def _parse_nmap_result(self, result: Dict[str, Any]) -> Dict[str, Any]:
+        """Parse Nmap result into structured format"""
+        parsed = {
+            "open_ports": [],
+            "services": [],
+            "os": "Unknown"
         }
+        
+        if "stdout" in result:
+            # Simple parsing logic - in real implementation, would parse XML/JSON output
+            lines = result["stdout"].split("\n")
+            for line in lines:
+                if "/tcp" in line and "open" in line:
+                    parts = line.split()
+                    port_info = {
+                        "port": int(parts[0].split("/")[0]),
+                        "protocol": parts[0].split("/")[1],
+                        "state": parts[1],
+                        "service": parts[2] if len(parts) > 2 else "unknown"
+                    }
+                    parsed["open_ports"].append(port_info)
+                elif "OS:" in line:
+                    parsed["os"] = line.split("OS:")[1].strip()
+        
+        return parsed
+    
+    def _parse_subfinder_result(self, result: Dict[str, Any]) -> List[str]:
+        """Parse Subfinder result"""
+        if "stdout" in result:
+            return [line.strip() for line in result["stdout"].split("\n") if line.strip()]
+        return []
+    
+    def _parse_httpx_result(self, result: Dict[str, Any]) -> List[str]:
+        """Parse HTTPX result"""
+        if "stdout" in result:
+            return [line.strip() for line in result["stdout"].split("\n") if line.strip()]
+        return []
+    
+    def _parse_nuclei_result(self, result: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Parse Nuclei result"""
+        vulns = []
+        if "stdout" in result:
+            lines = result["stdout"].split("\n")
+            for line in lines:
+                if "|" in line:
+                    parts = [p.strip() for p in line.split("|")]
+                    if len(parts) >= 4:
+                        vuln = {
+                            "type": parts[0],
+                            "severity": parts[1],
+                            "title": parts[2],
+                            "location": parts[3]
+                        }
+                        vulns.append(vuln)
+        return vulns

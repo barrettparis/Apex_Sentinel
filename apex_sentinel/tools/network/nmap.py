@@ -1,44 +1,37 @@
 import asyncio
-import subprocess
+import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
 
-class NmapTool(BaseTool):
-    name = "nmap"
-    
-    async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
-        """Execute nmap scan"""
-        try:
-            # Build command
-            cmd = ["nmap", target]
-            if options:
-                cmd.extend(options.split())
-            
-            # Run nmap
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
-            
-            stdout, stderr = await process.communicate()
-            return {
-                "success": process.returncode == 0,
-                "stdout": stdout.decode(),
-                "stderr": stderr.decode(),
-                "command": " ".join(cmd)
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-                "command": " ".join(cmd)
-            }
+logger = logging.getLogger(__name__)
 
-    def check_available(self) -> bool:
-        """Check if nmap is available"""
+class NmapTool(BaseTool):
+    """
+    Nmap network scanning tool.
+    """
+    
+    tool_name = "nmap"
+    
+    async def execute(self, target: str, options: str = "-T4 -F") -> Dict[str, Any]:
+        """
+        Execute Nmap scan.
+        
+        Args:
+            target: Target IP or hostname
+            options: Nmap options
+            
+        Returns:
+            Dictionary with command output
+        """
+        command = f"nmap {options} {target}"
+        shell_tool = registry.get("shell")
+        
+        if not shell_tool:
+            return {"error": "Shell tool not available"}
+        
         try:
-            subprocess.run(["nmap", "--version"], capture_output=True, check=True)
-            return True
-        except:
-            return False
+            result = await shell_tool.execute(command)
+            return result
+        except Exception as e:
+            logger.error(f"Nmap execution failed: {e}")
+            return {"error": str(e)}
