@@ -1,2 +1,26 @@
-.aider*
+# Secrets and API keys
 .env
+*.key
+*.pem
+config.json
+secrets.txt
+
+# Large files
+*.bin
+*.safetensors
+models/
+*.db
+
+# Python
+__pycache__/
+*.pyc
+venv/
+*.egg-info/
+
+# Logs
+*.log
+automation.log
+
+# OS files
+.DS_Store
+Thumbs.db
