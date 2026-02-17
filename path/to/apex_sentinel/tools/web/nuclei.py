@@ -2,18 +2,15 @@ import asyncio
 import logging
 from typing import Dict, Any
 from apex_sentinel.tools.base import BaseTool
-from apex_sentinel.tools.registry import registry
 
 logger = logging.getLogger(__name__)
 
 class NucleiTool(BaseTool):
-    """Nuclei vulnerability scanner."""
-    
     tool_name = "nuclei"
     
     async def execute(self, target: str) -> Dict[str, Any]:
         """
-        Execute Nuclei vulnerability scan.
+        Execute Nuclei vulnerability scanner.
         
         Args:
             target: Target URL or IP
@@ -25,14 +22,14 @@ class NucleiTool(BaseTool):
         shell_tool = registry.get("shell")
         
         if not shell_tool:
-            logger.error(f"Shell tool not available for {target}")
-            return {"error": f"Shell tool not available for {target}"}
+            logger.error(f"Shell tool not available")
+            return {"error": "Shell tool not available"}
         
         try:
             result = await shell_tool.execute(command)
             return self._parse_nuclei_result(result)
         except Exception as e:
-            logger.error(f"Nuclei execution failed for {target}: {e}")
+            logger.error(f"Nuclei execution failed: {e}")
             return {"error": str(e)}
 
     def _parse_nuclei_result(self, result: Dict[str, Any]) -> Dict[str, Any]:
@@ -51,7 +48,7 @@ class NucleiTool(BaseTool):
     
     def _extract_severity(self, line: str) -> str:
         """Extract severity from Nuclei output line"""
-        # Simple heuristic - in real implementation would be more sophisticated
+        # Improved heuristic - in real implementation would be more sophisticated
         if "high" in line.lower():
             return "high"
         elif "medium" in line.lower():

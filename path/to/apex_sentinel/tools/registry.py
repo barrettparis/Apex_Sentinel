@@ -1,23 +1,34 @@
-# Updated registry with improved structure and logging
 import os
 import json
 import logging
 from typing import Dict, Any
+from apex_sentinel.tools.base import BaseTool
 
 logger = logging.getLogger(__name__)
 
 class ToolRegistry:
-    def __init__(self):
-        self._tools: Dict[str, BaseTool] = {}
-        self._load_tools()
+    """
+    Registry for managing tools.
+    """
+    
+    tool_name = "base"
+    
+    tool_name_upper = tool_name.upper()
+    
+    @classmethod
+    def get_tool(cls, name: str) -> BaseTool:
+        """Get a tool by name"""
+        if name == tool_name_upper:
+            return cls._create_tool_instance(name, name)
+        return None
 
-    def _load_tools(self):
-        """Load tools from actual installed locations"""
+    @classmethod
+    def _load_tools(cls):
+        """Load tools from installed locations"""
         common_paths = [
             os.path.join(os.getcwd(), "..", "tools"),
             os.path.join(os.getcwd(), "..", "src"),
             os.path.join(os.getcwd(), "..", "data"),
-            os.path.join(os.getcwd(), "..", "config"),
             os.path.join(os.getcwd(), "..", "scripts")
         ]
 
@@ -26,32 +37,37 @@ class ToolRegistry:
                 for item in os.listdir(path):
                     full_path = os.path.join(path, item)
                     if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
-                        self._tools[item] = self._create_tool_instance(item, full_path)
-
-    def _create_tool_instance(self, name: str, path: str) -> BaseTool:
-        """Create a tool instance for a discovered tool"""
-        class DiscoveredTool(BaseTool):
-            tool_name = name
-
-            async def execute(self, **kwargs) -> Dict[str, Any]:
-                try:
-                    shell_tool = registry.get("shell")
-                    if not shell_tool:
-                        logger.error(f"Shell tool not found for {name}")
-                        return {"error": f"Shell tool not available for {name}"}
-                    
-                    result = await shell_tool.execute(**kwargs)
-                    return result
-                except Exception as e:
-                    logger.error(f"Error executing {name}: {e}")
-                    return {"error": str(e)}
-
-        return DiscoveredTool()
+                        # Check if it's a known security tool
+                        if self._is_security_tool(item):
+                            cls._tools[item] = cls._create_tool_instance(item, full_path)
+                            logger.info(f"Loaded security tool: {item}")
+                        else:
+                            logger.info(f"Found potential security tool: {item}")
+                            
+                        # Restore actual tool instances
+                        for tool_name, tool_class in registry.get_tools.items():
+                            if tool_name == item:
+                                tool = tool_class()
+                                tool._tools[tool_name] = tool
+                                logger.info(f"Restored tool: {tool_name}")
+                                break
+    
+    def _is_security_tool(self, name: str) -> bool:
+        """Check if a tool name matches known security tools"""
+        security_keywords = [
+            "nmap", "subfinder", "nuclei", "sqlmap", "metasploit",
+            "hydra", "nikto", "masscan", "wfuzz", "burp",
+            "aircrack", "wireshark", "tcpdump"
+        ]
+        return any(keyword in name.lower() for keyword in security_keywords)
 
     def get(self, tool_name: str) -> BaseTool:
         """Get a tool by name"""
-        return self._tools.get(tool_name)
-
+        tool = self._tools.get(tool_name)
+        if tool:
+            return tool
+        return self._create_tool_instance(tool_name, tool_name)
+    
     def save_registry(self):
         """Save the registry state to a JSON file"""
         registry_data = {
@@ -68,11 +84,10 @@ class ToolRegistry:
                 registry_data = json.load(f)
                 
                 # Restore actual tool instances
-                for tool_name in registry_data["tools"]:
+                for tool_name, tool_class in registry.get_tools.items():
                     if tool_name not in self._tools:
-                        self._tools[tool_name] = self._create_tool_instance(tool_name, tool_name)
-                
-                logger.info(f"Loaded registry with {len(registry_data['tools'])} tools")
+                        self._tools[tool_name] = tool_class()
+                        logger.info(f"Loaded tool: {tool_name}")
         except Exception as e:
             logger.error(f"Failed to load registry: {e}")
 
