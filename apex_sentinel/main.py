@@ -7,8 +7,8 @@ def main():
     Entry point for Apex Sentinel.
     Launches the API server and Dashboard.
     """
-    print("🚀 Starting Apex Sentinel Command Center...")
-    print("👉 Access the dashboard at: http://127.0.0.1:8000")
+    print("Hey! Apex Sentinel is up and running!")
+    print("Check it out at http://127.0.0.1:8000")
     
     # Ensure we are running from the root directory context
     sys.path.append(os.getcwd())
