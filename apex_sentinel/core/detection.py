@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from typing import List, Dict, Any
+import json
 from apex_sentinel.ai.pentester_system_prompt import PENTESTER_SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
