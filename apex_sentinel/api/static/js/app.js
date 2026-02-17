@@ -162,12 +162,13 @@ async function handleTerminalInput(e) {
             const data = await response.json();
             
             if (data.ai_command) {
-                addTerminalLine("AI", `Executing: ${data.ai_command}`, "ai-cmd");
+                addTerminalLine("AI", `Generated Command: ${data.ai_command}`, "ai-cmd");
             }
             
             if (data.stdout) addTerminalLine("Output", data.stdout, "output");
             if (data.stderr) addTerminalLine("Error", data.stderr, "error");
             if (data.error) addTerminalLine("System", data.error, "error");
+            if (data.status === "executed" && data.output) addTerminalLine("Result", data.output, "output");
             
         } catch (err) {
             addTerminalLine("System", "Connection error.", "error");

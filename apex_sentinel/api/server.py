@@ -112,11 +112,26 @@ def create_access_token(data: dict, expires_delta: timedelta = None):
     return encoded_jwt
 
 async def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    # Always return a dummy user object to bypass auth
-    class DummyUser:
-        id = 1
-        username = "admin"
-    return DummyUser()
+    if not AUTH_AVAILABLE:
+        class DummyUser:
+            id = 1
+            username = "admin"
+        return DummyUser()
+
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            raise HTTPException(status_code=401, detail="Invalid token")
+    except JWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+        
+    user = db.query(DBUser).filter(DBUser.username == username).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
 
 # --- MODELS ---
 class MissionRequest(BaseModel):

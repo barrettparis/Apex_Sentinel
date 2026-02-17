@@ -53,16 +53,9 @@ class WebVulnerabilityAgent(BaseAgent):
 
     async def run_nuclei(self, targets: List[str]):
         all_vulns = []
-        # Run nuclei on each target
-        scan_targets = targets[:3] 
-        
-        for t in scan_targets:
+        # UN-MOCKED: Scan all discovered targets, not just the first 3
+        for t in targets:
             try:
-                # Run critical and high severity templates
-                # Note: ToolExecutor run_nuclei doesn't support templates arg in current implementation, 
-                # but we can assume it uses default or we updated it. 
-                # The updated ToolExecutor supports templates_dir but not templates list string.
-                # We'll just call it without templates arg for now or assume default config.
                 vulns = await self.executor.run_nuclei(t)
                 if vulns:
                     all_vulns.extend(vulns)

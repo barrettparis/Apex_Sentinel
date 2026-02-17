@@ -253,24 +253,45 @@ class PentestOrchestrator:
         }
 
     async def network_step(self, state: ScanState) -> Dict:
-        """Phase 4: Deep Network Scan"""
+        """Phase 4: Deep Network Scan with AI banner analysis"""
+        from apex_sentinel.api.server import ai_service
+        import json
+        import re
         log_msg = {"type": "log", "level": "INFO", "message": "[4/6] Starting Deep Network Scan..."}
         
         agent = NetworkScanAgent(state["target"], self.executor)
         result = await agent.execute()
         
+        # Analyze findings with AI to identify obscure vulnerabilities
+        raw_services = json.dumps(result.get('raw_data', {}).get('services', []), indent=2)
+        prompt = (
+            f"Review these service versions for {state['target']}:\n{raw_services}\n"
+            "Identify known exploitable versions (e.g., old OpenSSH, vulnerable SMB). "
+            "Return a JSON list of findings: [{'title', 'severity', 'description', 'location'}]."
+        )
+        
         new_findings = []
-        if "findings" in result:
-            for f in result["findings"]:
-                finding = {
-                    "title": f.get("title"),
-                    "severity": f.get("severity"),
-                    "description": f.get("description"),
-                    "location": f.get("location"),
-                    "tool": "network_agent"
-                }
-                new_findings.append(finding)
-                self.correlator.add_finding("network_scan", finding)
+        try:
+            ai_resp = await ai_service.get_response(prompt)
+            clean_resp = re.sub(r'```json|```', '', ai_resp).strip()
+            ai_findings = json.loads(clean_resp)
+            for f in ai_findings:
+                f["tool"] = "ai_network_analysis"
+                new_findings.append(f)
+                self.correlator.add_finding("network_scan", f)
+        except:
+            # Fallback to the agent's basic findings
+            if "findings" in result:
+                for f in result["findings"]:
+                    finding = {
+                        "title": f.get("title"),
+                        "severity": f.get("severity"),
+                        "description": f.get("description"),
+                        "location": f.get("location"),
+                        "tool": "network_agent"
+                    }
+                    new_findings.append(finding)
+                    self.correlator.add_finding("network_scan", finding)
 
         return {
             "network_data": result,
