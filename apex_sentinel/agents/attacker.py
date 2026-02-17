@@ -23,7 +23,7 @@ class AttackerState(BaseModel):
     next_action: Optional[str] = None
 
 class ScriptIntelligence:
-    """Deterministic logic to map vulnerabilities to attack scripts."""
+    """Deterministic logic to map vulnerabilities to attack scripts with AI fallback."""
     
     SIGNATURES = {
         r"vsftpd\s+2\.3\.4": {"module": "exploit/unix/ftp/vsftpd_234_backdoor", "payload": "cmd/unix/interact", "port": 21},
@@ -37,7 +37,8 @@ class ScriptIntelligence:
     }
 
     @classmethod
-    def analyze(cls, vulnerabilities: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    async def analyze(cls, vulnerabilities: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        # 1. Try static signatures first
         for vuln in vulnerabilities:
             search_text = f"{vuln.get('description', '')} {vuln.get('name', '')} {vuln.get('cve_id', '')}".lower()
             for pattern, config in cls.SIGNATURES.items():
@@ -49,7 +50,35 @@ class ScriptIntelligence:
                         "reason": f"Matched signature: {pattern}",
                         "options": {"RPORT": config['port']}
                     }
-        return None
+        
+        # 2. AI Fallback: Dynamically determine Metasploit module
+        from apex_sentinel.api.server import ai_service
+        
+        vuln_context = json.dumps(vulnerabilities[:5], indent=2)
+        prompt = (
+            f"Analyze these vulnerabilities and select the most appropriate Metasploit module for exploitation:\n{vuln_context}\n\n"
+            "Respond ONLY with a JSON object containing: 'cve_id', 'module', 'payload', 'options' (dictionary), and 'reason'. "
+            "Example: {\"cve_id\": \"CVE-2017-0144\", \"module\": \"exploit/windows/smb/ms17_010_eternalblue\", \"payload\": \"windows/x64/meterpreter/reverse_tcp\", \"options\": {\"RPORT\": 445}, \"reason\": \"Vulnerable SMB version detected\"}. "
+            "If no clear module exists, respond with exactly: null"
+        )
+        
+        try:
+            response = await ai_service.get_response(prompt)
+            if response.strip().lower() == "null":
+                return None
+            
+            # Clean response for JSON parsing
+            json_str = response.strip()
+            if "```json" in json_str:
+                json_str = json_str.split("```json")[1].split("```")[0].strip()
+            elif "```" in json_str:
+                json_str = json_str.split("```")[1].split("```")[0].strip()
+                
+            plan = json.loads(json_str)
+            return plan
+        except Exception as e:
+            logger.error(f"AI Exploitation Analysis failed: {e}")
+            return None
 
 class AttackToolchain:
     """Helper class for GUI and Agent to share logic."""
@@ -162,8 +191,8 @@ async def attacker_agent(target: str, vulnerabilities: List[Dict[str, Any]], lea
     """Autonomous Agent Workflow using the Toolchain."""
     
     async def analyze_node(state: AttackerState):
-        plan = ScriptIntelligence.analyze(state.vulnerabilities)
-        if not plan: return {"log": ["No match"], "next_action": "done"}
+        plan = await ScriptIntelligence.analyze(state.vulnerabilities)
+        if not plan: return {"log": ["No match found via signatures or AI"], "next_action": "done"}
         return {"exploit_plan": plan, "next_action": "generate"}
 
     async def generate_node(state: AttackerState):

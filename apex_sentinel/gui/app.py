@@ -125,6 +125,11 @@ class ApexSentinelGUI:
         self.status_lbl.config(text="Scan Failed")
         self.scan_btn.config(state="normal")
 
+    def _on_generate_error(self, error_msg):
+        messagebox.showerror("Generation Error", error_msg)
+        self.status_lbl.config(text="Generation Failed")
+        self.gen_btn.config(state="normal")
+
     def on_vuln_select(self, event):
         selection = self.vuln_list.curselection()
         if selection and self.vulnerabilities:
@@ -136,19 +141,39 @@ class ApexSentinelGUI:
     def generate_attack(self):
         if not self.selected_vuln:
             return
-
-        target = self.target_entry.get()
         
-        # 1. Use ScriptIntelligence to get plan
-        plan = ScriptIntelligence.analyze([self.selected_vuln])
+        target = self.target_entry.get()
+        self.status_lbl.config(text="Analyzing vulnerability (AI fallback)...")
+        self.gen_btn.config(state="disabled")
+
+        # Run analysis in a thread
+        threading.Thread(target=self._generate_attack_thread, args=(target,), daemon=True).start()
+
+    def _generate_attack_thread(self, target):
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            # 1. Use ScriptIntelligence to get plan (Async)
+            plan = loop.run_until_complete(ScriptIntelligence.analyze([self.selected_vuln]))
+            self.root.after(0, lambda: self._on_generate_complete(target, plan))
+        except Exception as e:
+            error_msg = str(e)
+            self.root.after(0, lambda: self._on_generate_error(error_msg))
+        finally:
+            loop.close()
+
+    def _on_generate_complete(self, target, plan):
         
         if not plan:
-            messagebox.showerror("Error", "No matching exploit signature found for this vulnerability.")
+            messagebox.showerror("Error", "No matching exploit found for this vulnerability.")
+            self.status_lbl.config(text="Generation failed.")
+            self.gen_btn.config(state="normal")
             return
 
         # 2. Generate Script via Toolchain
         try:
             self.generated_script_path = AttackToolchain.generate_script(target, plan)
+            self.gen_btn.config(state="normal")
             
             # 3. Load into Editor
             with open(self.generated_script_path, 'r') as f:
