@@ -76,8 +76,13 @@ class ToolRegistry:
         try:
             with open(os.path.expanduser("~/.apex_sentinel/tools_registry.json"), "r") as f:
                 registry_data = json.load(f)
-                # In a real implementation, we'd restore the actual tool instances
-                # For now, we'll just log what was saved
+                
+                # Restore actual tool instances
+                for tool_name in registry_data.get("tools", []):
+                    if tool_name not in self._tools:
+                        # Try to create the tool instance
+                        self._tools[tool_name] = self._create_tool_instance(tool_name, tool_name)
+                
                 print(f"Loaded registry with {len(registry_data['tools'])} tools")
         except FileNotFoundError:
             print("No existing registry found")
