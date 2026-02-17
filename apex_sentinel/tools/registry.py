@@ -47,10 +47,10 @@ class ToolRegistry:
 
     def _create_tool_instance(self, name: str, path: str) -> BaseTool:
         """Create a tool instance for a discovered tool"""
-        # For now, we'll just create a generic shell tool wrapper
         # In a real implementation, we'd have specific tool classes
+        # For now, we'll create a generic shell tool wrapper
         class DiscoveredTool(BaseTool):
-            tool_name = name  # Changed from 'name' to 'tool_name'
+            tool_name = name
 
             async def execute(self, **kwargs) -> Dict[str, Any]:
                 shell_tool = ShellTool()
