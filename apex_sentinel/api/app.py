@@ -7,6 +7,7 @@ from flask_cors import CORS
 from pathlib import Path
 import json
 from datetime import datetime
+import logging
 from typing import Dict, Any, List
 import asyncio
 import subprocess
@@ -15,9 +16,12 @@ import requests
 import uuid
 import threading
 import os
+from langchain_core.messages import HumanMessage, SystemMessage # Import BaseMessage types
 from apex_sentinel.tools.shell import ShellTool
 from apex_sentinel.ai.llm_client import llm_client # Import the new global LLM client
 from apex_sentinel.core.config import settings # Import settings here for direct use
+
+logger = logging.getLogger(__name__)
 
 
 def update_env(key: str, value: Any):
