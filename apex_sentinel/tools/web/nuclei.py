@@ -1,65 +1,66 @@
 import asyncio
-import logging
-from typing import Dict, Any
+import subprocess
+import re
+from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
-from apex_sentinel.tools.registry import registry
-
-logger = logging.getLogger(__name__)
 
 class NucleiTool(BaseTool):
-    """Nuclei vulnerability scanner."""
-
-    tool_name = "nuclei"
-
-    async def execute(self, target: str) -> Dict[str, Any]:
-        """Execute Nuclei vulnerability scan.
-
-        Args:
-            target: Target URL or IP
-
-        Returns:
-            Dictionary with command output
-        """
-        command = f"nuclei -silent -target {target}"
-        shell_tool = registry.get("shell")
-
-        if not shell_tool:
-            return {"error": "Shell tool not available"}
-
+    name = "nuclei"
+    
+    async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
+        """Execute nuclei scan"""
         try:
-            result = await shell_tool.execute(command)
-            return self._parse_nuclei_result(result)
+            # Build command
+            cmd = ["nuclei", "-target", target]
+            if options:
+                cmd.extend(options.split())
+            
+            # Run nuclei
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
+            )
+            
+            stdout, stderr = await process.communicate()
+            output = stdout.decode()
+            
+            # Parse results
+            findings = self._parse_results(output)
+            
+            return {
+                "success": process.returncode == 0,
+                "findings": findings,
+                "output": output,
+                "error": stderr.decode(),
+                "command": " ".join(cmd)
+            }
         except Exception as e:
-            logger.error(f"Nuclei execution failed: {e}")
-            return {"error": str(e)}
+            return {
+                "success": False,
+                "error": str(e),
+                "command": " ".join(cmd)
+            }
 
-    def _parse_nuclei_result(self, result: Dict[str, Any]) -> Dict[str, Any]:
-        """Parse Nuclei result into structured format"""
-        if "error" in result:
-            return result
-
-        # Simple parsing - in real implementation would be more sophisticated
+    def _parse_results(self, output: str) -> List[Dict[str, Any]]:
+        """Parse nuclei output for vulnerabilities"""
         findings = []
-        for line in result.get("stdout", "").splitlines():
-            if line.strip():
-                findings.append({
-                    "finding": line.strip(),
-                    "severity": self._extract_severity(line)
-                })
-
-        return {
-            "findings": findings,
-            "exit_code": result.get("exit_code", 0)
-        }
-
-    def _extract_severity(self, line: str) -> str:
-        """Extract severity from Nuclei output line"""
-        # Simple heuristic - in real implementation would be more sophisticated
-        if "[high]" in line.lower():
-            return "high"
-        elif "[medium]" in line.lower():
-            return "medium"
-        elif "[low]" in line.lower():
-            return "low"
-        else:
-            return "info"
+        
+        # Extract vulnerabilities using regex
+        vuln_patterns = [
+            (r"\[(high|medium|low|info)\] (.*)", "severity"),
+            (r"(\[.*?\]) (.*)", "info")
+        ]
+        
+        for line in output.splitlines():
+            for pattern, severity in vuln_patterns:
+                match = re.search(pattern, line)
+                if match:
+                    findings.append({
+                        "severity": match.group(1).lower() if severity == "severity" else "info",
+                        "description": match.group(2),
+                        "line": line
+                    })
+                    break
+        
+        return findings
