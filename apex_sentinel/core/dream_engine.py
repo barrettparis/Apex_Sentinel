@@ -27,7 +27,7 @@ class AdversarialDreamEngine:
         strategies_file = Path(settings.data_dir) / "learned_strategies.json"
         if strategies_file.exists():
             try:
-                with open(strategies_file, "r") as f:
+                with open(strategategies_file, "r") as f:
                     self.learned_strategies = json.load(f)
             except Exception as e:
                 logger.error(f"Failed to load strategies: {e}")
@@ -77,7 +77,7 @@ class AdversarialDreamEngine:
             # Add learned strategies to scenario
             if self.learned_strategies:
                 scenario["learned_strategies"] = random.sample(
-                    self.learned_strategies, 
+                    self.learned_strategies,
                     k=min(3, len(self.learned_strategies))
                 )
 

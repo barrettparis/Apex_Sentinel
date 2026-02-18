@@ -14,7 +14,7 @@ class PrivilegeEscalationAgent(BaseAgent):
     """
     Advanced privilege escalation detection with comprehensive analysis.
     """
-    
+
     def __init__(self, shell_access: bool):
         super().__init__("")
         self.shell_access = shell_access
@@ -45,7 +45,7 @@ class PrivilegeEscalationAgent(BaseAgent):
 
     async def execute(self) -> Dict[str, Any]:
         findings = []
-        
+
         if self.shell_access:
             shell = registry.get("shell")
             if shell:
