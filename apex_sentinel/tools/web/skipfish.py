@@ -26,13 +26,13 @@ class SkipfishTool(BaseTool):
             output = stdout.decode()
             
             # Parse results
-            findings = self._parse_results(output)
+            findings = self._parse_output(output)
             
             return {
                 "success": process.returncode == 0,
-                "findings": findings,
                 "output": output,
                 "error": stderr.decode(),
+                "findings": findings,
                 "command": " ".join(cmd)
             }
         except Exception as e:
@@ -42,16 +42,14 @@ class SkipfishTool(BaseTool):
                 "command": " ".join(cmd)
             }
 
-    def _parse_results(self, output: str) -> List[Dict[str, Any]]:
+    def _parse_output(self, output: str) -> List[Dict[str, Any]]:
         """Parse skipfish output for vulnerabilities"""
         findings = []
         
-        # Extract vulnerabilities using regex
+        # Parse skipfish output for vulnerabilities
         vuln_patterns = [
-            (r"WARNING: (.*)", "warning"),
-            (r"ERROR: (.*)", "error"),
-            (r"VULNERABILITY: (.*)", "vulnerability"),
-            (r"INFO: (.*)", "info")
+            (r"\[(high|medium|low|info)\] (.*)", "severity"),
+            (r"(\[.*?\]) (.*)", "info")
         ]
         
         for line in output.splitlines():
@@ -59,8 +57,8 @@ class SkipfishTool(BaseTool):
                 match = re.search(pattern, line)
                 if match:
                     findings.append({
-                        "severity": severity,
-                        "description": match.group(1),
+                        "severity": match.group(1).lower() if severity == "severity" else "info",
+                        "description": match.group(2),
                         "line": line
                     })
                     break

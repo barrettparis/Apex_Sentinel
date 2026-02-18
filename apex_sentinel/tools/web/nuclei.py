@@ -26,13 +26,13 @@ class NucleiTool(BaseTool):
             output = stdout.decode()
             
             # Parse results
-            findings = self._parse_results(output)
+            findings = self._parse_output(output)
             
             return {
                 "success": process.returncode == 0,
-                "findings": findings,
                 "output": output,
                 "error": stderr.decode(),
+                "findings": findings,
                 "command": " ".join(cmd)
             }
         except Exception as e:
@@ -42,11 +42,11 @@ class NucleiTool(BaseTool):
                 "command": " ".join(cmd)
             }
 
-    def _parse_results(self, output: str) -> List[Dict[str, Any]]:
+    def _parse_output(self, output: str) -> List[Dict[str, Any]]:
         """Parse nuclei output for vulnerabilities"""
         findings = []
         
-        # Extract vulnerabilities using regex
+        # Parse nuclei output for vulnerabilities
         vuln_patterns = [
             (r"\[(high|medium|low|info)\] (.*)", "severity"),
             (r"(\[.*?\]) (.*)", "info")
