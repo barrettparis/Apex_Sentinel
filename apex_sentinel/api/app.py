@@ -16,6 +16,8 @@ import uuid
 import threading
 import os
 from apex_sentinel.tools.shell import ShellTool
+from apex_sentinel.ai.llm_client import llm_client # Import the new global LLM client
+from apex_sentinel.core.config import settings # Import settings here for direct use
 
 
 def update_env(key: str, value: Any):
@@ -99,156 +101,8 @@ def load_data():
         print(f"Error loading data: {e}")
 
 
-def generate_with_ollama(prompt: str, system_prompt: str, settings, model: str) -> str:
-    """Generate command using local Ollama."""
-    try:
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": prompt}
-            ],
-            "stream": False
-        }
-        resp = requests.post(
-            settings.ollama_base_url + "/api/chat",
-            json=payload,
-            timeout=30
-        )
-        if resp.status_code == 200:
-            content = resp.json()["message"]["content"].strip()
-            # Clean markdown if present
-            if "```" in content:
-                content = content.split("```")[1].strip()
-                if content.startswith("bash"): content = content[4:].strip()
-                if content.startswith("sh"): content = content[2:].strip()
-            return content
-        return f"echo 'Ollama Error: {resp.text}'"
-    except Exception as e:
-        return f"echo 'Ollama Connection Failed: {str(e)}'"
-
-def generate_with_claude(prompt: str, system_prompt: str, api_key: str, model: str) -> str:
-    """Generate command using Claude API."""
-    try:
-        headers = {
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json"
-        }
-        payload = {
-            "model": model,
-            "max_tokens": 200,
-            "system": system_prompt,
-            "messages": [{"role": "user", "content": prompt}]
-        }
-        response = requests.post(
-            "https://api.anthropic.com/v1/messages", 
-            headers=headers, 
-            json=payload,
-            timeout=10
-        )
-        if response.status_code != 200:
-            return f"echo 'AI Error: {response.text}'"
-        return response.json()['content'][0]['text'].strip()
-    except Exception as e:
-        return f"echo 'AI Connection Failed: {str(e)}'"
-
-def generate_with_openrouter(prompt: str, system_prompt: str, api_key: str, model: str) -> str:
-    """Generate command using OpenRouter."""
-    try:
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": prompt}
-            ],
-            "max_tokens": 200
-        }
-        response = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers=headers,
-            json=payload,
-            timeout=10
-        )
-        if response.status_code != 200:
-            return f"echo 'OpenRouter Error: {response.text}'"
-        content = response.json()['choices'][0]['message']['content'].strip()
-        if "```" in content:
-            content = content.split("```")[1].strip()
-            if content.startswith("bash"): content = content[4:].strip()
-            if content.startswith("sh"): content = content[2:].strip()
-        return content
-    except Exception as e:
-        return f"echo 'OpenRouter Connection Failed: {str(e)}'"
-
-def generate_with_custom(prompt: str, system_prompt: str, settings, model: str) -> str:
-    """Generate command using custom API endpoint."""
-    try:
-        headers = {"Content-Type": "application/json"}
-        if settings.custom_api_key:
-            headers["Authorization"] = f"Bearer {settings.custom_api_key}"
-        
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": prompt}
-            ]
-        }
-        response = requests.post(
-            settings.custom_api_url,
-            headers=headers,
-            json=payload,
-            timeout=settings.custom_api_timeout
-        )
-        if response.status_code != 200:
-            return f"echo 'Custom API Error: {response.text}'"
-        content = response.json()['choices'][0]['message']['content'].strip()
-        if "```" in content:
-            content = content.split("```")[1].strip()
-            if content.startswith("bash"): content = content[4:].strip()
-            if content.startswith("sh"): content = content[2:].strip()
-        return content
-    except Exception as e:
-        return f"echo 'Custom API Connection Failed: {str(e)}'"
-
-def generate_with_gemini(prompt: str, system_prompt: str, api_key: str) -> str:
-    """Generate command using Gemini API."""
-    try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={api_key}"
-        payload = {
-            "contents": [{
-                "parts": [
-                    {"text": system_prompt},
-                    {"text": prompt}
-                ]
-            }],
-            "generationConfig": {
-                "maxOutputTokens": 200
-            }
-        }
-        response = requests.post(url, json=payload, timeout=10)
-        if response.status_code != 200:
-            return f"echo 'Gemini Error: {response.text}'"
-        candidates = response.json().get("candidates", [])
-        if candidates:
-            content = candidates[0]["content"]["parts"][0]["text"].strip()
-            if "```" in content:
-                content = content.split("```")[1].strip()
-                if content.startswith("bash"): content = content[4:].strip()
-                if content.startswith("sh"): content = content[2:].strip()
-            return content
-        return "echo 'Gemini: No response generated'"
-    except Exception as e:
-        return f"echo 'Gemini Connection Failed: {str(e)}'"
-
-def generate_ai_command(prompt: str, api_key: str = None) -> str:
+async def generate_ai_command(prompt: str) -> str: # Removed api_key parameter
     """Convert natural language to shell command using configured AI provider."""
-    from apex_sentinel.core.config import settings
     
     system_prompt = (
         "You are an expert Linux security engineer. "
@@ -257,74 +111,17 @@ def generate_ai_command(prompt: str, api_key: str = None) -> str:
         "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
     )
     
-    # Determine provider (check setting, fallback to detection)
-    provider = settings.ai_provider
-    if not provider:
-        # For sync context, we'll do a quick sync check for Ollama
-        try:
-            resp = requests.get(
-                settings.ollama_base_url + "/api/tags", 
-                timeout=1
-            )
-            if resp.status_code == 200 and resp.json().get("models"):
-                provider = "ollama"
-                # Persist auto-detection
-                if provider != settings.ai_provider:
-                    settings.ai_provider = provider
-                    update_env('AI_PROVIDER', provider)
-        except:
-            pass
-    
-    if not provider:
-        # Fallback priority
-        if settings.claude_api_key:
-            provider = "claude"
-        elif settings.openrouter_api_key:
-            provider = "openrouter"
-        elif settings.custom_api_url and settings.custom_api_key:
-            provider = "custom"
-        elif settings.gemini_api_key:
-            provider = "gemini"
-        else:
-            return "echo 'Error: No AI provider configured. Please set up an API key or enable Ollama.'"
-    
-    # Get model for provider with fallback to default
-    model = settings.get_model(provider)
-    if not model:
-        return f"echo 'Error: No model configured for provider: {provider}'"
-    
-    # Route to appropriate provider
-    if provider == "ollama":
-        return generate_with_ollama(prompt, system_prompt, settings, model)
-    elif provider == "claude":
-        return generate_with_claude(prompt, system_prompt, settings.claude_api_key, model)
-    elif provider == "openrouter":
-        return generate_with_openrouter(prompt, system_prompt, settings.openrouter_api_key, model)
-    elif provider == "custom":
-        return generate_with_custom(prompt, system_prompt, settings, model)
-    elif provider == "gemini":
-        return generate_with_gemini(prompt, system_prompt, settings.gemini_api_key)
-    else:
-        return f"echo 'Error: Unknown AI provider: {provider}'"
+    # Auto-detection for Ollama and updating env is now part of LLMClient's responsibility
+    # or should be handled at a higher level during settings initialization.
+    # For now, ensure llm_client is initialized or re-initialized if settings change
+    llm_client.initialize_llm() # Ensure LLM client is up-to-date with current settings
 
-def parse_nmap_output(target, output, timestamp):
-    """Helper to extract vulns from nmap output."""
-    new_vulns = []
-    for line in output.splitlines():
-        if '/tcp' in line and 'open' in line:
-            parts = line.split()
-            port = parts[0]
-            service = parts[2] if len(parts) > 2 else 'unknown'
-            
-            new_vulns.append({
-                'id': str(uuid.uuid4())[:8],
-                'title': f"Open Port {port} ({service})",
-                'severity': 'MEDIUM',
-                'target': target,
-                'description': f"Port {port} is open running {service}. Potential entry point.",
-                'timestamp': timestamp
-            })
-    return new_vulns
+    if not (settings.ai_provider or settings.custom_api_url):
+        return "echo 'Error: No AI provider configured. Please set up an API key or enable Ollama.'"
+    
+    # Use the centralized LLM client for command generation
+    return await llm_client.ainvoke_command_generation(prompt, system_prompt)
+
 
 # ====================================================================
 # AI ORCHESTRATION LOGIC
@@ -335,9 +132,8 @@ class AutonomousMission:
     The AI 'Brain' that orchestrates the attack flow.
     Delegates tasks between Recon, Analysis, and Execution phases.
     """
-    def __init__(self, target, settings, shell_tool):
+    def __init__(self, target, shell_tool): # Removed settings parameter as it's global
         self.target = target
-        self.settings = settings
         self.shell_tool = shell_tool
         self.mission_id = str(uuid.uuid4())[:8]
         
@@ -349,7 +145,7 @@ class AutonomousMission:
         scan_output = await self._phase_recon()
         
         # PHASE 2: STRATEGIC ANALYSIS (Delegated to AI)
-        attack_plan = self._phase_analyze(scan_output)
+        attack_plan = await self._phase_analyze(scan_output) # Made async
         
         # PHASE 3: EXECUTION (Delegated to Shell/Tools)
         if attack_plan:
@@ -364,11 +160,11 @@ class AutonomousMission:
     async def _phase_recon(self):
         """Run Nmap and record results."""
         # Use nmap path from settings or default to nmap
-        nmap_cmd = self.settings.nmap_path if self.settings.nmap_path else 'nmap'
+        nmap_cmd = settings.nmap_path if settings.nmap_path else 'nmap'
         
-        if self.settings.tor_enabled:
+        if settings.tor_enabled:
             # Use Connect Scan (-sT) and No Ping (-Pn) for Tor compatibility
-            cmd = f"{nmap_cmd} -sT -Pn -sV -T4 --open --proxies {self.settings.tor_socks_proxy} {self.target}"
+            cmd = f"{nmap_cmd} -sT -Pn -sV -T4 --open --proxies {settings.tor_socks_proxy} {self.target}"
         else:
             cmd = f"{nmap_cmd} -sV -T4 --open {self.target}"
         
@@ -387,14 +183,15 @@ class AutonomousMission:
         }
         SCAN_HISTORY.append(scan_entry)
         
-        # Parse vulns immediately
-        vulns = parse_nmap_output(self.target, output, scan_entry['timestamp'])
+        # Parse vulns immediately - WILL BE UPDATED IN NEXT STEP TO USE NMAPTOOL
+        from apex_sentinel.tools.network.nmap import NmapTool # Import NmapTool here for parsing
+        vulns = NmapTool.parse_output(self.target, output, scan_entry['timestamp']) # Use NmapTool's static method
         VULNERABILITIES.extend(vulns)
         
         save_data() # Persist immediately
         return output
 
-    def _phase_analyze(self, scan_output):
+    async def _phase_analyze(self, scan_output) -> List[str]: # Made async
         """Ask AI to analyze open ports and suggest next steps."""
         
         prompt = (
@@ -406,199 +203,29 @@ class AutonomousMission:
             "Do not include explanations. Do not include markdown formatting."
         )
 
-        # Determine provider
-        provider = self.settings.ai_provider
-        if not provider:
-            # Quick sync check for Ollama
-            try:
-                resp = requests.get(
-                    self.settings.ollama_base_url + "/api/tags", 
-                    timeout=1
-                )
-                if resp.status_code == 200 and resp.json().get("models"):
-                    provider = "ollama"
-                    # Persist auto-detection
-                    if provider != self.settings.ai_provider:
-                        self.settings.ai_provider = provider
-                        update_env('AI_PROVIDER', provider)
-            except:
-                pass
-        
-        if not provider:
-            if self.settings.claude_api_key:
-                provider = "claude"
-            elif self.settings.openrouter_api_key:
-                provider = "openrouter"
-            elif self.settings.custom_api_url and self.settings.custom_api_key:
-                provider = "custom"
-            elif self.settings.gemini_api_key:
-                provider = "gemini"
-            else:
+        # Ensure LLM client is initialized
+        llm_client.initialize_llm()
+
+        # Check for provider and configuration
+        if not (settings.ai_provider or settings.custom_api_url):
+            print("No AI provider configured. Skipping analysis.")
+            return []
+
+        # Route to appropriate provider using the centralized LLM client's chat method
+        try:
+            # We'll use a chat invocation here, with a system prompt to enforce JSON output
+            system_prompt_json_output = "You are a security automation engine. Output valid JSON list of strings only. Do not include markdown."
+            messages = [SystemMessage(content=system_prompt_json_output), HumanMessage(content=prompt)]
+            
+            response_content = await llm_client.ainvoke_chat(messages, temperature=0.0) # Lower temp for deterministic JSON
+            if isinstance(response_content, str) and response_content.startswith("Error:"):
+                print(f"AI Analysis failed: {response_content}")
                 return []
-
-        # Route to appropriate provider
-        try:
-            if provider == "ollama":
-                return self._analyze_with_ollama(prompt)
-            elif provider == "claude":
-                return self._analyze_with_claude(prompt)
-            elif provider == "openrouter":
-                return self._analyze_with_openrouter(prompt)
-            elif provider == "custom":
-                return self._analyze_with_custom(prompt)
-            elif provider == "gemini":
-                return self._analyze_with_gemini(prompt)
-            else:
-                print(f"Unknown AI provider: {provider}")
-                return []
+            
+            content_to_parse = response_content.content if hasattr(response_content, 'content') else response_content
+            return self._extract_json_list(content_to_parse)
         except Exception as e:
-            print(f"AI Analysis failed with {provider}: {e}")
-            return []
-
-    def _analyze_with_ollama(self, prompt: str) -> List[str]:
-        """Use Ollama for analysis."""
-        try:
-            model = self.settings.get_model("ollama")
-            payload = {
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
-                    {"role": "user", "content": prompt}
-                ],
-                "stream": False
-            }
-            resp = requests.post(
-                self.settings.ollama_base_url + "/api/chat",
-                json=payload,
-                timeout=30
-            )
-            if resp.status_code == 200:
-                content = resp.json()["message"]["content"].strip()
-                return self._extract_json_list(content)
-            return []
-        except Exception as e:
-            print(f"Ollama analysis failed: {e}")
-            return []
-
-    def _analyze_with_claude(self, prompt: str) -> List[str]:
-        """Use Claude for analysis."""
-        if not self.settings.claude_api_key:
-            return []
-        try:
-            model = self.settings.get_model("claude")
-            headers = {
-                "x-api-key": self.settings.claude_api_key,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json"
-            }
-            payload = {
-                "model": model,
-                "max_tokens": 500,
-                "system": "You are a security automation engine. Output valid JSON only.",
-                "messages": [{"role": "user", "content": prompt}]
-            }
-            response = requests.post(
-                "https://api.anthropic.com/v1/messages", 
-                headers=headers, 
-                json=payload,
-                timeout=20
-            )
-            if response.status_code == 200:
-                content = response.json()['content'][0]['text'].strip()
-                return self._extract_json_list(content)
-            return []
-        except Exception as e:
-            print(f"Claude analysis failed: {e}")
-            return []
-
-    def _analyze_with_openrouter(self, prompt: str) -> List[str]:
-        """Use OpenRouter for analysis."""
-        if not self.settings.openrouter_api_key:
-            return []
-        try:
-            model = self.settings.get_model("openrouter")
-            headers = {
-                "Authorization": f"Bearer {self.settings.openrouter_api_key}",
-                "Content-Type": "application/json"
-            }
-            payload = {
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
-                    {"role": "user", "content": prompt}
-                ],
-                "max_tokens": 500
-            }
-            response = requests.post(
-                "https://openrouter.ai/api/v1/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=20
-            )
-            if response.status_code == 200:
-                content = response.json()['choices'][0]['message']['content'].strip()
-                return self._extract_json_list(content)
-            return []
-        except Exception as e:
-            print(f"OpenRouter analysis failed: {e}")
-            return []
-
-    def _analyze_with_custom(self, prompt: str) -> List[str]:
-        """Use custom API for analysis."""
-        if not self.settings.custom_api_url or not self.settings.custom_api_key:
-            return []
-        try:
-            model = self.settings.get_model("custom")
-            headers = {"Content-Type": "application/json"}
-            if self.settings.custom_api_key:
-                headers["Authorization"] = f"Bearer {self.settings.custom_api_key}"
-            payload = {
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": "You are a security automation engine. Output valid JSON only."},
-                    {"role": "user", "content": prompt}
-                ]
-            }
-            response = requests.post(
-                self.settings.custom_api_url,
-                headers=headers,
-                json=payload,
-                timeout=self.settings.custom_api_timeout
-            )
-            if response.status_code == 200:
-                content = response.json()['choices'][0]['message']['content'].strip()
-                return self._extract_json_list(content)
-            return []
-        except Exception as e:
-            print(f"Custom API analysis failed: {e}")
-            return []
-
-    def _analyze_with_gemini(self, prompt: str) -> List[str]:
-        """Use Gemini for analysis."""
-        if not self.settings.gemini_api_key:
-            return []
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={self.settings.gemini_api_key}"
-            payload = {
-                "contents": [{
-                    "parts": [
-                        {"text": "You are a security automation engine. Output valid JSON only."},
-                        {"text": prompt}
-                    ]
-                }],
-                "generationConfig": {
-                    "maxOutputTokens": 500
-                }
-            }
-            response = requests.post(url, json=payload, timeout=20)
-            if response.status_code == 200:
-                candidates = response.json().get("candidates", [])
-                if candidates:
-                    content = candidates[0]["content"]["parts"][0]["text"].strip()
-                    return self._extract_json_list(content)
-            return []
-        except Exception as e:
-            print(f"Gemini analysis failed: {e}")
+            print(f"AI Analysis failed: {e}")
             return []
 
     def _extract_json_list(self, content: str) -> List[str]:
@@ -622,7 +249,7 @@ class AutonomousMission:
             cmd = cmd.replace("target", self.target)
             
             # Route through Tor if enabled
-            if self.settings.tor_enabled and not cmd.strip().startswith('proxychains'):
+            if settings.tor_enabled and not cmd.strip().startswith('proxychains'):
                 cmd = f"proxychains {cmd}"
             
             result = await self.shell_tool.execute(cmd)
@@ -663,7 +290,7 @@ class AutonomousMission:
         })
 
 
-def create_app(settings):
+def create_app(current_settings): # Renamed settings to current_settings to avoid conflict with global settings
     """Create Flask app with real endpoints."""
     
     app = Flask(__name__)
@@ -675,7 +302,10 @@ def create_app(settings):
     
     # Load persisted data
     load_data()
-    
+
+    # Re-initialize the global LLM client to ensure it picks up current settings
+    llm_client.initialize_llm()
+
     # ====================================================================
     # SETTINGS ENDPOINTS
     # ====================================================================
@@ -683,6 +313,7 @@ def create_app(settings):
     @app.route('/api/settings', methods=['GET'])
     def get_settings():
         """Get all current settings (excluding sensitive data)."""
+        # Use global settings
         return jsonify({
             'ai': {
                 'provider': settings.ai_provider,
@@ -715,6 +346,7 @@ def create_app(settings):
         """Update AI API configuration."""
         data = request.get_json()
         
+        # Update global settings object
         if 'provider' in data:
             settings.ai_provider = data['provider']
             update_env('AI_PROVIDER', data['provider'])
@@ -747,6 +379,9 @@ def create_app(settings):
         if 'openrouter_model' in data:
             settings.openrouter_model = data['openrouter_model']
             update_env('OPENROUTER_MODEL', data['openrouter_model'])
+
+        # Re-initialize LLM client after settings update
+        llm_client.initialize_llm()
         
         return jsonify({
             'success': True,
@@ -824,13 +459,14 @@ def create_app(settings):
         # Sort by timestamp desc and take top 5
         recent_activity = sorted(activity, key=lambda x: x['timestamp'], reverse=True)[:5]
 
-        # Determine AI provider status
+        # Determine AI provider status - rely on global settings and llm_client
         ai_provider = settings.ai_provider
-        ai_configured = settings.has_ai_configured or bool(settings.custom_api_url)
+        ai_configured = bool(llm_client._llm_chat_instance or llm_client._chat_model_name)
         
         # Check if Ollama is reachable if that's the selected provider
         ollama_reachable = None
         if ai_provider == "ollama":
+            # This check can remain here as it's a specific network check
             try:
                 resp = requests.get(settings.ollama_base_url + "/api/tags", timeout=1)
                 ollama_reachable = resp.status_code == 200
@@ -919,54 +555,94 @@ def create_app(settings):
         """Get list of available tools."""
         from apex_sentinel.tools.registry import registry
         return jsonify({
-            'tools': registry.list_tools(),
+            'tools': registry.list_tools(), # Use the new list_tools method
             'details': {
                 'shell': {
                     'available': True,
                     'description': 'Execute shell commands'
                 },
                 'nmap': {
-                    'available': settings.has_nmap,
+                    'available': True, # NmapTool is a built-in tool now
                     'description': 'Network mapper - scan open ports and services'
                 },
                 'metasploit': {
-                    'available': settings.metasploit_enabled,
+                    'available': bool(registry.get("metasploit")), # Check registry for actual availability
                     'description': 'Exploitation framework'
                 },
                 'nuclei': {
-                    'available': settings.has_nuclei,
+                    'available': True, # NucleiTool is a built-in tool now
                     'description': 'Vulnerability scanner'
                 },
                 'subfinder': {
-                    'available': True,
+                    'available': True, # SubfinderTool is a built-in tool now
                     'description': 'Subdomain enumeration'
                 },
                 'httpx': {
-                    'available': True,
+                    'available': True, # HttpxTool is a built-in tool now
                     'description': 'HTTP toolkit'
                 },
                 'skipfish': {
-                    'available': True,
+                    'available': bool(registry.get("skipfish")), # Check registry for actual availability
                     'description': 'Web application scanner'
                 }
             }
         })
 
     @app.route('/api/tools/execute', methods=['POST'])
-    def execute_tool():
+    async def execute_tool(): # Made async
         """Execute a registered tool."""
         from apex_sentinel.tools.registry import registry
         data = request.get_json()
         tool_name = data.get('tool')
-        args = data.get('args', [])
         
+        # Pass kwargs to tool.execute
+        # Explicitly extract 'target' and 'options' as these are common arguments for our tools
+        target = data.get('target')
+        options = data.get('options')
+        domain = data.get('domain')
+        command = data.get('command') # For shell and generic tools
+        # All other kwargs will be passed through
+        kwargs = {k: v for k, v in data.items() if k not in ['tool', 'target', 'options', 'domain', 'command']}
+
+
         tool = registry.get(tool_name)
         if not tool:
             return jsonify({'error': 'Tool not found'}), 404
         
         # Execute the tool with provided arguments
-        result = tool.execute(*args)
-        return jsonify(result)
+        try:
+            # Dynamically pass arguments based on what the tool expects
+            # This is a simplified approach, a more robust solution would inspect tool signature
+            if tool_name == "nmap":
+                result = await tool.execute(target=target, options=options)
+            elif tool_name == "subfinder":
+                result = await tool.execute(domain=domain)
+            elif tool_name == "httpx":
+                # httpx expects a list of targets
+                result = await tool.execute(targets=[target])
+            elif tool_name == "nuclei":
+                result = await tool.execute(target=target, options=options)
+            elif tool_name == "shell": # Direct shell execution
+                if not command:
+                    return jsonify({'error': 'Command required for shell tool'}), 400
+                result = await tool.execute(command=command, **kwargs) # Pass remaining kwargs too
+            else: # For generic discovered tools, pass all relevant kwargs
+                tool_kwargs = {}
+                if target: tool_kwargs['target'] = target
+                if options: tool_kwargs['options'] = options
+                if domain: tool_kwargs['domain'] = domain
+                if command: tool_kwargs['command'] = command # Allow direct command for generic tools if applicable
+                tool_kwargs.update(kwargs) # Add any remaining kwargs
+                result = await tool.execute(**tool_kwargs)
+            
+            return jsonify(result)
+        except TypeError as te:
+            # Log the full traceback for TypeError during tool execution
+            logger.exception(f"Error executing tool {tool_name}: Invalid arguments. {te}")
+            return jsonify({'error': f"Error executing tool {tool_name}: Invalid arguments. {te}. Check tool definition."}), 400
+        except Exception as e:
+            logger.exception(f"Error executing tool {tool_name}: {e}") # Log exception details
+            return jsonify({'error': str(e)}), 500
 
     # ====================================================================
     # TERMINAL ENDPOINTS
@@ -985,14 +661,16 @@ def create_app(settings):
         
         # Intercept AI commands
         if command.strip().startswith('ai '):
-            if not settings.has_ai_configured and not settings.custom_api_url:
+            # No longer need settings.has_ai_configured or settings.custom_api_url check here
+            # llm_client.initialize_llm() covers it.
+            if not (settings.ai_provider or settings.custom_api_url):
                 return jsonify({
                     'error': 'AI API Key or Custom URL not configured. Go to Settings.'
                 })
             
             natural_query = command[3:].strip()
-            # Generate the real command
-            real_command = generate_ai_command(natural_query, settings.claude_api_key or "")
+            # Generate the real command using the global async function
+            real_command = await generate_ai_command(natural_query) # Await the async function
             ai_generated = real_command
             command = real_command # Swap for execution
 
@@ -1018,9 +696,10 @@ def create_app(settings):
                 'timestamp': timestamp
             })
             
-            # Parse Vulns (specifically for nmap)
+            # Parse Vulns (specifically for nmap) - WILL BE UPDATED IN NEXT STEP TO USE NMAPTOOL
             if cmd_base == 'nmap':
-                vulns = parse_nmap_output(target, result.get('stdout', ''), timestamp)
+                from apex_sentinel.tools.network.nmap import NmapTool # Import NmapTool here for parsing
+                vulns = NmapTool.parse_output(target, result.get('stdout', ''), timestamp)
                 VULNERABILITIES.extend(vulns)
             
             save_data()
@@ -1036,40 +715,36 @@ def create_app(settings):
     # ====================================================================
     
     @app.route('/api/scan/nmap', methods=['POST'])
-    def nmap_scan():
+    async def nmap_scan(): # Made async
         """Run Nmap scan."""
+        from apex_sentinel.tools.registry import registry # Import registry
         data = request.get_json()
         target = data.get('target')
         
         if not target:
             return jsonify({'error': 'Target required'}), 400
         
-        if not settings.has_nmap:
+        # Use the NmapTool from the registry
+        nmap_tool = registry.get("nmap")
+        if not nmap_tool:
             return jsonify({
                 'success': False,
-                'error': 'Nmap not installed. Install with: sudo apt-get install nmap',
+                'error': 'Nmap tool not found or not available. Ensure it is installed and configured.',
                 'tool': 'nmap',
                 'target': target
-            })
+            }), 404
         
         try:
-            cmd_args = [settings.nmap_path]
-            
+            # Construct options dynamically
+            nmap_options = "-sV -T4 --open"
             if settings.tor_enabled:
-                # Enforce Tor settings: Connect scan, No ping, Proxy
-                cmd_args.extend(['-sT', '-Pn', '--proxies', settings.tor_socks_proxy])
+                nmap_options = f"-sT -Pn --proxies {settings.tor_socks_proxy} {nmap_options}"
             
-            cmd_args.extend(['-sV', '-T4', '--open', target])
+            # Execute NmapTool through its execute method
+            result = await nmap_tool.execute(target=target, options=nmap_options)
             
-            result = subprocess.run(
-                cmd_args,
-                capture_output=True,
-                text=True,
-                timeout=settings.nmap_timeout
-            )
-            
-            success = result.returncode == 0
-            output = result.stdout
+            success = not result.get('error')
+            output = result.get('stdout', '') + result.get('stderr', '')
             timestamp = datetime.now().isoformat()
 
             # 1. Save to History
@@ -1083,9 +758,11 @@ def create_app(settings):
             }
             SCAN_HISTORY.append(scan_entry)
 
-            # 2. Parse for Vulnerabilities (Use Helper)
+            # 2. Parse for Vulnerabilities (Use NmapTool Helper)
             if success:
-                vulns = parse_nmap_output(target, output, timestamp)
+                # Assuming NmapTool will eventually have parse_output as a static method
+                from apex_sentinel.tools.network.nmap import NmapTool # Import NmapTool here for parsing
+                vulns = NmapTool.parse_output(target, output, timestamp)
                 VULNERABILITIES.extend(vulns)
             
             save_data()
@@ -1096,23 +773,17 @@ def create_app(settings):
                 'output': output,
                 'timestamp': timestamp,
             })
-        except subprocess.TimeoutExpired:
-            return jsonify({
-                'success': False,
-                'error': f'Nmap scan timed out after {settings.nmap_timeout}s',
-                'tool': 'nmap',
-                'target': target
-            })
-        except Exception as e:
+        except Exception as e: # Catch any exceptions from tool.execute
+            logger.error(f"Nmap scan failed: {e}")
             return jsonify({
                 'success': False,
                 'error': str(e),
                 'tool': 'nmap',
                 'target': target
-            })
+            }), 500
     
     @app.route('/api/scan/ai', methods=['POST'])
-    def ai_scan():
+    async def ai_scan():
         """Run AI-powered Autonomous Mission."""
         data = request.get_json()
         target = data.get('target')
@@ -1120,10 +791,11 @@ def create_app(settings):
         if not target:
             return jsonify({'error': 'Target required'}), 400
         
-        if not settings.has_ai_configured and not settings.custom_api_url:
+        # Check AI configuration via global settings
+        if not (settings.ai_provider or settings.custom_api_url):
             return jsonify({
                 'success': False,
-                'error': 'AI API not configured. Set CLAUDE_API_KEY or Custom URL in settings.',
+                'error': 'AI API not configured. Set API keys or Custom URL in settings.',
                 'tool': 'ai_scanner'
             })
         
@@ -1132,7 +804,8 @@ def create_app(settings):
             # Create new event loop for this thread
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
-            mission = AutonomousMission(target, settings, shell_tool)
+            # Pass only necessary dependencies
+            mission = AutonomousMission(target, shell_tool) # Removed settings here
             loop.run_until_complete(mission.run())
             loop.close()
 
@@ -1167,7 +840,7 @@ def create_app(settings):
         return jsonify({
             'application': 'Apex Sentinel',
             'version': '1.0.0',
-            'ai_configured': settings.has_ai_configured or bool(settings.custom_api_url),
+            'ai_configured': bool(llm_client._llm_chat_instance or llm_client._chat_model_name),
             'tools_available': list(settings.get_configured_tools().keys()),
         })
 
@@ -1228,6 +901,8 @@ def create_app(settings):
 
 
 if __name__ == '__main__':
+    # Initial load of settings from environment/dotenv
     from apex_sentinel.core.config import settings
+    # The global llm_client will be initialized using these settings
     app = create_app(settings)
     app.run(debug=settings.flask_debug, host=settings.flask_host, port=settings.flask_port)

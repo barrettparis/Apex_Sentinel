@@ -1,7 +1,8 @@
 import asyncio
 import logging
 import subprocess
-from typing import Dict, Any
+import shlex # Import shlex for safe command splitting
+from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 
 logger = logging.getLogger(__name__)
@@ -59,3 +60,54 @@ class ShellTool(BaseTool):
             logger.error(f"Command execution failed: {e}")
 
         return result
+
+
+class GenericShellTool(BaseTool):
+    """
+    A generic tool for executing a command-line executable identified by its path.
+    This class is used for dynamically discovered tools.
+    """
+    def __init__(self, tool_name: str, executable_path: str):
+        self._tool_name = tool_name
+        self._executable_path = executable_path
+        self.shell_executor = ShellTool() # Use the existing ShellTool for execution
+
+    @property
+    def tool_name(self) -> str:
+        return self._tool_name
+
+    async def execute(self, **kwargs) -> Dict[str, Any]:
+        """
+        Executes the generic shell tool with provided arguments.
+        All arguments are passed as strings to the command line.
+        """
+        command_parts = [self._executable_path]
+
+        # Process kwargs to build the command string
+        if kwargs:
+            for key, value in kwargs.items():
+                # Special handling for 'command' key if it's meant to be the full command
+                if key == "command": # and self._tool_name == "shell": # Or if the tool is invoked as a direct shell command
+                    command_parts = [str(value)] # Overwrite with the full command
+                    break # Stop processing other kwargs as the command is complete
+                # Simple argument mapping (can be enhanced for specific tools)
+                elif key == "target":
+                    command_parts.append(str(value))
+                elif key == "domain":
+                    command_parts.extend(["-d", str(value)])
+                elif key == "options":
+                    command_parts.extend(shlex.split(str(value)))
+                else:
+                    # Generic handling for other kwargs as --key value
+                    if value is True: # For boolean flags
+                        command_parts.append(f"--{key.replace('_', '-')}")
+                    elif value is not False and value is not None:
+                        command_parts.append(f"--{key.replace('_', '-')}")
+                        command_parts.append(shlex.quote(str(value))) # Quote values to handle spaces
+
+        full_command = " ".join(command_parts)
+        logger.info(f"Executing generic tool '{self.tool_name}': {full_command}")
+        
+        # Pass timeout from kwargs if present
+        timeout = kwargs.get("timeout", None)
+        return await self.shell_executor.execute(command=full_command, timeout=timeout)

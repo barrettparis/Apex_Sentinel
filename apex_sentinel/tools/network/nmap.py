@@ -1,6 +1,8 @@
 import asyncio
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, List
+import uuid # Needed for generating UUIDs in parse_output
+from datetime import datetime # Needed for timestamp
 from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.tools.registry import registry
 
@@ -38,3 +40,36 @@ class NmapTool(BaseTool):
         except Exception as e:
             logger.error(f"Nmap execution failed: {e}")
             return {"error": str(e)}
+
+    @staticmethod
+    def parse_output(target: str, output: str, timestamp: str) -> List[Dict[str, Any]]:
+        """Helper to extract vulnerabilities from Nmap output.
+           This is a simplified parser and should be enhanced for full Nmap XML output.
+        """
+        new_vulns = []
+        for line in output.splitlines():
+            # Example: "22/tcp open  ssh"
+            # Example: "80/tcp open  http Apache httpd 2.4.41 ((Ubuntu))"
+            if '/tcp' in line and 'open' in line:
+                parts = line.split()
+                if len(parts) < 2:
+                    continue # Not enough parts to be a valid port line
+                
+                port_and_proto = parts[0]
+                state = parts[1] # Should be 'open'
+                service = 'unknown'
+                
+                # Try to extract service name
+                service_match = next((p for p in parts[2:] if not p.startswith('(')), None)
+                if service_match:
+                    service = service_match.split('/')[0] # Take first part if like http/tcp
+                
+                new_vulns.append({
+                    'id': str(uuid.uuid4())[:8],
+                    'title': f"Open Port {port_and_proto} ({service})",
+                    'severity': 'MEDIUM',
+                    'target': target,
+                    'description': f"Port {port_and_proto} is open running {service}. Potential entry point.",
+                    'timestamp': timestamp
+                })
+        return new_vulns

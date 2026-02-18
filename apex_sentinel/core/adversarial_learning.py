@@ -9,12 +9,14 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
+# REMOVE specific LLM imports
+# from langchain_openai import ChatOpenAI
+# from langchain_anthropic import ChatAnthropic
 
 from apex_sentinel.core.config import settings
 from apex_sentinel.utils.http_client import HTTPClient
 from apex_sentinel.tools.shell import ShellTool
+from apex_sentinel.ai.llm_client import llm_client # Import the new global LLM client
 
 logger = logging.getLogger(__name__)
 
@@ -56,28 +58,16 @@ class AdversarialLearningSystem:
         # Initialize the shell tool
         self.shell_tool = ShellTool()
         
-        # Initialize LLM
-        self.llm = self._get_llm()
-
-    def _get_llm(self):
-        llm = None
-        if settings.openai_api_key:
-            llm = ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0.7)
-        elif settings.anthropic_api_key:
-            llm = ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0.7)
-        
-        if llm:
-            # Bind the shell tool to the LLM
-            return llm.bind_tools([self.shell_tool])
-        return None
+        # Initialize LLM - no longer directly here
 
     async def execute_autonomous_objective(self, objective: str):
         """
         Execute a high-level objective using the shell terminal.
         """
-        if not self.llm:
-            logger.error("No LLM configured for autonomous execution")
-            return
+        # Use the global llm_client
+        if not (llm_client._llm_chat_instance or llm_client._chat_model_name): # Check if LangChain part of LLMClient is active
+            logger.error("LLM chat instance not initialized in centralized client for autonomous execution.")
+            return "Error: LLM not configured for autonomous execution."
 
         system_prompt = (
             "You are an elite red team operator with direct access to a Linux shell. "
@@ -91,20 +81,30 @@ class AdversarialLearningSystem:
             HumanMessage(content=objective)
         ]
 
-        # Simple loop to handle tool calls (basic agent logic)
-        response = await self.llm.ainvoke(messages)
-        
-        if hasattr(response, 'tool_calls') and response.tool_calls:
-            for tool_call in response.tool_calls:
-                if tool_call['name'] == 'shell':
-                    cmd = tool_call['args'].get('command')
-                    logger.info(f"Agent executing: {cmd}")
-                    result = await self.shell_tool.execute(cmd)
-                    logger.info(f"Command result: {result}")
-                    # In a full agent, we would append the result and loop back
-                    return result
-        
-        return response.content
+        try:
+            # Bind the shell tool (assuming llm_client's langchain instance supports it)
+            # ainvoke_chat returns a LangChain response object if a LangChain LLM is used
+            response = await llm_client.ainvoke_chat(messages, tools=[self.shell_tool]) # Pass tools to ainvoke_chat
+            
+            # Simple loop to handle tool calls (basic agent logic)
+            if hasattr(response, 'tool_calls') and response.tool_calls: # Assuming response object from LangChain
+                for tool_call in response.tool_calls:
+                    if tool_call['name'] == 'shell':
+                        cmd = tool_call['args'].get('command')
+                        logger.info(f"Agent executing: {cmd}")
+                        result = await self.shell_tool.execute(cmd)
+                        logger.info(f"Command result: {result}")
+                        return result
+            
+            # If it's a direct response from non-LangChain LLMClient path, return content
+            if isinstance(response, str):
+                return response
+
+            return response.content # Default for LangChain
+
+        except Exception as e:
+            logger.error(f"Autonomous objective execution failed: {e}")
+            return f"Error: Autonomous objective execution failed: {e}"
 
     async def stream_attack_telemetry(self, attack_data: dict):
         """Stream real-time attack data to defensive system and subscribers"""
@@ -225,7 +225,8 @@ class AdversarialLearningSystem:
             logger.error(f"RL update failed: {e}")
 
         # Mutation logic
-        if detected and self.llm:
+        # Use llm_client for mutation
+        if detected and (llm_client._llm_chat_instance or llm_client._chat_model_name):
             try:
                 mutated = await self._mutate_technique(technique, detection_method)
                 logger.info(f"Generated mutated technique: {mutated}")
@@ -251,8 +252,11 @@ class AdversarialLearningSystem:
         Return ONLY the description of the mutated technique.
         """
         
-        response = await self.llm.ainvoke([HumanMessage(content=mutation_prompt)])
-        return response.content
+        # Use the centralized LLM client for chat invocation
+        response_content = await llm_client.ainvoke_chat([HumanMessage(content=mutation_prompt)])
+        if isinstance(response_content, str) and response_content.startswith("Error:"):
+            raise ValueError(f"LLM mutation failed: {response_content}")
+        return response_content.content if hasattr(response_content, 'content') else response_content
 
     def _encode_state(self, attack_data: dict) -> torch.Tensor:
         """Simple encoding of attack data to tensor"""

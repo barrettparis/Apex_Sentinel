@@ -3,6 +3,8 @@ import logging
 import json
 from typing import List, Dict, Any
 from apex_sentinel.ai.pentester_system_prompt import PENTESTER_SYSTEM_PROMPT
+from apex_sentinel.ai.llm_client import llm_client # Import the new global LLM client
+from langchain_core.messages import HumanMessage, SystemMessage # Import BaseMessage types
 
 logger = logging.getLogger(__name__)
 
@@ -10,21 +12,8 @@ class AdvancedVulnerabilityDetector:
     """Uses AI to analyze and correlate vulnerability findings."""
 
     def __init__(self):
-        self.llm = self._get_llm()
-
-    def _get_llm(self):
-        """Get LLM instance for analysis"""
-        from apex_sentinel.core.config import settings
-        from langchain_openai import ChatOpenAI
-        from langchain_anthropic import ChatAnthropic
-
-        llm = None
-        if settings.openai_api_key:
-            llm = ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0.7)
-        elif settings.anthropic_api_key:
-            llm = ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0.7)
-
-        return llm
+        # No longer need to manually initialize LLM here
+        pass
 
     async def detect_vulnerabilities(self, analysis_data: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Analyze findings using AI to detect complex vulnerabilities.
@@ -35,15 +24,23 @@ class AdvancedVulnerabilityDetector:
         Returns:
             List of detected vulnerabilities with AI analysis
         """
-        if not self.llm:
-            logger.error("No LLM configured for vulnerability analysis")
-            return []
+        # Rely on the global llm_client for configuration check
+        if not (llm_client._llm_chat_instance or llm_client._chat_model_name):
+             logger.error("No LLM configured for vulnerability analysis through centralized client")
+             return []
 
-        prompt = self._build_analysis_prompt(analysis_data)
+        prompt_content = self._build_analysis_prompt(analysis_data)
+        messages = [SystemMessage(content=PENTESTER_SYSTEM_PROMPT), HumanMessage(content=prompt_content)] # Use actual system prompt if desired
 
         try:
-            response = await self.llm.ainvoke([{"role": "user", "content": prompt}])
-            return self._parse_analysis_response(response.content)
+            # Use the centralized LLM client for chat invocation
+            response_content = await llm_client.ainvoke_chat(messages)
+            if isinstance(response_content, str) and response_content.startswith("Error:"):
+                logger.error(f"Vulnerability analysis failed: {response_content}")
+                return []
+            # Assuming ainvoke_chat returns a LangChain response object or string content
+            content_to_parse = response_content.content if hasattr(response_content, 'content') else response_content
+            return self._parse_analysis_response(content_to_parse)
         except Exception as e:
             logger.error(f"Vulnerability analysis failed: {e}")
             return []

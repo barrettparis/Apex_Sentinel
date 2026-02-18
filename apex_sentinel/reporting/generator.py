@@ -9,10 +9,12 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from langchain_core.messages import HumanMessage
-from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
+# REMOVE specific LLM imports
+# from langchain_openai import ChatOpenAI
+# from langchain_anthropic import ChatAnthropic
 
 from apex_sentinel.core.config import settings
+from apex_sentinel.ai.llm_client import llm_client # Import the new global LLM client
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +28,6 @@ class ReportGenerator:
             loader=FileSystemLoader(self.template_dir),
             autoescape=select_autoescape(['html', 'xml'])
         )
-
-    def _get_llm(self):
-        if settings.openai_api_key:
-            return ChatOpenAI(api_key=settings.openai_api_key, model="gpt-4o-mini", temperature=0)
-        elif settings.anthropic_api_key:
-            return ChatAnthropic(api_key=settings.anthropic_api_key, model="claude-3-sonnet-20240229", temperature=0)
-        return None
 
     def _create_default_templates(self):
         """Create default Jinja2 templates if they don't exist"""
@@ -135,8 +130,8 @@ class ReportGenerator:
 
     async def generate_executive_summary(self, results: Dict[str, Any]) -> str:
         """High-level summary for executives using LLM"""
-        llm = self._get_llm()
-        if not llm:
+        # Rely on the global llm_client
+        if not (llm_client._llm_chat_instance or llm_client._chat_model_name):
             return "LLM not configured for summary generation."
 
         # Extract key metrics
@@ -159,8 +154,12 @@ class ReportGenerator:
         """
         
         try:
-            response = await llm.ainvoke([HumanMessage(content=prompt)])
-            return response.content
+            # Use the centralized LLM client for chat invocation
+            response_content = await llm_client.ainvoke_chat([HumanMessage(content=prompt)], temperature=0.0) # Lower temp for summaries
+            if isinstance(response_content, str) and response_content.startswith("Error:"):
+                logger.error(f"Failed to generate executive summary: {response_content}")
+                return "Error generating summary."
+            return response_content
         except Exception as e:
             logger.error(f"Failed to generate executive summary: {e}")
             return "Error generating summary."

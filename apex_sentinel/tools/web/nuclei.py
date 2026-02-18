@@ -3,43 +3,46 @@ import subprocess
 import re
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
+from apex_sentinel.tools.registry import registry # Import registry
 
 class NucleiTool(BaseTool):
     name = "nuclei"
     
     async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
         """Execute nuclei scan"""
+        # Get shell tool instance from registry
+        shell_tool = registry.get("shell")
+        
+        if not shell_tool:
+            return {"error": "Shell tool not available"}
+
         try:
             # Build command
-            cmd = ["nuclei", "-target", target]
+            # Nuclei command structure: nuclei -target <target> [options]
+            cmd_parts = ["nuclei", "-target", target]
             if options:
-                cmd.extend(options.split())
+                cmd_parts.extend(options.split())
             
-            # Run nuclei
-            process = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE
-            )
+            command = " ".join(cmd_parts)
             
-            stdout, stderr = await process.communicate()
-            output = stdout.decode()
+            # Use the shell_tool to execute the command
+            result = await shell_tool.execute(command)
             
-            # Parse results
-            findings = self._parse_output(output)
+            # Parse results from stdout
+            findings = self._parse_output(result.get("stdout", ""))
             
             return {
-                "success": process.returncode == 0,
-                "output": output,
-                "error": stderr.decode(),
+                "success": result.get("exit_code", 1) == 0,
+                "output": result.get("stdout", ""),
+                "error": result.get("stderr", ""),
                 "findings": findings,
-                "command": " ".join(cmd)
+                "command": command
             }
         except Exception as e:
             return {
                 "success": False,
                 "error": str(e),
-                "command": " ".join(cmd)
+                "command": "nuclei -target " + target + (" " + options if options else "") # Reconstruct command for error reporting
             }
 
     def _parse_output(self, output: str) -> List[Dict[str, Any]]:
