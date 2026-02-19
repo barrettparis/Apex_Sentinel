@@ -692,10 +692,11 @@ async def list_filesystem(path: str = None):
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root():
-    dashboard_path = TEMPLATE_DIR / "dashboard.html"
-    if not dashboard_path.exists():
-        return HTMLResponse("<h1>Error: dashboard.html not found in templates directory</h1>", status_code=404)
-    return HTMLResponse(dashboard_path.read_text(encoding="utf-8"))
+    # Change to serve the new, comprehensive dashboard.html
+    dashboard_file_path = TEMPLATE_DIR / "dashboard.html"
+    if not dashboard_file_path.exists():
+        raise HTTPException(status_code=404, detail="Error: dashboard.html not found in templates directory")
+    return HTMLResponse(dashboard_file_path.read_text(encoding="utf-8"))
 
 @app.post("/missions/")
 async def create_mission(
