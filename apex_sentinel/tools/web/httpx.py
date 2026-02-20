@@ -36,3 +36,7 @@ class HttpxTool(BaseTool):
         except Exception as e:
             logger.error(f"HTTPX execution failed: {e}")
             return {"error": str(e)}
+
+
+# Register the tool with the global registry
+registry.register_tool(HttpxTool())

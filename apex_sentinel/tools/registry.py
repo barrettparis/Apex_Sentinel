@@ -4,9 +4,6 @@ import logging
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool, GenericShellTool # Import GenericShellTool
-from .web.subfinder import SubfinderTool
-from .web.httpx import HttpxTool
-from .web.nuclei import NucleiTool
 
 logger = logging.getLogger(__name__)
 
@@ -16,19 +13,15 @@ class ToolRegistry:
         # Store metadata for discovered tools to enable proper re-creation
         self._discovered_tool_metadata: Dict[str, str] = {} # tool_name -> executable_path
         self._load_tools()
+        # NmapTool, SubfinderTool, HttpxTool, NucleiTool will now register themselves
+        # in their respective modules to avoid circular imports.
+        # The registry.load_registry() call at the end of this file will handle
+        # restoring previously discovered tools after built-in tools register.
 
     def _load_tools(self):
         """Load tools from actual installed locations"""
-        # Register built-in tools
+        # Register built-in tools that do not self-register from their own files
         self._tools["shell"] = ShellTool()
-        # NmapTool, SubfinderTool, HttpxTool, NucleiTool will now register themselves
-        # in their respective modules to avoid circular imports.
-        # Ensure these are not manually registered here.
-        # self._tools["nmap"] = NmapTool() # REMOVE THIS LINE
-        self._tools["subfinder"] = SubfinderTool()
-        self._tools["httpx"] = HttpxTool()
-        self._tools["nuclei"] = NucleiTool()
-
         # Discover additional tools
         self._discover_installed_tools()
 

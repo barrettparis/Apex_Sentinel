@@ -35,3 +35,7 @@ class SubfinderTool(BaseTool):
         except Exception as e:
             logger.error(f"Subfinder execution failed: {e}")
             return {"error": str(e)}
+
+
+# Register the tool with the global registry
+registry.register_tool(SubfinderTool())
