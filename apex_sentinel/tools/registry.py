@@ -21,7 +21,10 @@ class ToolRegistry:
         """Load tools from actual installed locations"""
         # Register built-in tools
         self._tools["shell"] = ShellTool()
-        self._tools["nmap"] = NmapTool()
+        # NmapTool, SubfinderTool, HttpxTool, NucleiTool will now register themselves
+        # in their respective modules to avoid circular imports.
+        # Ensure these are not manually registered here.
+        # self._tools["nmap"] = NmapTool() # REMOVE THIS LINE
         self._tools["subfinder"] = SubfinderTool()
         self._tools["httpx"] = HttpxTool()
         self._tools["nuclei"] = NucleiTool()
