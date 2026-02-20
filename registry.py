@@ -1,9 +1,10 @@
 import os
-import json
+importjson
 import logging
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool, GenericShellTool # Import GenericShellTool
+from .network.nmap import NmapTool
 from .web.subfinder import SubfinderTool
 from .web.httpx import HttpxTool
 from .web.nuclei import NucleiTool
@@ -21,7 +22,8 @@ class ToolRegistry:
         """Load tools from actual installed locations"""
         # Register built-in tools
         self._tools["shell"] = ShellTool()
-        self._tools["nmap"] = NmapTool()  # Moved import inside method
+        # Moved import inside method to prevent circular import
+        self._tools["nmap"] = NmapTool()
         self._tools["subfinder"] = SubfinderTool()
         self._tools["httpx"] = HttpxTool()
         self._tools["nuclei"] = NucleiTool()
