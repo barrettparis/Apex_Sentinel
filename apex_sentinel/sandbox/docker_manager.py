@@ -101,7 +101,7 @@ class DockerSandboxManager:
                 detach=True,
                 network=self.network_name,
                 name=name,
-                ports={'8000/tcp': 8000},  # Critical addition
+                ports={'8000/tcp': 8000},  # Critical addition for web vulnerability testing
                 restart_policy={"Name": "on-failure"}
             )
             self.containers.append(container)
