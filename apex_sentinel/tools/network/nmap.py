@@ -42,10 +42,6 @@ class NmapTool(BaseTool):
             return {"error": str(e)}
 
 
-# Register the tool with the global registry
-registry.register_tool(NmapTool())
-
-
     @staticmethod
     def parse_output(target: str, output: str, timestamp: str) -> List[Dict[str, Any]]:
         """Helper to extract vulnerabilities from Nmap output.
@@ -78,3 +74,7 @@ registry.register_tool(NmapTool())
                     'timestamp': timestamp
                 })
         return new_vulns
+
+
+# Register the tool with the global registry
+registry.register_tool(NmapTool())
