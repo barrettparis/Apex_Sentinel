@@ -4,7 +4,6 @@ import logging
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool, GenericShellTool # Import GenericShellTool
-from .network.nmap import NmapTool
 from .web.subfinder import SubfinderTool
 from .web.httpx import HttpxTool
 from .web.nuclei import NucleiTool
@@ -80,6 +79,14 @@ class ToolRegistry:
     def get(self, tool_name: str) -> BaseTool:
         """Get a tool by name"""
         return self._tools.get(tool_name)
+
+    def register_tool(self, tool_instance: BaseTool):
+        """Register a tool instance with the registry."""
+        if tool_instance.tool_name in self._tools:
+            logger.warning(f"Tool '{tool_instance.tool_name}' is already registered. Overwriting.")
+        self._tools[tool_instance.tool_name] = tool_instance
+        logger.info(f"Registered tool: {tool_instance.tool_name}")
+
 
     def list_tools(self) -> List[str]:
         """Returns a list of all registered tool names."""
