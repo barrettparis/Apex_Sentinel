@@ -3,8 +3,6 @@ import requests
 import json
 import asyncio # Import asyncio for aiohttp client
 from typing import Dict, Any, List, Optional
-from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import HumanMessage, SystemMessage, BaseMessage
 from apex_sentinel.core.config import settings # Assuming global settings object
 from apex_sentinel.ai.pentester_system_prompt import PENTESTER_SYSTEM_PROMPT # Assuming this is used somewhere
@@ -49,7 +47,7 @@ class LLMClient:
             self._llm_command_instance = ChatOpenAI(api_key=settings.openai_api_key, model=self._command_model_name, temperature=0.0)
         # For OpenRouter, Custom, Ollama, Gemini, Langchain may need custom integrations
         # For simplicity, we'll implement direct API calls for command generation for these
-        # and keep Langchain for general chat when possible.
+        # and keep Langchain for general chat if possible.
         elif provider in ["openrouter", "ollama", "custom", "gemini"]:
             logger.info(f"Using direct API calls for LLM operations for provider: {provider}")
             self._llm_chat_instance = None # Or implement custom Langchain for chat if needed
@@ -332,5 +330,5 @@ class LLMClient:
         except Exception as e:
             return f"echo 'Error (Gemini Command): {str(e)}'"
 
-# Global instance for easy access
+# Global instance created upon module load
 llm_client = LLMClient()
