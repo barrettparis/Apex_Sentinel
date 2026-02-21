@@ -47,7 +47,9 @@ class ToolRegistry:
                         # Check if it's a known security tool
                         if self._is_security_tool(item):
                             logger.info(f"Discovered security tool: {item} at {full_path}")
-                            self._tools[item] = GenericShellTool(tool_name=item, executable_path=full_path)
+                            tool_instance = GenericShellTool(tool_name=item, executable_path=full_path)
+                            tool_instance.category = "Discovered"
+                            self._tools[item] = tool_instance
                             self._discovered_tool_metadata[item] = full_path
 
     def _is_security_tool(self, name: str) -> bool:

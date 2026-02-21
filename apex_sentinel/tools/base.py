@@ -1,6 +1,7 @@
 import logging
 from abc import ABC, abstractmethod
-from typing import Dict, Any
+from typing import Dict, Any, Type
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
@@ -10,7 +11,13 @@ class BaseTool(ABC):
     """
     
     tool_name: str = "base"
+    category: str = "Misc"
     
+    @property
+    def config_model(self) -> Type[BaseModel]:
+        """Returns the Pydantic model defining the tool's arguments."""
+        return BaseModel
+
     @abstractmethod
     async def execute(self, **kwargs) -> Dict[str, Any]:
         """Execute the tool with given parameters"""

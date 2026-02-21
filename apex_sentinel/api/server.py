@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from apex_sentinel.tools.shell import ShellTool
 from apex_sentinel.tools.installer import ToolInstaller
+from apex_sentinel.tools.registry import registry
 from apex_sentinel.core.orchestrator import PentestOrchestrator
 from apex_sentinel.core.config import settings
 
@@ -689,6 +690,30 @@ async def list_filesystem(path: str = None):
         "current_path": str(target_path),
         "items": items
     }
+
+@app.get("/api/tools/catalog")
+async def get_tool_catalog():
+    """Returns all registered tools grouped by category for the sidebar."""
+    catalog = {}
+    for name in registry.list_tools():
+        tool = registry.get(name)
+        if not tool: continue
+        cat = getattr(tool, 'category', 'Misc')
+        if cat not in catalog:
+            catalog[cat] = []
+        catalog[cat].append({
+            "name": name,
+            "description": tool.__doc__.strip() if tool.__doc__ else f"Execute {name}"
+        })
+    return catalog
+
+@app.get("/api/tools/{name}/schema")
+async def get_tool_schema(name: str):
+    """Returns the JSON schema for dynamic form generation."""
+    tool = registry.get(name)
+    if not tool:
+        raise HTTPException(status_code=404, detail="Tool not found")
+    return tool.config_model.model_json_schema()
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root():

@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initial Loads
     loadDashboardStats();
+    loadToolCatalog();
     
     // Start Pollers
     setInterval(updateSystemResources, 2000);
@@ -489,6 +490,70 @@ async function saveToolSettings() {
         const data = await response.json();
         if (data.success) alert("Settings saved!");
     } catch (e) { alert("Error saving settings"); }
+}
+
+async function loadToolCatalog() {
+    try {
+        const response = await fetch('/api/tools/catalog');
+        const catalog = await response.json();
+        const container = document.getElementById('tool-selector-sidebar');
+        if (!container) return;
+
+        container.innerHTML = '';
+        for (const [category, tools] of Object.entries(catalog)) {
+            const catDiv = document.createElement('div');
+            catDiv.className = "mb-4";
+            catDiv.innerHTML = `<h3 class="px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">${category}</h3>`;
+            
+            tools.forEach(tool => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left px-2 py-1.5 text-sm rounded hover:bg-gray-700 text-gray-300 hover:text-white transition-colors mb-1 flex items-center";
+                btn.innerHTML = `<i data-lucide="terminal" class="w-3 h-3 mr-2"></i><span>${tool.name}</span>`;
+                btn.onclick = () => loadToolWizard(tool.name);
+                catDiv.appendChild(btn);
+            });
+            container.appendChild(catDiv);
+        }
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    } catch (e) { console.error("Failed to load catalog", e); }
+}
+
+async function loadToolWizard(toolName) {
+    const response = await fetch(`/api/tools/${toolName}/schema`);
+    const schema = await response.json();
+    const panel = document.getElementById('tool-config-panel');
+    if (!panel) return;
+
+    let formHtml = `<div class="p-6 bg-gray-900 rounded-lg border border-gray-800">
+        <h2 class="text-xl font-bold mb-4 flex items-center"><i data-lucide="settings" class="mr-2"></i> ${toolName}</h2>
+        <form id="wizard-form" class="space-y-4">`;
+    
+    for (const [key, prop] of Object.entries(schema.properties)) {
+        const isRequired = schema.required && schema.required.includes(key);
+        formHtml += `<div>
+            <label class="block text-sm font-medium text-gray-400 mb-1">${prop.description || key}${isRequired ? ' *' : ''}</label>`;
+        
+        if (prop.enum) {
+            formHtml += `<select name="${key}" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white focus:ring-2 focus:ring-blue-500 outline-none">
+                ${prop.enum.map(opt => `<option value="${opt}">${opt}</option>`).join('')}
+            </select>`;
+        } else if (prop.type === 'boolean') {
+            formHtml += `<input type="checkbox" name="${key}" class="h-4 w-4 rounded border-gray-700 bg-gray-800 text-blue-600 focus:ring-offset-gray-900">`;
+        } else {
+            formHtml += `<input type="text" name="${key}" placeholder="${prop.default || ''}" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white focus:ring-2 focus:ring-blue-500 outline-none">`;
+        }
+        formHtml += `</div>`;
+    }
+
+    formHtml += `<div class="pt-6 border-t border-gray-800 mt-6 flex flex-col space-y-4">
+        <div class="p-3 bg-black rounded text-xs font-mono text-green-400 border border-gray-800" id="cmd-preview">
+            Command Preview: <span class="text-gray-500">${toolName} ...</span>
+        </div>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded font-bold transition-colors">Execute Tool</button>
+    </div></form></div>`;
+    
+    panel.innerHTML = formHtml;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 // Helper to view scan output (simple alert for now or log to terminal)

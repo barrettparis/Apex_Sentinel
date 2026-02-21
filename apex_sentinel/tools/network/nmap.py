@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Literal
+from pydantic import BaseModel, Field
 import uuid # Needed for generating UUIDs in parse_output
 from datetime import datetime # Needed for timestamp
 from apex_sentinel.tools.base import BaseTool
@@ -8,12 +9,24 @@ from apex_sentinel.tools.registry import registry
 
 logger = logging.getLogger(__name__)
 
+class NmapConfig(BaseModel):
+    target: str = Field(..., description="Target IP or Domain")
+    profile: Literal["quick", "service", "full", "stealth"] = Field("quick", description="Scan intensity")
+    ports: str = Field("1-1000", description="Port range (e.g., 80,443)")
+    sudo: bool = Field(False, description="Run with root privileges")
+    extra_flags: str = Field("", description="Additional raw nmap flags")
+
 class NmapTool(BaseTool):
     """
     Nmap network scanning tool.
     """
     
     tool_name = "nmap"
+    category = "Recon"
+
+    @property
+    def config_model(self):
+        return NmapConfig
     
     async def execute(self, target: str, options: str = "-T4 -F") -> Dict[str, Any]:
         """
