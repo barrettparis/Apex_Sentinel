@@ -70,7 +70,7 @@ app = FastAPI(title="Apex Sentinel API")
 @app.on_event("startup")
 async def on_startup():
     init_db()
-    load_system_settings()
+    load_settings()
     # llm_client initialization happens at module load using static settings.
 
 # CORS
