@@ -78,10 +78,10 @@ class ToolRegistry:
 
     def register_tool(self, tool_instance: BaseTool):
         """Register a tool instance with the registry."""
-        if tool_instance.tool_name in self._tools:
-            logger.warning(f"Tool '{tool_instance.tool_name}' is already registered. Overwriting.")
-        self._tools[tool_instance.tool_name] = tool_instance
-        logger.info(f"Registered tool: {tool_instance.tool_name}")
+        if tool_instance.get_name() in self._tools:
+            logger.warning(f"Tool '{tool_instance.get_name()}' is already registered. Overwriting.")
+        self._tools[tool_instance.get_name()] = tool_instance
+        logger.info(f"Registered tool: {tool_instance.get_name()}")
 
 
     def list_tools(self) -> List[str]:
@@ -104,7 +104,19 @@ class ToolRegistry:
 
     def load_registry(self):
         """Load the registry state from a JSON file"""
+        # Import tools here to avoid circular dependency at top level
         try:
+            from .web.subfinder import SubfinderTool
+            from .web.httpx import HttpxTool
+            from .web.nuclei import NucleiTool
+            from .network.nmap import NmapTool
+            
+            # Manually register built-ins if they don't self-register
+            if "subfinder" not in self._tools: self.register_tool(SubfinderTool())
+            if "httpx" not in self._tools: self.register_tool(HttpxTool())
+            if "nuclei" not in self._tools: self.register_tool(NucleiTool())
+            if "nmap" not in self._tools: self.register_tool(NmapTool())
+
             registry_file_path = os.path.expanduser("~/.apex_sentinel/tools_registry.json")
             if not os.path.exists(registry_file_path):
                 logger.info("No existing tool registry file found.")
@@ -113,18 +125,12 @@ class ToolRegistry:
             with open(registry_file_path, "r") as f:
                 registry_data = json.load(f)
                 
-                # Restore discovered tool instances
-                # Ensure existing built-in tools are not overwritten
-                
                 # Load discovered tools
                 for tool_name, executable_path in registry_data.get("discovered_tools", {}).items():
-                    if tool_name not in self._tools: # Only add if not already registered (e.g., as built-in)
+                    if tool_name not in self._tools: # Only add if not already registered
                         logger.info(f"Loading discovered tool '{tool_name}' from registry.")
                         self._tools[tool_name] = self._create_tool_instance(tool_name, executable_path)
                         self._discovered_tool_metadata[tool_name] = executable_path
-                
-                # Optionally, re-verify built-in tools if their paths might change or become unavailable
-                # For now, assume built-ins are always present or handled by _load_tools initial call.
 
                 logger.info(f"Loaded registry with {len(self._tools)} tools in total.")
         except FileNotFoundError:
