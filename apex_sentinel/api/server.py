@@ -25,6 +25,7 @@ from apex_sentinel.tools.installer import ToolInstaller
 from apex_sentinel.tools.registry import registry
 from apex_sentinel.core.orchestrator import PentestOrchestrator
 from apex_sentinel.core.config import settings
+from apex_sentinel.ai.llm_client import llm_client # Import global LLM client
 
 # Optional Imports
 try:
@@ -67,8 +68,10 @@ else:
 app = FastAPI(title="Apex Sentinel API")
 
 @app.on_event("startup")
-def on_startup():
+async def on_startup():
     init_db()
+    load_system_settings()
+    # llm_client initialization happens at module load using static settings.
 
 # CORS
 app.add_middleware(
@@ -363,7 +366,7 @@ class MissionManager:
 
         if mission_data.get("mode") == "installation":
             try:
-                installer = ToolInstaller(mission_data["shell"], ai_service)
+                installer = ToolInstaller(mission_data["shell"], llm_client)
                 url = mission_data["target"]
                 
                 async for event in installer.install_from_github(url):
@@ -765,7 +768,7 @@ async def refresh_tool_args(name: str):
     
     try:
         # Initialize installer with AI service
-        installer = ToolInstaller(ShellTool(), ai_service)
+        installer = ToolInstaller(ShellTool(), llm_client)
         updated_tool = await installer.refresh_tool_arguments(name)
         return updated_tool
     except Exception as e:
@@ -839,6 +842,7 @@ async def ai_chat(request: ChatRequest):
 
 @app.get("/api/settings")
 async def get_settings():
+    # Return runtime settings (SYSTEM_SETTINGS)
     return SYSTEM_SETTINGS
 
 @app.post("/settings")
