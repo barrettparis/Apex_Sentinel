@@ -8,6 +8,10 @@ from apex_sentinel.core.config import settings # Assuming global settings object
 from apex_sentinel.ai.pentester_system_prompt import PENTESTER_SYSTEM_PROMPT # Assuming this is used somewhere
 from apex_sentinel.utils.http_client import HTTPClient # Import HTTPClient for direct API calls
 
+# FIX: Import missing LangChain classes causing F821 errors
+from langchain_openai import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
+
 logger = logging.getLogger(__name__)
 
 class LLMClient:
