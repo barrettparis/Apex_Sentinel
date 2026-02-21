@@ -33,3 +33,7 @@ class Settings(BaseSettings):
 
 # Global settings instance (will be initialized later in app startup)
 settings = Settings()
+
+@staticmethod
+def get_model():
+    return settings.model_name
