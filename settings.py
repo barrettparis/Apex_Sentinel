@@ -5,4 +5,12 @@ class Settings(BaseSettings):
     
     @property
     def get_model(self) -> str:
-        return self.model_name
+        provider_map = {
+            "openrouter": "openrouter/google/gemini-3-pro-preview",
+            "other": "openrouter/google/gemini-3-pro-preview"
+        }
+        return provider_map.get(self.ai_provider, "openrouter/google/gemini-3-pro-preview")
+    
+    @property
+    def get_api_key(self) -> str | None:
+        return self.api_key
