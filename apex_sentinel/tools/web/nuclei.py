@@ -6,7 +6,7 @@ from apex_sentinel.tools.base import BaseTool
 from apex_sentinel.tools.registry import registry # Import registry
 
 class NucleiTool(BaseTool):
-    name = "nuclei"
+    tool_name = "nuclei"
     
     async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
         """Execute nuclei scan"""

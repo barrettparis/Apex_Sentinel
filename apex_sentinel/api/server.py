@@ -6,13 +6,20 @@ import random
 import re
 import csv
 import io
-import psutil
 import os
 from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Dict, Any, AsyncGenerator, List, Optional
 
-import aiohttp
+try:
+    import psutil  # type: ignore
+except ModuleNotFoundError:
+    psutil = None
+
+try:
+    import aiohttp  # type: ignore
+except ModuleNotFoundError:
+    aiohttp = None
 from fastapi import FastAPI, WebSocket, HTTPException, Body, Depends
 from fastapi.responses import HTMLResponse, StreamingResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,6 +33,12 @@ from apex_sentinel.tools.registry import registry
 from apex_sentinel.core.orchestrator import PentestOrchestrator
 from apex_sentinel.core.config import settings
 from apex_sentinel.ai.llm_client import llm_client # Import global LLM client
+
+# Optional Manual UI (Gradio)
+try:
+    import gradio as gr  # type: ignore
+except ModuleNotFoundError:
+    gr = None
 
 # Optional Imports
 try:
@@ -66,6 +79,15 @@ else:
     oauth2_scheme = lambda: "dummy_token"
 
 app = FastAPI(title="Apex Sentinel API")
+
+if gr is not None:
+    try:
+        from manual_ui.gradio_app import build_demo
+
+        app = gr.mount_gradio_app(app, build_demo(), path="/manual")
+        logger.info("Mounted Manual Tester UI at /manual")
+    except Exception as e:
+        logger.warning(f"Failed to mount Manual Tester UI: {e}")
 
 @app.on_event("startup")
 async def on_startup():
@@ -228,6 +250,9 @@ notification_manager = NotificationManager()
 
 class AIChatService:
     async def get_response(self, prompt: str, history: List[Dict] = None) -> str:
+        if aiohttp is None:
+            return "Error: aiohttp is not installed on the server (AI chat disabled)."
+
         provider = SYSTEM_SETTINGS.get("ai_provider")
         api_key = SYSTEM_SETTINGS.get("api_key")
         model = SYSTEM_SETTINGS.get("model_name")
@@ -1011,6 +1036,9 @@ async def download_logs(mission_id: str):
 @app.get("/api/resources")
 async def get_system_resources():
     try:
+        if psutil is None:
+            return {"cpu": 0, "memory": 0, "network": 0, "api_credits": 0}
+
         cpu = psutil.cpu_percent(interval=None)
         memory = psutil.virtual_memory().percent
         

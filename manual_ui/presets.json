@@ -1,0 +1,43 @@
+{
+  "nmap": {
+    "Quick Nmap": {
+      "profile": "quick",
+      "ports": "1-1000",
+      "sudo": false,
+      "extra_flags": ""
+    },
+    "Service Detection": {
+      "profile": "service",
+      "ports": "1-1000",
+      "sudo": false,
+      "extra_flags": ""
+    },
+    "Stealth + No Ping": {
+      "profile": "stealth",
+      "ports": "1-1000",
+      "sudo": false,
+      "extra_flags": "-Pn"
+    }
+  },
+  "masscan": {
+    "Quick Sweep (1-1000)": {
+      "ports": "1-1000",
+      "rate": 2000,
+      "extra_flags": ""
+    },
+    "Full TCP (Slow)": {
+      "ports": "1-65535",
+      "rate": 500,
+      "extra_flags": ""
+    }
+  },
+  "nuclei": {
+    "Default": {
+      "options": ""
+    },
+    "Fast + Only High/Critical": {
+      "options": "-severity high,critical -rl 50 -c 20"
+    }
+  }
+}
+

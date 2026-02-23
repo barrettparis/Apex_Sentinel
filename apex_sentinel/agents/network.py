@@ -17,9 +17,15 @@ class NetworkScanAgent(BaseAgent):
 
     async def execute(self) -> Dict[str, Any]:
         try:
-            # Deep scan: Version detection (-sV), Default scripts (-sC)
-            # We scan top 1000 ports by default
-            result = await self.executor.run_nmap(self.target, options="-sV -sC --top-ports 1000")
+            # First, run a fast masscan sweep if available to discover ports quickly.
+            masscan_result = await self.executor.run_masscan(
+                self.target, ports="1-1000", rate=2000
+            )
+
+            # Then, run a deep Nmap scan (version detection, scripts) on the same target.
+            result = await self.executor.run_nmap(
+                self.target, options="-sV -sC --top-ports 1000"
+            )
             
             findings = []
             if result.get("services"):
@@ -32,7 +38,20 @@ class NetworkScanAgent(BaseAgent):
                         "location": f"Port {svc.get('port', '?')}"
                     })
             
-            # Check for specific high-risk ports
+            # Merge open ports from masscan (if any) to enhance visibility
+            open_ports = { (p["port"], p.get("service")) for p in result.get("open_ports", []) }
+            for mp in masscan_result.get("open_ports", []):
+                key = (mp.get("port"), mp.get("proto"))
+                if key not in open_ports:
+                    findings.append({
+                        "type": "Open Port (masscan)",
+                        "title": f"Open Port {mp.get('port')}/{mp.get('proto')}",
+                        "severity": "INFO",
+                        "description": f"Masscan detected {mp.get('port')}/{mp.get('proto')} on {mp.get('host')}",
+                        "location": f"{mp.get('host')}:{mp.get('port')}",
+                    })
+
+            # Check for specific high-risk ports (from Nmap baseline)
             for port in result.get("open_ports", []):
                 if port['port'] in [21, 23, 445, 3389]:
                     findings.append({

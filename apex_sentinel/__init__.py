@@ -1,3 +1,9 @@
-from apex_sentinel.api import create_flask_app
+"""
+Apex Sentinel package.
 
-app = create_flask_app()
+Keep this module lightweight: importing `apex_sentinel` should not require optional
+web frameworks (Flask) or eagerly construct an application object. The API entry
+point for running the server is `apex_sentinel.api.server:app`.
+"""
+
+__all__ = []

@@ -8,9 +8,15 @@ from apex_sentinel.core.config import settings # Assuming global settings object
 from apex_sentinel.ai.pentester_system_prompt import PENTESTER_SYSTEM_PROMPT # Assuming this is used somewhere
 from apex_sentinel.utils.http_client import HTTPClient # Import HTTPClient for direct API calls
 
-# FIX: Import missing LangChain classes causing F821 errors
-from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
+try:
+    from langchain_openai import ChatOpenAI  # type: ignore
+except Exception:
+    ChatOpenAI = None
+
+try:
+    from langchain_anthropic import ChatAnthropic  # type: ignore
+except Exception:
+    ChatAnthropic = None
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +49,10 @@ class LLMClient:
             return
 
         # LangChain integrations
-        if provider == "claude" and settings.claude_api_key: # Corrected from openai to claude based on request details
+        if provider == "claude" and ChatAnthropic and getattr(settings, "claude_api_key", None):
             self._llm_chat_instance = ChatAnthropic(api_key=settings.claude_api_key, model=self._chat_model_name, temperature=0.7)
-            self._llm_command_instance = ChatAnthropic(api_key=settings.claude_api_key, model=self._command_model_name, temperature=0.0) # Lower temp for commands
-        elif provider == "openai" and settings.openai_api_key: # Added explicit OpenAI for LangChain
+            self._llm_command_instance = ChatAnthropic(api_key=settings.claude_api_key, model=self._command_model_name, temperature=0.0)
+        elif provider == "openai" and ChatOpenAI and getattr(settings, "openai_api_key", None):
             self._llm_chat_instance = ChatOpenAI(api_key=settings.openai_api_key, model=self._chat_model_name, temperature=0.7)
             self._llm_command_instance = ChatOpenAI(api_key=settings.openai_api_key, model=self._command_model_name, temperature=0.0)
         # For OpenRouter, Custom, Ollama, Gemini, Langchain may need custom integrations
@@ -190,8 +196,9 @@ class LLMClient:
 
     async def _generate_with_openrouter_chat(self, prompt: str, system_prompt: str, model: str, **kwargs) -> str:
         try:
+            api_key = getattr(settings, "openrouter_api_key", None) or getattr(settings, "api_key", None)
             headers = {
-                "Authorization": f"Bearer {settings.openrouter_api_key}",
+                "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json"
             }
             payload = {
@@ -215,8 +222,9 @@ class LLMClient:
 
     async def _generate_with_openrouter_command(self, prompt: str, system_prompt: str, model: str, **kwargs) -> str:
         try:
+            api_key = getattr(settings, "openrouter_api_key", None) or getattr(settings, "api_key", None)
             headers = {
-                "Authorization": f"Bearer {settings.openrouter_api_key}",
+                "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json"
             }
             payload = {
@@ -241,8 +249,9 @@ class LLMClient:
     async def _generate_with_custom_chat(self, prompt: str, system_prompt: str, model: str, **kwargs) -> str:
         try:
             headers = {"Content-Type": "application/json"}
-            if settings.custom_api_key:
-                headers["Authorization"] = f"Bearer {settings.custom_api_key}"
+            custom_api_key = getattr(settings, "custom_api_key", None)
+            if custom_api_key:
+                headers["Authorization"] = f"Bearer {custom_api_key}"
             
             payload = {
                 "model": model,
@@ -253,10 +262,10 @@ class LLMClient:
                 **kwargs
             }
             resp_json = await HTTPClient.post(
-                settings.custom_api_url,
+                getattr(settings, "custom_api_url", None),
                 headers=headers,
                 json=payload,
-                timeout=settings.custom_api_timeout
+                timeout=getattr(settings, "custom_api_timeout", 20)
             )
             return resp_json['choices'][0]['message']['content'].strip()
         except Exception as e:
@@ -265,8 +274,9 @@ class LLMClient:
     async def _generate_with_custom_command(self, prompt: str, system_prompt: str, model: str, **kwargs) -> str:
         try:
             headers = {"Content-Type": "application/json"}
-            if settings.custom_api_key:
-                headers["Authorization"] = f"Bearer {settings.custom_api_key}"
+            custom_api_key = getattr(settings, "custom_api_key", None)
+            if custom_api_key:
+                headers["Authorization"] = f"Bearer {custom_api_key}"
             
             payload = {
                 "model": model,
@@ -277,10 +287,10 @@ class LLMClient:
                 **kwargs
             }
             resp_json = await HTTPClient.post(
-                settings.custom_api_url,
+                getattr(settings, "custom_api_url", None),
                 headers=headers,
                 json=payload,
-                timeout=settings.custom_api_timeout
+                timeout=getattr(settings, "custom_api_timeout", 20)
             )
             return self._clean_command_output(resp_json['choices'][0]['message']['content'])
         except Exception as e:
@@ -288,7 +298,8 @@ class LLMClient:
     
     async def _generate_with_gemini_chat(self, prompt: str, system_prompt: str, model: str, **kwargs) -> str:
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={settings.gemini_api_key}"
+            gemini_api_key = getattr(settings, "gemini_api_key", None) or getattr(settings, "api_key", None)
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_api_key}"
             payload = {
                 "contents": [{
                     "parts": [
@@ -312,7 +323,8 @@ class LLMClient:
 
     async def _generate_with_gemini_command(self, prompt: str, system_prompt: str, model: str, **kwargs) -> str:
         try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={settings.gemini_api_key}"
+            gemini_api_key = getattr(settings, "gemini_api_key", None) or getattr(settings, "api_key", None)
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_api_key}"
             payload = {
                 "contents": [{
                     "parts": [
