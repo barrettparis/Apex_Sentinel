@@ -307,10 +307,31 @@ class ToolInstaller:
             async for msg in self._install_gem_tool("wpscan"): yield msg
         elif name == "commix":
             async for msg in self._install_git_tool("https://github.com/commixproject/commix.git", "commix"): yield msg
-        elif name == "whatweb":
-            async for msg in self._install_apt_tool("whatweb"): yield msg
+        elif name == "responder":
+            async for msg in self._install_git_tool("https://github.com/lgandx/Responder.git", "responder"): yield msg
+        elif name == "spray":
+            async for msg in self._install_git_tool("https://github.com/SpiderLabs/Spray.git", "spray"): yield msg
+        elif name in ["whatweb", "tcpdump", "tshark", "aircrack-ng", "crunch"]:
+            async for msg in self._install_apt_tool(name): yield msg
+        elif name == "searchsploit":
+            async for msg in self._install_apt_tool("exploitdb"): yield msg
+        elif name.startswith("impacket"):
+            async for msg in self._install_pip_tool("impacket"): yield msg
+        elif name == "msfvenom":
+            async for msg in self._install_apt_tool("metasploit-framework"): yield msg
+        elif name == "burpsuite":
+            async for msg in self._install_apt_tool("burpsuite"): yield msg
         else:
             yield {"type": "log", "level": "ERROR", "message": f"No recipe for {name}. Try manual install."}
+
+    async def _install_pip_tool(self, package: str):
+        yield {"type": "log", "level": "INFO", "message": f"Running: pip install {package}"}
+        res = await self.shell.execute(f"pip install {package}")
+        
+        if res["returncode"] == 0:
+            yield {"type": "log", "level": "SUCCESS", "message": f"{package} installed successfully."}
+        else:
+            yield {"type": "log", "level": "ERROR", "message": f"Install failed: {res['stderr']}"}
 
     async def _install_go_tool(self, package: str, binary_name: str):
         if not shutil.which("go"):

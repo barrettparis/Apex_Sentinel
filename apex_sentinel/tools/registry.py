@@ -75,6 +75,136 @@ class ToolRegistry:
                     "target": {"description": "Target URL", "default": ""},
                     "level": {"description": "Level of tests (1-3)", "default": "1"}
                 }
+            },
+            {
+                "name": "tcpdump",
+                "description": "Command-line packet analyzer.",
+                "category": "Network",
+                "executable": "tcpdump",
+                "command_template": "{executable} -i {interface} -c {count} -w {outfile}",
+                "arguments": {
+                    "interface": {"description": "Interface", "default": "eth0"},
+                    "count": {"description": "Packet count", "default": "100"},
+                    "outfile": {"description": "Output file", "default": "capture.pcap"}
+                }
+            },
+            {
+                "name": "tshark",
+                "description": "Wireshark command-line network protocol analyzer.",
+                "category": "Network",
+                "executable": "tshark",
+                "command_template": "{executable} -i {interface} -a duration:{duration} -w {outfile}",
+                "arguments": {
+                    "interface": {"description": "Interface", "default": "eth0"},
+                    "duration": {"description": "Duration (sec)", "default": "60"},
+                    "outfile": {"description": "Output file", "default": "tshark.pcap"}
+                }
+            },
+            {
+                "name": "aircrack-ng",
+                "description": "802.11 WEP and WPA-PSK keys cracking program.",
+                "category": "Wireless",
+                "executable": "aircrack-ng",
+                "command_template": "{executable} {pcap_file} -w {wordlist}",
+                "arguments": {
+                    "pcap_file": {"description": "Capture file", "default": ""},
+                    "wordlist": {"description": "Wordlist", "default": "/usr/share/wordlists/rockyou.txt"}
+                }
+            },
+            {
+                "name": "searchsploit",
+                "description": "Command line search tool for Exploit-DB.",
+                "category": "Exploitation",
+                "executable": "searchsploit",
+                "command_template": "{executable} {query} --json",
+                "arguments": {
+                    "query": {"description": "Search query", "default": ""}
+                }
+            },
+            {
+                "name": "responder",
+                "description": "LLMNR, NBT-NS and MDNS poisoner.",
+                "category": "Network",
+                "executable": "responder",
+                "command_template": "{executable} -I {interface} -w -r -f",
+                "arguments": {
+                    "interface": {"description": "Interface", "default": "eth0"}
+                }
+            },
+            {
+                "name": "crunch",
+                "description": "Wordlist generator.",
+                "category": "Password",
+                "executable": "crunch",
+                "command_template": "{executable} {min} {max} {charset} -o {outfile}",
+                "arguments": {
+                    "min": {"description": "Min length", "default": "4"},
+                    "max": {"description": "Max length", "default": "8"},
+                    "charset": {"description": "Charset", "default": "abcdef12345"},
+                    "outfile": {"description": "Output file", "default": "wordlist.txt"}
+                }
+            },
+            {
+                "name": "msfvenom",
+                "description": "Metasploit payload generator.",
+                "category": "Exploitation",
+                "executable": "msfvenom",
+                "command_template": "{executable} -p {payload} LHOST={lhost} LPORT={lport} -f {format} -o {outfile}",
+                "arguments": {
+                    "payload": {"description": "Payload", "default": "linux/x64/meterpreter/reverse_tcp"},
+                    "lhost": {"description": "Local Host IP", "default": "127.0.0.1"},
+                    "lport": {"description": "Local Port", "default": "4444"},
+                    "format": {"description": "Format (elf, exe)", "default": "elf"},
+                    "outfile": {"description": "Output file", "default": "payload.elf"}
+                }
+            },
+            {
+                "name": "impacket-secretsdump",
+                "description": "Dump secrets from remote machine (Impacket).",
+                "category": "Post-Exploitation",
+                "executable": "impacket-secretsdump",
+                "command_template": "{executable} {domain}/{user}:{password}@{target}",
+                "arguments": {
+                    "domain": {"description": "Domain", "default": "WORKGROUP"},
+                    "user": {"description": "Username", "default": "Administrator"},
+                    "password": {"description": "Password", "default": ""},
+                    "target": {"description": "Target IP", "default": ""}
+                }
+            },
+            {
+                "name": "impacket-psexec",
+                "description": "Execute processes on remote machine (Impacket).",
+                "category": "Post-Exploitation",
+                "executable": "impacket-psexec",
+                "command_template": "{executable} {domain}/{user}:{password}@{target} {command}",
+                "arguments": {
+                    "domain": {"description": "Domain", "default": "WORKGROUP"},
+                    "user": {"description": "Username", "default": "Administrator"},
+                    "password": {"description": "Password", "default": ""},
+                    "target": {"description": "Target IP", "default": ""},
+                    "command": {"description": "Command to run", "default": "whoami"}
+                }
+            },
+            {
+                "name": "burpsuite",
+                "description": "Web vulnerability scanner (Launch only).",
+                "category": "Web",
+                "executable": "burpsuite",
+                "command_template": "{executable}",
+                "arguments": {}
+            },
+            {
+                "name": "spray",
+                "description": "Password spraying tool.",
+                "category": "Password",
+                "executable": "spray",
+                "command_template": "{executable} -U {userlist} -P {passlist} {service} -o {outfile}",
+                "arguments": {
+                    "userlist": {"description": "User list file", "default": "users.txt"},
+                    "passlist": {"description": "Password list file", "default": "passwords.txt"},
+                    "service": {"description": "Service (smb, etc)", "default": "smb"},
+                    "outfile": {"description": "Output file", "default": "spray_results.txt"}
+                }
             }
         ]
 
