@@ -16,7 +16,8 @@ class ToolInstaller:
     def __init__(self, shell: ShellTool, ai_service=None):
         self.shell = shell
         self.ai_service = ai_service
-        self.tools_dir = settings.tools_dir
+        self.tools_dir = settings.data_dir / "tools"
+        self.tools_dir.mkdir(parents=True, exist_ok=True)
         self.registry_file = settings.data_dir / "tools_registry.json"
         self._ensure_registry()
 
@@ -295,6 +296,78 @@ class ToolInstaller:
         registry = self.get_installed_tools()
         registry[name] = metadata
         self.registry_file.write_text(json.dumps(registry, indent=2))
+
+    async def install_tool(self, name: str) -> AsyncGenerator[Dict[str, Any], None]:
+        """Generic entry point for tool installation."""
+        yield {"type": "log", "level": "INFO", "message": f"Starting installation for {name}..."}
+        
+        if name == "ffuf":
+            async for msg in self._install_go_tool("github.com/ffuf/ffuf/v2@latest", "ffuf"): yield msg
+        elif name == "wpscan":
+            async for msg in self._install_gem_tool("wpscan"): yield msg
+        elif name == "commix":
+            async for msg in self._install_git_tool("https://github.com/commixproject/commix.git", "commix"): yield msg
+        elif name == "whatweb":
+            async for msg in self._install_apt_tool("whatweb"): yield msg
+        else:
+            yield {"type": "log", "level": "ERROR", "message": f"No recipe for {name}. Try manual install."}
+
+    async def _install_go_tool(self, package: str, binary_name: str):
+        if not shutil.which("go"):
+            yield {"type": "log", "level": "ERROR", "message": "Go is not installed."}
+            return
+
+        yield {"type": "log", "level": "INFO", "message": f"Running: go install {package}"}
+        res = await self.shell.execute(f"go install {package}")
+        
+        if res["returncode"] == 0:
+            yield {"type": "log", "level": "SUCCESS", "message": f"{binary_name} installed successfully."}
+            # Ensure it's in path or symlinked
+            home = Path.home()
+            go_bin = home / "go/bin" / binary_name
+            if go_bin.exists():
+                yield {"type": "log", "level": "INFO", "message": f"Binary located at {go_bin}"}
+        else:
+            yield {"type": "log", "level": "ERROR", "message": f"Install failed: {res['stderr']}"}
+
+    async def _install_gem_tool(self, package: str):
+        if not shutil.which("gem"):
+            yield {"type": "log", "level": "ERROR", "message": "Ruby/Gem is not installed."}
+            return
+
+        yield {"type": "log", "level": "INFO", "message": f"Running: gem install {package}"}
+        res = await self.shell.execute(f"gem install {package}")
+        
+        if res["returncode"] == 0:
+            yield {"type": "log", "level": "SUCCESS", "message": f"{package} installed successfully."}
+        else:
+            yield {"type": "log", "level": "ERROR", "message": f"Install failed: {res['stderr']}"}
+
+    async def _install_apt_tool(self, package: str):
+        yield {"type": "log", "level": "INFO", "message": f"Attempting apt-get install {package} (requires sudo/root)"}
+        res = await self.shell.execute(f"apt-get install -y {package}")
+        if res["returncode"] == 0:
+            yield {"type": "log", "level": "SUCCESS", "message": f"{package} installed."}
+        else:
+            yield {"type": "log", "level": "ERROR", "message": f"Apt failed: {res['stderr']}"}
+
+    async def _install_git_tool(self, repo: str, name: str):
+        target_dir = self.tools_dir / name
+        if target_dir.exists():
+            yield {"type": "log", "level": "INFO", "message": f"Removing existing directory {target_dir}"}
+            shutil.rmtree(target_dir)
+            
+        yield {"type": "log", "level": "INFO", "message": f"Cloning {repo}..."}
+        res = await self.shell.execute(f"git clone {repo} {target_dir}")
+        
+        if res["returncode"] == 0:
+            yield {"type": "log", "level": "SUCCESS", "message": "Repo cloned."}
+            # Check for requirements.txt
+            if (target_dir / "requirements.txt").exists():
+                yield {"type": "log", "level": "INFO", "message": "Installing Python requirements..."}
+                await self.shell.execute(f"pip install -r {target_dir}/requirements.txt")
+        else:
+            yield {"type": "log", "level": "ERROR", "message": f"Clone failed: {res['stderr']}"}
 
     async def refresh_tool_arguments(self, tool_name: str) -> Dict[str, Any]:
         """

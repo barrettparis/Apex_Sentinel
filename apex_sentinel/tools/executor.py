@@ -1,6 +1,7 @@
 import logging
 import re
 import os
+import json
 from typing import Any, Dict, List, Optional
 
 from apex_sentinel.tools.registry import registry
@@ -254,6 +255,72 @@ class ToolExecutor:
         elif "PlayFab" in output: detected_engine = "Azure PlayFab"
         
         return {"engine": detected_engine, "raw": output}
+
+    async def run_ffuf(self, target: str, wordlist: str = None) -> List[Dict[str, Any]]:
+        """Run FFUF fuzzing."""
+        tool = self._registry.get("ffuf")
+        if not tool: return []
+        
+        real_wordlist = self._find_wordlist(wordlist or "/usr/share/wordlists/dirb/common.txt")
+        
+        # Use dynamic execution
+        res = await self.execute_dynamic_tool("ffuf", {
+            "target": target,
+            "wordlist": real_wordlist,
+            "status_codes": "200,301,302,403"
+        })
+        
+        results = []
+        try:
+            # FFUF outputs JSON lines or a JSON object depending on flags. 
+            # Our template uses -json which outputs JSON lines usually.
+            stdout = res.get("stdout", "")
+            for line in stdout.splitlines():
+                try:
+                    data = json.loads(line)
+                    if "url" in data:
+                        results.append({
+                            "path": data.get("url"),
+                            "status": data.get("status"),
+                            "length": data.get("length"),
+                            "words": data.get("words")
+                        })
+                except: pass
+        except Exception as e:
+            logger.error(f"FFUF parse error: {e}")
+            
+        return results
+
+    async def run_wpscan(self, target: str) -> Dict[str, Any]:
+        """Run WPScan."""
+        tool = self._registry.get("wpscan")
+        if not tool: return {}
+        
+        res = await self.execute_dynamic_tool("wpscan", {"target": target})
+        
+        try:
+            # WPScan outputs a large JSON object
+            data = json.loads(res.get("stdout", "{}"))
+            return {
+                "version": data.get("version", {}).get("number"),
+                "vulnerabilities": data.get("version", {}).get("vulnerabilities", []),
+                "plugins": data.get("plugins", {})
+            }
+        except:
+            return {"raw": res.get("stdout")}
+
+    async def run_whatweb(self, target: str) -> List[Dict[str, Any]]:
+        """Run WhatWeb fingerprinting."""
+        tool = self._registry.get("whatweb")
+        if not tool: return []
+        
+        res = await self.execute_dynamic_tool("whatweb", {"target": target})
+        
+        try:
+            # WhatWeb outputs a JSON array
+            return json.loads(res.get("stdout", "[]"))
+        except:
+            return []
 
     @staticmethod
     def _parse_nmap_stdout(stdout: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

@@ -25,7 +25,67 @@ class ToolRegistry:
         self._tools: Dict[str, BaseTool] = {}
         self.cards_dir = Path(os.path.expanduser("~/.apex_sentinel/tool_cards"))
         self.cards_dir.mkdir(parents=True, exist_ok=True)
+        self._bootstrap_default_cards()
         self._load_tools()
+
+    def _bootstrap_default_cards(self):
+        """Creates default tool cards if they don't exist."""
+        defaults = [
+            {
+                "name": "ffuf",
+                "description": "Fast web fuzzer written in Go.",
+                "category": "Web",
+                "executable": "ffuf",
+                "command_template": "{executable} -u {target}/FUZZ -w {wordlist} -mc {status_codes} -json",
+                "arguments": {
+                    "target": {"description": "Target URL", "default": ""},
+                    "wordlist": {"description": "Wordlist path", "default": "/usr/share/wordlists/dirb/common.txt"},
+                    "status_codes": {"description": "Match codes", "default": "200,204,301,302,307,401,403"}
+                }
+            },
+            {
+                "name": "wpscan",
+                "description": "WordPress security scanner.",
+                "category": "CMS",
+                "executable": "wpscan",
+                "command_template": "{executable} --url {target} --format json --no-update --disable-tls-checks",
+                "arguments": {
+                    "target": {"description": "Target URL", "default": ""},
+                    "token": {"description": "API Token (optional)", "default": ""}
+                }
+            },
+            {
+                "name": "whatweb",
+                "description": "Next generation web scanner.",
+                "category": "Recon",
+                "executable": "whatweb",
+                "command_template": "{executable} {target} --log-json - --color=never",
+                "arguments": {
+                    "target": {"description": "Target URL", "default": ""},
+                    "aggression": {"description": "Aggression level (1, 3, 4)", "default": "1"}
+                }
+            },
+            {
+                "name": "commix",
+                "description": "Automated All-in-One OS Command Injection and Exploitation Tool.",
+                "category": "Exploitation",
+                "executable": "commix",
+                "command_template": "{executable} --url={target} --batch --disable-coloring",
+                "arguments": {
+                    "target": {"description": "Target URL", "default": ""},
+                    "level": {"description": "Level of tests (1-3)", "default": "1"}
+                }
+            }
+        ]
+
+        for card_data in defaults:
+            path = self.cards_dir / f"{card_data['name']}.json"
+            if not path.exists():
+                try:
+                    with open(path, 'w') as f:
+                        json.dump(card_data, f, indent=2)
+                except Exception as e:
+                    logger.error(f"Failed to bootstrap card {card_data['name']}: {e}")
 
     def _load_tools(self):
         """Load tools from built-ins and JSON cards"""
