@@ -785,6 +785,15 @@ async def get_installed_tools():
     installer = ToolInstaller(ShellTool())
     return installer.get_installed_tools()
 
+@app.post("/api/settings/scan-models")
+async def scan_models(data: Dict[str, str] = Body(...)):
+    provider = data.get("provider")
+    api_key = data.get("api_key")
+    base_url = data.get("base_url")
+    
+    models = await llm_client.get_available_models(provider, api_key, base_url)
+    return {"models": models}
+
 @app.post("/api/tools/{name}/refresh_args")
 async def refresh_tool_args(name: str):
     """Force refresh of tool arguments by parsing help output via AI."""
@@ -876,6 +885,10 @@ async def update_settings(settings: Dict[str, Any] = Body(...)):
     if "api_key" in settings: SYSTEM_SETTINGS["api_key"] = settings["api_key"]
     if "model_name" in settings: SYSTEM_SETTINGS["model_name"] = settings["model_name"]
     if "unrestricted_mode" in settings: SYSTEM_SETTINGS["unrestricted_mode"] = settings["unrestricted_mode"]
+    
+    # New settings
+    if "gemini_api_key" in settings: SYSTEM_SETTINGS["gemini_api_key"] = settings["gemini_api_key"]
+    if "safety_settings" in settings: SYSTEM_SETTINGS["safety_settings"] = settings["safety_settings"]
     
     save_settings_file()
     

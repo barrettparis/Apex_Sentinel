@@ -366,12 +366,114 @@ async function loadReports() {
 }
 
 // Settings
+
+// Add this function to render the Safety Settings UI
+function renderSafetySettingsUI() {
+    if (document.getElementById('safety-settings-section')) return;
+
+    const safetyDiv = document.createElement('div');
+    safetyDiv.id = 'safety-settings-section';
+    safetyDiv.className = 'mt-6 p-4 bg-gray-800 rounded border border-gray-700 hidden';
+    safetyDiv.innerHTML = `
+        <h3 class="text-lg font-bold text-white mb-4">Safety Settings (Gemini)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="safety-grid">
+            ${['HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT'].map(cat => `
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1">${cat}</label>
+                    <select class="safety-select w-full bg-gray-900 border border-gray-700 rounded px-3 py-2 text-white" data-category="HARM_CATEGORY_${cat}">
+                        <option value="BLOCK_NONE">BLOCK_NONE</option>
+                        <option value="BLOCK_ONLY_HIGH">BLOCK_ONLY_HIGH</option>
+                        <option value="BLOCK_MEDIUM_AND_ABOVE">BLOCK_MEDIUM_AND_ABOVE</option>
+                        <option value="BLOCK_LOW_AND_ABOVE">BLOCK_LOW_AND_ABOVE</option>
+                    </select>
+                </div>
+            `).join('')}
+        </div>
+    `;
+    
+    // Insert before the save button
+    const saveBtn = document.querySelector('button[onclick="saveAISettings()"]');
+    if (saveBtn && saveBtn.parentNode) {
+        saveBtn.parentNode.insertBefore(safetyDiv, saveBtn);
+    }
+}
+
+// Add this function to render the Scan Models button
+function renderScanButton() {
+    if (document.getElementById('btn-scan-models')) return;
+    
+    const btn = document.createElement('button');
+    btn.id = 'btn-scan-models';
+    btn.className = 'mt-2 mb-4 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded text-sm font-bold';
+    btn.innerText = 'Scan for Models';
+    btn.onclick = scanModels;
+    
+    // Insert after provider select
+    const providerSelect = document.getElementById('ai-provider');
+    if (providerSelect && providerSelect.parentNode) {
+        providerSelect.parentNode.appendChild(btn);
+    }
+}
+
+// Add the scan logic
+async function scanModels() {
+    const provider = document.getElementById('ai-provider').value;
+    let apiKey = '';
+    let baseUrl = '';
+    
+    if (provider === 'openrouter') apiKey = document.getElementById('openrouter-key').value;
+    if (provider === 'gemini') apiKey = document.getElementById('gemini-key') ? document.getElementById('gemini-key').value : '';
+    if (provider === 'ollama') baseUrl = document.getElementById('ollama-url') ? document.getElementById('ollama-url').value : 'http://localhost:11434';
+
+    const btn = document.getElementById('btn-scan-models');
+    if(btn) btn.innerText = "Scanning...";
+
+    try {
+        const response = await fetch('/api/settings/scan-models', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider, api_key: apiKey, base_url: baseUrl })
+        });
+        const data = await response.json();
+        
+        if (data.models && data.models.length > 0) {
+            let selectId = provider + '-model';
+            // Handle custom/gemini IDs if they differ
+            if (provider === 'gemini') selectId = 'gemini-model'; 
+            
+            let select = document.getElementById(selectId);
+            if (select) {
+                select.innerHTML = '';
+                data.models.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m;
+                    opt.innerText = m;
+                    select.appendChild(opt);
+                });
+                alert(`Found ${data.models.length} models.`);
+            } else {
+                alert(`Models found: ${data.models.join(', ')} (No select element found for ${provider})`);
+            }
+        } else {
+            alert("No models found.");
+        }
+    } catch (e) {
+        console.error(e);
+        alert("Scan failed.");
+    } finally {
+        if(btn) btn.innerText = "Scan Models";
+    }
+}
+
 async function loadAISettings() {
+    renderSafetySettingsUI();
+    renderScanButton();
+    
     try {
         const response = await fetch('/api/settings');
         if (!response.ok) return;
         const data = await response.json();
-        const ai = data.ai;
+        const ai = data.ai || data; // Handle structure variance
         
         // Set provider dropdown
         const providerSelect = document.getElementById('ai-provider');
@@ -388,6 +490,14 @@ async function loadAISettings() {
         document.getElementById('custom-model').value = ai.custom_api_model || 'gpt-4-turbo';
         document.getElementById('ollama-model').value = ai.ollama_model || 'llama3';
         document.getElementById('openrouter-model').value = ai.openrouter_model || 'openrouter/claude-3-5-sonnet';
+        
+        // Load Safety Settings
+        if (ai.safety_settings) {
+            ai.safety_settings.forEach(setting => {
+                const sel = document.querySelector(`.safety-select[data-category="${setting.category}"]`);
+                if (sel) sel.value = setting.threshold;
+            });
+        }
         
         // Show detection status
         const detectionStatus = document.getElementById('detection-status');
@@ -423,7 +533,7 @@ async function loadAISettings() {
 
 function toggleProviderFields(provider) {
     // Hide all provider-specific sections first
-    const sections = ['claude-section', 'openrouter-section', 'custom-section', 'ollama-section'];
+    const sections = ['claude-section', 'openrouter-section', 'custom-section', 'ollama-section', 'gemini-section'];
     sections.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
@@ -439,6 +549,13 @@ function toggleProviderFields(provider) {
     } else if (provider === 'ollama') {
         document.getElementById('ollama-section').classList.remove('hidden');
     }
+
+    // Show safety settings only for Gemini
+    const safetySec = document.getElementById('safety-settings-section');
+    if (safetySec) {
+        if (provider === 'gemini') safetySec.classList.remove('hidden');
+        else safetySec.classList.add('hidden');
+    }
 }
 
 async function saveAISettings() {
@@ -451,23 +568,33 @@ async function saveAISettings() {
     const ollamaModel = document.getElementById('ollama-model').value;
     const openrouterModel = document.getElementById('openrouter-model').value;
     
+    // Gather Safety Settings
+    const safetySettings = [];
+    document.querySelectorAll('.safety-select').forEach(sel => {
+        safetySettings.push({
+            category: sel.getAttribute('data-category'),
+            threshold: sel.value
+        });
+    });
+
     try {
-        const response = await fetch('/api/settings/ai', {
+        const response = await fetch('/settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                provider: provider,
+                ai_provider: provider,
                 claude_api_key: claudeKey,
                 openrouter_api_key: openrouterKey,
                 custom_api_url: customUrl,
                 custom_api_key: customKey,
                 custom_api_model: customModel,
                 ollama_model: ollamaModel,
-                openrouter_model: openrouterModel
+                openrouter_model: openrouterModel,
+                safety_settings: safetySettings
             })
         });
         const data = await response.json();
-        if (data.success) {
+        if (data.status === "updated") {
             alert("Settings saved!");
             loadDashboardStats(); // Refresh dashboard status immediately
         } else {

@@ -67,6 +67,28 @@ class LLMClient:
             self._llm_chat_instance = None
             self._llm_command_instance = None
 
+    async def get_available_models(self, provider: str, api_key: str = None, base_url: str = None) -> List[str]:
+        """Scans the provider for available models."""
+        try:
+            if provider == "ollama":
+                base = base_url or settings.ollama_base_url or "http://localhost:11434"
+                resp = await HTTPClient.get(f"{base}/api/tags")
+                return [m["name"] for m in resp.get("models", [])]
+            elif provider == "openrouter":
+                key = api_key or getattr(settings, "openrouter_api_key", None)
+                headers = {"Authorization": f"Bearer {key}"}
+                resp = await HTTPClient.get("https://openrouter.ai/api/v1/models", headers=headers)
+                return [m["id"] for m in resp.get("data", [])]
+            elif provider == "gemini":
+                key = api_key or getattr(settings, "gemini_api_key", None)
+                url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
+                resp = await HTTPClient.get(url)
+                return [m["name"].replace("models/", "") for m in resp.get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
+            return []
+        except Exception as e:
+            logger.error(f"Failed to scan models for {provider}: {e}")
+            return []
+
     async def ainvoke_chat(self, messages: List[BaseMessage], tools: Optional[List[Any]] = None, **kwargs) -> str:
         """
         Invokes the LLM for chat-based interactions.
@@ -300,6 +322,16 @@ class LLMClient:
         try:
             gemini_api_key = getattr(settings, "gemini_api_key", None) or getattr(settings, "api_key", None)
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_api_key}"
+            
+            safety_settings = getattr(settings, "safety_settings", [])
+            if not safety_settings:
+                safety_settings = [
+                    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"},
+                    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_NONE"},
+                    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_NONE"},
+                    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"}
+                ]
+
             payload = {
                 "contents": [{
                     "parts": [
@@ -307,6 +339,7 @@ class LLMClient:
                         {"text": prompt}
                     ]
                 }],
+                "safetySettings": safety_settings,
                 "generationConfig": {
                     "maxOutputTokens": 500,
                     "temperature": 0.7,
@@ -325,6 +358,16 @@ class LLMClient:
         try:
             gemini_api_key = getattr(settings, "gemini_api_key", None) or getattr(settings, "api_key", None)
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_api_key}"
+            
+            safety_settings = getattr(settings, "safety_settings", [])
+            if not safety_settings:
+                safety_settings = [
+                    {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"},
+                    {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_NONE"},
+                    {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_NONE"},
+                    {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"}
+                ]
+
             payload = {
                 "contents": [{
                     "parts": [
@@ -332,9 +375,10 @@ class LLMClient:
                         {"text": prompt}
                     ]
                 }],
+                "safetySettings": safety_settings,
                 "generationConfig": {
-                    "maxOutputTokens": 200, # Commands are usually shorter
-                    "temperature": 0.0, # Make it deterministic
+                    "maxOutputTokens": 200,
+                    "temperature": 0.0,
                     **kwargs
                 }
             }
