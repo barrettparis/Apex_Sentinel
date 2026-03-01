@@ -747,6 +747,24 @@ async def list_filesystem(path: str = None):
         "items": items
     }
 
+@app.post("/api/tools/add")
+async def add_tool(card: Dict[str, Any] = Body(...)):
+    """Add a new tool via JSON card definition."""
+    if registry.save_tool_card(card):
+        return {"status": "success", "message": f"Tool {card.get('name')} added."}
+    raise HTTPException(status_code=500, detail="Failed to save tool card.")
+
+@app.get("/api/tools/cards")
+async def get_tool_cards():
+    """Get all tool cards for UI display."""
+    cards = []
+    for path in registry.cards_dir.glob("*.json"):
+        try:
+            with open(path, 'r') as f:
+                cards.append(json.load(f))
+        except: pass
+    return cards
+
 @app.get("/api/tools/catalog")
 async def get_tool_catalog():
     """Returns all registered tools grouped by category for the sidebar."""

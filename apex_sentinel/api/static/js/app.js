@@ -648,13 +648,29 @@ async function saveToolSettings() {
 
 async function loadToolCatalog() {
     try {
-        const response = await fetch('/api/tools/catalog');
-        const catalog = await response.json();
+        const response = await fetch('/api/tools/cards'); // Changed endpoint
+        const cards = await response.json();
         const container = document.getElementById('tool-selector-sidebar');
         if (!container) return;
 
         container.innerHTML = '';
-        for (const [category, tools] of Object.entries(catalog)) {
+        
+        // Group by category
+        const grouped = {};
+        cards.forEach(card => {
+            const cat = card.category || 'Misc';
+            if (!grouped[cat]) grouped[cat] = [];
+            grouped[cat].push(card);
+        });
+
+        // Add "Add Tool" button at top
+        const addBtn = document.createElement('button');
+        addBtn.className = "w-full mb-4 bg-green-600 hover:bg-green-700 text-white py-2 rounded text-sm font-bold";
+        addBtn.innerText = "+ Add New Tool";
+        addBtn.onclick = showAddToolModal;
+        container.appendChild(addBtn);
+
+        for (const [category, tools] of Object.entries(grouped)) {
             const catDiv = document.createElement('div');
             catDiv.className = "mb-4";
             catDiv.innerHTML = `<h3 class="px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">${category}</h3>`;
@@ -670,6 +686,26 @@ async function loadToolCatalog() {
         }
         if (typeof lucide !== 'undefined') lucide.createIcons();
     } catch (e) { console.error("Failed to load catalog", e); }
+}
+
+function showAddToolModal() {
+    // Simple prompt for now, ideally a modal form
+    const jsonStr = prompt("Enter Tool Card JSON:\n{ \"name\": \"...\", \"executable\": \"...\", ... }");
+    if (jsonStr) {
+        try {
+            const card = JSON.parse(jsonStr);
+            fetch('/api/tools/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(card)
+            }).then(res => res.json()).then(data => {
+                alert(data.message);
+                loadToolCatalog();
+            });
+        } catch (e) {
+            alert("Invalid JSON");
+        }
+    }
 }
 
 async function loadToolWizard(toolName) {
