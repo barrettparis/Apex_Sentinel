@@ -295,7 +295,7 @@ async function loadDashboardStats() {
 
 async function updateSystemResources() {
     try {
-        const response = await fetch('/api/system/stats');
+        const response = await fetch('/api/resources');
         const data = await response.json();
         
         const cpuText = document.getElementById('cpu-text');
@@ -874,9 +874,85 @@ async function loadToolWizard(toolName) {
 }
 
 // Helper to view scan output (simple alert for now or log to terminal)
-function viewScanOutput(scanId) {
-    // In a real app, fetch specific scan details. 
-    // Here we just switch to terminal and say "Check logs"
-    switchTab('terminal');
-    addTerminalLine("System", "To view past scan details, check the server logs or database.", "info");
+async function viewScanOutput(scanId) {
+    try {
+        const response = await fetch(`/api/reports/${scanId}`);
+        if (!response.ok) throw new Error("Report not found");
+        const report = await response.json();
+        
+        // Create Modal
+        const modalId = 'report-modal-' + scanId;
+        let modal = document.getElementById(modalId);
+        if (modal) modal.remove();
+        
+        modal = document.createElement('div');
+        modal.id = modalId;
+        modal.className = "fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4";
+        
+        let findingsHtml = report.vulnerabilities.length === 0 
+            ? '<p class="text-gray-400 italic">No vulnerabilities found.</p>' 
+            : report.vulnerabilities.map(v => {
+                const color = v.severity === 'CRITICAL' ? 'text-red-500 border-red-500' : 
+                              v.severity === 'HIGH' ? 'text-orange-500 border-orange-500' : 
+                              'text-blue-400 border-blue-400';
+                return `
+                <div class="bg-gray-900 p-3 rounded border-l-4 ${color.split(' ')[1]} mb-2">
+                    <div class="flex justify-between">
+                        <h4 class="font-bold text-white">${v.title}</h4>
+                        <span class="text-xs font-bold ${color.split(' ')[0]} border border-current px-1 rounded">${v.severity}</span>
+                    </div>
+                    <p class="text-sm text-gray-400 mt-1">${v.description}</p>
+                    <div class="text-xs text-gray-500 mt-1 font-mono">${v.location}</div>
+                </div>`;
+            }).join('');
+
+        modal.innerHTML = `
+            <div class="bg-gray-800 rounded-lg border border-gray-700 w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl">
+                <div class="p-4 border-b border-gray-700 flex justify-between items-center bg-gray-900 rounded-t-lg">
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Scan Report: ${report.target}</h2>
+                        <p class="text-xs text-gray-400">ID: ${report.id} | Status: ${report.scan_duration}</p>
+                    </div>
+                    <button onclick="document.getElementById('${modalId}').remove()" class="text-gray-400 hover:text-white">
+                        <i data-lucide="x" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                
+                <div class="p-6 overflow-y-auto flex-1">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h3 class="text-lg font-semibold text-white mb-3 flex items-center"><i data-lucide="shield-alert" class="mr-2"></i> Findings</h3>
+                            ${findingsHtml}
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-semibold text-white mb-3 flex items-center"><i data-lucide="file-text" class="mr-2"></i> Actions</h3>
+                            <div class="space-y-2">
+                                <a href="/api/reports/${scanId}/export?format=html" target="_blank" class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white py-2 rounded font-bold">
+                                    Download HTML Report
+                                </a>
+                                <a href="/api/reports/${scanId}/export?format=json" target="_blank" class="block w-full text-center bg-gray-700 hover:bg-gray-600 text-white py-2 rounded">
+                                    Export JSON
+                                </a>
+                                <a href="/api/missions/${scanId}/logs/download" target="_blank" class="block w-full text-center bg-gray-700 hover:bg-gray-600 text-white py-2 rounded">
+                                    Download Raw Logs
+                                </a>
+                            </div>
+                            
+                            <h3 class="text-lg font-semibold text-white mb-3 mt-6 flex items-center"><i data-lucide="terminal" class="mr-2"></i> Recent Logs</h3>
+                            <div class="bg-black p-3 rounded font-mono text-xs text-gray-300 h-64 overflow-y-auto border border-gray-700">
+                                ${report.logs.slice(-50).map(l => `<div><span class="text-gray-500">[${l.time}]</span> ${l.message}</div>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(modal);
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        
+    } catch (e) {
+        console.error(e);
+        alert("Failed to load report details.");
+    }
 }

@@ -304,6 +304,36 @@ class MissionManager:
     def __init__(self):
         self.active_missions = {}
         self.mission_history = []
+        self._load_history()
+
+    def _load_history(self):
+        """Load past mission artifacts from disk."""
+        try:
+            if not RESULTS_DIR.exists(): return
+            
+            count = 0
+            for target_dir in RESULTS_DIR.iterdir():
+                if not target_dir.is_dir(): continue
+                
+                for mission_dir in target_dir.iterdir():
+                    report_file = mission_dir / "report.json"
+                    if report_file.exists():
+                        try:
+                            with open(report_file, 'r') as f:
+                                data = json.load(f)
+                                # Ensure status is not running if loaded from disk
+                                if data.get("status") == "running":
+                                    data["status"] = "stopped"
+                                self.mission_history.append(data)
+                                count += 1
+                        except Exception as e:
+                            logger.error(f"Failed to load report {report_file}: {e}")
+            
+            # Sort by start time desc
+            self.mission_history.sort(key=lambda x: x.get("start_time", ""), reverse=True)
+            logger.info(f"Loaded {count} past missions from history.")
+        except Exception as e:
+            logger.error(f"Error loading history: {e}")
 
     async def start_mission(self, target: str, description: str, selected_tools: List[str], mode: str = "standard", tool_params: Dict[str, Any] = None):
         mission_id = str(uuid.uuid4())
@@ -788,6 +818,49 @@ async def get_tool_schema(name: str):
     if not tool:
         raise HTTPException(status_code=404, detail="Tool not found")
     return tool.config_model.model_json_schema()
+
+@app.get("/api/dashboard/summary")
+async def get_dashboard_summary(db: Session = Depends(get_db)):
+    """Aggregated dashboard stats matching UI expectations."""
+    # Calculate stats
+    total_vulns = 0
+    critical_risks = 0
+    all_missions = list(manager.active_missions.values()) + manager.mission_history
+    
+    for m in all_missions:
+        for f in m.get("findings", []):
+            total_vulns += 1
+            if f.get("severity", "").lower() in ["critical", "high"]:
+                critical_risks += 1
+                
+    unique_targets = len(set(m["target"] for m in all_missions))
+    
+    # AI Status
+    ai_config = {
+        "provider": SYSTEM_SETTINGS.get("ai_provider"),
+        "configured": bool(SYSTEM_SETTINGS.get("api_key") or SYSTEM_SETTINGS.get("ai_provider") == "ollama"),
+        "ollama_reachable": None
+    }
+    
+    # Check Ollama if selected
+    if ai_config["provider"] == "ollama":
+        try:
+            async with aiohttp.ClientSession() as session:
+                base = SYSTEM_SETTINGS.get("ollama_base_url", "http://localhost:11434")
+                async with session.get(f"{base}/api/tags", timeout=1) as resp:
+                    ai_config["ollama_reachable"] = (resp.status == 200)
+        except:
+            ai_config["ollama_reachable"] = False
+
+    return {
+        "stats": {
+            "total_vulnerabilities": total_vulns,
+            "critical_risks": critical_risks,
+            "total_scans": len(all_missions),
+            "unique_targets": unique_targets
+        },
+        "ai": ai_config
+    }
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root():

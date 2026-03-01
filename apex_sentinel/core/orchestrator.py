@@ -131,11 +131,19 @@ class PentestOrchestrator:
         
         try:
             ai_plan = await ai_service.get_response(prompt)
+            # Robust cleanup
             clean_plan = re.sub(r'```json|```', '', ai_plan).strip()
+            # Remove any text before the first { and after the last }
+            start = clean_plan.find('{')
+            end = clean_plan.rfind('}') + 1
+            if start != -1 and end != -1:
+                clean_plan = clean_plan[start:end]
+            
             plan_data = json.loads(clean_plan)
-            logs.append({"type": "log", "level": "SUCCESS", "message": f"AI Strategy: Focusing on {', '.join(plan_data['focus'])}"})
-        except:
-            logs.append({"type": "log", "level": "INFO", "message": "Using standard assessment profile."})
+            logs.append({"type": "log", "level": "SUCCESS", "message": f"AI Strategy: Focusing on {', '.join(plan_data.get('focus', []))}"})
+        except Exception as e:
+            logger.warning(f"AI Planning failed: {e}")
+            logs.append({"type": "log", "level": "INFO", "message": "Using standard assessment profile (AI plan fallback)."})
 
         return {"logs": logs, "current_phase": "planning", "progress": 5}
 

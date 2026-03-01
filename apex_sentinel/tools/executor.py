@@ -1,5 +1,6 @@
 import logging
 import re
+import os
 from typing import Any, Dict, List, Optional
 
 from apex_sentinel.tools.registry import registry
@@ -152,13 +153,41 @@ class ToolExecutor:
             return []
         return [{"severity": "info", "description": line} for line in stdout.splitlines() if line.strip()]
 
-    async def run_gobuster(self, target: str, wordlist: str = "/usr/share/wordlists/dirb/common.txt") -> List[str]:
+    def _find_wordlist(self, preferred_path: str, fallback_name: str = "common.txt") -> str:
+        """
+        Smartly locates a wordlist. Checks preferred path, then common system paths.
+        Returns a valid path or a default if none found.
+        """
+        if os.path.exists(preferred_path):
+            return preferred_path
+            
+        common_locations = [
+            f"/usr/share/wordlists/{fallback_name}",
+            f"/usr/share/wordlists/dirb/{fallback_name}",
+            f"/usr/share/wordlists/seclists/Discovery/Web-Content/{fallback_name}",
+            f"/usr/share/seclists/Discovery/Web-Content/{fallback_name}",
+            os.path.expanduser(f"~/.apex_sentinel/wordlists/{fallback_name}")
+        ]
+        
+        for loc in common_locations:
+            if os.path.exists(loc):
+                return loc
+                
+        return preferred_path # Return original if nothing found (let tool fail or handle it)
+
+    async def run_gobuster(self, target: str, wordlist: str = None) -> List[str]:
         """Run Gobuster for directory enumeration."""
         tool = self._registry.get("gobuster")
         if not tool: return []
         
+        # Auto-detect wordlist if not provided or invalid
+        if not wordlist:
+            wordlist = "/usr/share/wordlists/dirb/common.txt"
+        
+        real_wordlist = self._find_wordlist(wordlist, "common.txt")
+        
         # Construct args for generic tool: dir -u <url> -w <wordlist> -n -q --no-error
-        cmd_args = f"dir -u {target} -w {wordlist} -n -q --no-error"
+        cmd_args = f"dir -u {target} -w {real_wordlist} -n -q --no-error"
         res = await tool.execute(args=cmd_args)
         
         stdout = (res.get("stdout", "") or "").strip()
@@ -179,9 +208,8 @@ class ToolExecutor:
         tool = self._registry.get("hydra")
         if not tool: return []
         
-        # Placeholder lists - in production these should be configurable
-        userlist = "/usr/share/wordlists/metasploit/unix_users.txt" 
-        passlist = "/usr/share/wordlists/metasploit/unix_passwords.txt"
+        userlist = self._find_wordlist("/usr/share/wordlists/metasploit/unix_users.txt", "users.txt")
+        passlist = self._find_wordlist("/usr/share/wordlists/metasploit/unix_passwords.txt", "passwords.txt")
         
         # Construct args: -L users.txt -P pass.txt ssh://1.2.3.4:22
         cmd_args = f"-L {userlist} -P {passlist} {service}://{target}:{port} -t 4 -I -f" # -f to exit on found
