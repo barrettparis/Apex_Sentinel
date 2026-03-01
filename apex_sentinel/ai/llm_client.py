@@ -165,6 +165,12 @@ class LLMClient:
             logger.error(f"LLM command generation failed for {settings.ai_provider}: {e}")
             return f"echo 'Error: LLM command generation failed: {e}'"
 
+    async def fix_command(self, command: str, error_msg: str, system_context: str = "") -> str:
+        """Analyzes a failed command and suggests a fix."""
+        prompt = f"The following command failed:\nCMD: {command}\nERROR: {error_msg}\n\nContext: {system_context}\n\nProvide ONLY the corrected command string, no explanation."
+        system = "You are a CLI expert. Fix the command based on the error. Output only the command."
+        return await self.ainvoke_command_generation(prompt, system)
+
     def _clean_command_output(self, content: str) -> str:
         """Removes markdown and extra text from generated commands."""
         content = content.strip()

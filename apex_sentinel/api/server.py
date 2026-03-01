@@ -304,7 +304,7 @@ class MissionManager:
         self.active_missions = {}
         self.mission_history = []
 
-    async def start_mission(self, target: str, description: str, selected_tools: List[str], mode: str = "standard"):
+    async def start_mission(self, target: str, description: str, selected_tools: List[str], mode: str = "standard", tool_params: Dict[str, Any] = None):
         mission_id = str(uuid.uuid4())
         start_time = datetime.now().isoformat()
         
@@ -315,6 +315,7 @@ class MissionManager:
             "description": description,
             "mode": mode,
             "selected_tools": selected_tools,
+            "tool_params": tool_params or {},
             "status": "running",
             "start_time": start_time,
             "shell": ShellTool(), # Stateful shell
@@ -412,6 +413,33 @@ class MissionManager:
             return
 
         if mission_data.get("mode") == "Tool Execution":
+            # Execute the single tool if params are present
+            if mission_data.get("tool_params"):
+                tool_name = mission_data["selected_tools"][0]
+                params = mission_data.get("tool_params", {})
+                
+                # Construct command (basic implementation)
+                cmd = tool_name
+                for k, v in params.items():
+                    if v is True: cmd += f" --{k}"
+                    elif v is False: continue
+                    else: cmd += f" --{k} {v}"
+                
+                mission_data["logs"].append({"time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": f"Executing: {cmd}"})
+                yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": f"Executing: {cmd}"}
+                
+                # Run via shell
+                result = await mission_data["shell"].execute(cmd)
+                output = result.get("stdout", "") + result.get("stderr", "")
+                
+                mission_data["logs"].append({"time": datetime.now().strftime("%H:%M:%S"), "level": "TERM", "message": output})
+                yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "TERM", "message": output}
+                
+                mission_data["status"] = "completed"
+                yield {"type": "status", "status": "completed"}
+                await self.stop_mission(mission_id)
+                return
+
             # Just keep the stream open and poll for new logs from manual commands
             last_log_index = len(mission_data["logs"])
             
@@ -809,6 +837,21 @@ async def refresh_tool_args(name: str):
         logger.error(f"Error refreshing args: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/tools/execute")
+async def execute_tool(request: Dict[str, Any] = Body(...)):
+    tool_name = request.get("name")
+    args = request.get("args", {})
+    target = args.get("target") or args.get("url") or args.get("domain") or "local"
+    
+    mission_id = await manager.start_mission(
+        target=target,
+        description=f"Manual execution of {tool_name}",
+        selected_tools=[tool_name],
+        mode="Tool Execution",
+        tool_params=args
+    )
+    return {"mission_id": mission_id}
+
 @app.post("/api/tools/install")
 async def install_tool(request: Dict[str, str] = Body(...)):
     url = request.get("url")
@@ -852,7 +895,20 @@ async def execute_manual_command(mission_id: str, request: CommandRequest):
     output_entry = {"time": datetime.now().strftime("%H:%M:%S"), "level": "TERM", "message": output}
     mission["logs"].append(output_entry)
     
-    return {"status": "executed", "output": output}
+    response = {"status": "executed", "output": output}
+    
+    # AI Error Recovery
+    if result.get("returncode", 0) != 0 or "error" in output.lower() or "command not found" in output.lower():
+        try:
+            fix = await llm_client.fix_command(command, output)
+            response["suggested_fix"] = fix
+            # Log the suggestion
+            suggestion_entry = {"time": datetime.now().strftime("%H:%M:%S"), "level": "AI", "message": f"Suggestion: {fix}"}
+            mission["logs"].append(suggestion_entry)
+        except Exception:
+            pass
+
+    return response
 
 @app.websocket("/ws/missions/{mission_id}")
 async def mission_websocket(websocket: WebSocket, mission_id: str):

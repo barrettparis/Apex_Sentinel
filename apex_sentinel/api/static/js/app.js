@@ -154,7 +154,17 @@ async function handleTerminalInput(e) {
         }
 
         try {
-            const response = await fetch('/api/terminal', {
+            // Need mission ID context for terminal commands usually, 
+            // but for now we assume a global or last active mission context if available,
+            // or a generic endpoint. The current server implementation requires a mission_id.
+            // We'll assume the UI tracks `currentMissionId` globally.
+            
+            let endpoint = '/api/terminal'; // Fallback
+            if (window.currentMissionId) {
+                endpoint = `/missions/${window.currentMissionId}/command`;
+            }
+
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ command: cmd })
@@ -170,6 +180,23 @@ async function handleTerminalInput(e) {
             if (data.stderr) addTerminalLine("Error", data.stderr, "error");
             if (data.error) addTerminalLine("System", data.error, "error");
             if (data.status === "executed" && data.output) addTerminalLine("Result", data.output, "output");
+            
+            // Handle AI Suggestion
+            if (data.suggested_fix) {
+                addTerminalLine("AI", `Suggestion: ${data.suggested_fix}`, "ai-cmd");
+                
+                // Create clickable link for fix
+                const fixContainer = document.createElement('div');
+                fixContainer.className = "ml-4 mt-1";
+                const fixLink = document.createElement('a');
+                fixLink.href = "#";
+                fixLink.className = "text-xs text-blue-400 hover:underline";
+                fixLink.innerText = "[Use this command]";
+                fixLink.onclick = (e) => { e.preventDefault(); insertCmd(data.suggested_fix); };
+                fixContainer.appendChild(fixLink);
+                
+                document.getElementById('terminal-output').appendChild(fixContainer);
+            }
             
         } catch (err) {
             addTerminalLine("System", "Connection error.", "error");
@@ -681,6 +708,43 @@ async function loadToolWizard(toolName) {
     
     panel.innerHTML = formHtml;
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    // Bind submission
+    const form = document.getElementById('wizard-form');
+    form.onsubmit = async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        const args = Object.fromEntries(formData.entries());
+        
+        const btn = form.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.innerText = "Launching...";
+
+        try {
+            const response = await fetch('/api/tools/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: toolName, args: args })
+            });
+            const data = await response.json();
+            
+            if (data.mission_id) {
+                switchTab('terminal');
+                addTerminalLine("System", `Started ${toolName} (Mission ${data.mission_id})`, "success");
+                if (typeof setupMissionWebSocket === 'function') {
+                    setupMissionWebSocket(data.mission_id);
+                }
+            } else {
+                alert("Failed to start tool.");
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Error executing tool.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "Execute Tool";
+        }
+    };
 }
 
 // Helper to view scan output (simple alert for now or log to terminal)
