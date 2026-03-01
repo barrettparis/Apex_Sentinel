@@ -193,6 +193,9 @@ class ReportResponse(BaseModel):
     timestamp: str
     target: str
     vuln_count: int
+    critical_count: int
+    risk_score: int
+    status: str
     port_count: int
 
 # --- SETTINGS & AI SERVICE ---
@@ -579,125 +582,152 @@ class MissionManager:
 manager = MissionManager()
 
 def generate_html_report(mission: Dict) -> str:
-    target = mission['target']
-    date = mission['start_time']
+    target = mission.get('target', 'Unknown')
+    date = mission.get('start_time', datetime.now().isoformat())
     findings = mission.get("findings", [])
     phases = mission.get("phases", [])
     
-    # Calculate Stats
-    critical = len([f for f in findings if f.get('severity', '').lower() == 'critical'])
-    high = len([f for f in findings if f.get('severity', '').lower() == 'high'])
-    medium = len([f for f in findings if f.get('severity', '').lower() == 'medium'])
-    low = len([f for f in findings if f.get('severity', '').lower() == 'low'])
+    # Stats & Score
+    sev_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+    for f in findings:
+        s = f.get('severity', 'info').lower()
+        if s in sev_counts: sev_counts[s] += 1
+    
+    risk_score = 100 - (sev_counts["critical"] * 25 + sev_counts["high"] * 15 + sev_counts["medium"] * 5 + sev_counts["low"])
+    risk_score = max(0, risk_score)
+    
+    risk_grade = "A" if risk_score >= 90 else "B" if risk_score >= 80 else "C" if risk_score >= 70 else "D" if risk_score >= 60 else "F"
+    grade_color = "#22c55e" if risk_grade == "A" else "#3b82f6" if risk_grade == "B" else "#eab308" if risk_grade == "C" else "#f97316" if risk_grade == "D" else "#ef4444"
 
-    # Build Findings HTML
+    # Findings HTML
     findings_html = ""
     for f in findings:
         sev = f.get('severity', 'low').lower()
-        color = "#ef4444" if sev == "critical" else "#f59e0b" if sev == "high" else "#eab308" if sev == "medium" else "#3b82f6"
+        color = "#ef4444" if sev == "critical" else "#f97316" if sev == "high" else "#eab308" if sev == "medium" else "#3b82f6"
+        
         findings_html += f"""
-        <div class="finding-card" style="border-left: 5px solid {color};">
+        <div class="finding-card" style="border-left: 4px solid {color}">
             <div class="finding-header">
-                <h3>{f.get('title')}</h3>
-                <span class="badge" style="background:{color}">{sev.upper()}</span>
+                <h3 class="finding-title">{f.get('title')}</h3>
+                <span class="severity-badge" style="background-color: {color}">{sev.upper()}</span>
             </div>
-            <p><strong>Location:</strong> {f.get('location')}</p>
-            <p>{f.get('description')}</p>
+            <div class="finding-meta">
+                <span><strong>Location:</strong> {f.get('location')}</span>
+                <span><strong>Tool:</strong> {f.get('tool', 'Unknown')}</span>
+            </div>
+            <p class="finding-desc">{f.get('description')}</p>
+            {f'<div class="remediation"><strong>Remediation:</strong> {f.get("remediation")}</div>' if f.get("remediation") else ''}
         </div>
         """
 
-    # Build Recon HTML
-    recon_html = ""
+    # Network HTML
+    network_html = ""
     recon_phase = next((p for p in phases if p.get('phase') == 'reconnaissance'), None)
     if recon_phase and 'results' in recon_phase:
         nmap_res = next((r for r in recon_phase['results'] if r.get('type') == 'nmap'), None)
         if nmap_res and 'ports' in nmap_res:
             rows = ""
             for p in nmap_res['ports']:
-                rows += f"<tr><td>{p['port']}</td><td>{p['service']}</td><td>Open</td></tr>"
-            recon_html = f"""
-            <h3>Open Ports</h3>
-            <table>
-                <thead><tr><th>Port</th><th>Service</th><th>State</th></tr></thead>
-                <tbody>{rows}</tbody>
-            </table>
+                rows += f"<tr><td>{p['port']}</td><td>{p.get('protocol', 'tcp')}</td><td>{p['service']}</td><td><span class='status-open'>Open</span></td></tr>"
+            network_html = f"""
+            <div class="section-card">
+                <h2>Open Ports</h2>
+                <table class="data-table">
+                    <thead><tr><th>Port</th><th>Protocol</th><th>Service</th><th>State</th></tr></thead>
+                    <tbody>{rows}</tbody>
+                </table>
+            </div>
             """
-            if 'raw_output' in nmap_res:
-                recon_html += f"""
-                <details>
-                    <summary>Raw Nmap Output</summary>
-                    <pre>{nmap_res['raw_output']}</pre>
-                </details>
-                """
-        else:
-            recon_html = "<p>No open ports detected.</p>"
 
     return f"""
     <!DOCTYPE html>
-    <html>
+    <html lang="en">
     <head>
-        <title>Security Report - {target}</title>
+        <meta charset="UTF-8">
+        <title>Security Assessment - {target}</title>
         <style>
-            body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 1000px; margin: 0 auto; padding: 40px; background: #f9fafb; }}
-            h1 {{ color: #111; border-bottom: 2px solid #3b82f6; padding-bottom: 10px; }}
-            h2 {{ color: #444; margin-top: 30px; border-bottom: 1px solid #eee; padding-bottom: 5px; }}
-            .header {{ background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 30px; }}
-            .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }}
-            .stat-card {{ background: white; padding: 15px; border-radius: 6px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
-            .stat-num {{ display: block; font-size: 24px; font-weight: bold; }}
-            .stat-label {{ font-size: 12px; color: #666; text-transform: uppercase; }}
-            .finding-card {{ background: white; padding: 20px; margin-bottom: 15px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
-            .finding-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }}
-            .finding-header h3 {{ margin: 0; }}
-            .badge {{ color: white; padding: 4px 10px; border-radius: 4px; font-size: 0.8em; font-weight: bold; }}
-            table {{ width: 100%; border-collapse: collapse; background: white; margin-top: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
-            th, td {{ padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }}
-            th {{ background-color: #f3f4f6; font-weight: 600; }}
-            details {{ margin-top: 10px; background: #fff; padding: 10px; border-radius: 4px; border: 1px solid #eee; }}
-            summary {{ cursor: pointer; font-weight: bold; color: #3b82f6; }}
-            pre {{ background: #1e293b; color: #e2e8f0; padding: 15px; border-radius: 4px; overflow-x: auto; font-size: 13px; }}
-            .footer {{ margin-top: 50px; text-align: center; color: #666; font-size: 0.9em; border-top: 1px solid #eee; padding-top: 20px; }}
+            :root {{ --primary: #2563eb; --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --border: #e2e8f0; }}
+            body {{ font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; color: var(--text); background: var(--bg); margin: 0; padding: 40px; }}
+            .container {{ max-width: 1000px; margin: 0 auto; }}
+            
+            .header {{ background: var(--card); padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; }}
+            .header-info h1 {{ margin: 0 0 10px 0; font-size: 24px; }}
+            .header-meta {{ color: #64748b; font-size: 14px; }}
+            
+            .score-box {{ text-align: center; padding: 15px 30px; background: {grade_color}15; border-radius: 8px; border: 2px solid {grade_color}; }}
+            .score-grade {{ display: block; font-size: 42px; font-weight: 800; color: {grade_color}; line-height: 1; }}
+            .score-label {{ font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: {grade_color}; }}
+            
+            .stats-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }}
+            .stat-card {{ background: var(--card); padding: 20px; border-radius: 8px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }}
+            .stat-val {{ display: block; font-size: 28px; font-weight: 700; margin-bottom: 5px; }}
+            .stat-label {{ font-size: 13px; color: #64748b; text-transform: uppercase; }}
+            
+            .section-title {{ font-size: 18px; font-weight: 700; margin: 40px 0 20px 0; padding-bottom: 10px; border-bottom: 2px solid var(--border); }}
+            
+            .finding-card {{ background: var(--card); padding: 20px; margin-bottom: 20px; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }}
+            .finding-header {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }}
+            .finding-title {{ margin: 0; font-size: 18px; }}
+            .severity-badge {{ color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; }}
+            .finding-meta {{ font-size: 13px; color: #64748b; margin-bottom: 15px; font-family: monospace; }}
+            .finding-meta span {{ margin-right: 20px; }}
+            .remediation {{ margin-top: 15px; padding: 15px; background: #f1f5f9; border-radius: 6px; font-size: 14px; }}
+            
+            .data-table {{ width: 100%; border-collapse: collapse; background: var(--card); border-radius: 8px; overflow: hidden; }}
+            .data-table th {{ background: #f1f5f9; text-align: left; padding: 12px 20px; font-size: 13px; font-weight: 600; text-transform: uppercase; }}
+            .data-table td {{ padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 14px; }}
+            .status-open {{ color: #16a34a; font-weight: 600; background: #dcfce7; padding: 2px 8px; border-radius: 4px; font-size: 12px; }}
+            
+            @media print {{ body {{ padding: 0; background: white; }} .container {{ max-width: 100%; }} }}
         </style>
     </head>
     <body>
-        <div class="header">
-            <h1>Apex Sentinel Security Report</h1>
-            <p><strong>Target:</strong> {target}</p>
-            <p><strong>Date:</strong> {date}</p>
-            <p><strong>Scan ID:</strong> {mission['id']}</p>
-        </div>
-
-        <div class="stats-grid">
-            <div class="stat-card" style="border-top: 4px solid #ef4444;">
-                <span class="stat-num" style="color: #ef4444;">{critical}</span>
-                <span class="stat-label">Critical</span>
+        <div class="container">
+            <div class="header">
+                <div class="header-info">
+                    <h1>Security Assessment Report</h1>
+                    <div class="header-meta">
+                        Target: <strong>{target}</strong><br>
+                        Scan ID: {mission['id']}<br>
+                        Date: {date}
+                    </div>
+                </div>
+                <div class="score-box">
+                    <span class="score-grade">{risk_grade}</span>
+                    <span class="score-label">Security Score</span>
+                </div>
             </div>
-            <div class="stat-card" style="border-top: 4px solid #f59e0b;">
-                <span class="stat-num" style="color: #f59e0b;">{high}</span>
-                <span class="stat-label">High</span>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-val" style="color: #ef4444">{sev_counts['critical']}</span>
+                    <span class="stat-label">Critical</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-val" style="color: #f97316">{sev_counts['high']}</span>
+                    <span class="stat-label">High</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-val" style="color: #eab308">{sev_counts['medium']}</span>
+                    <span class="stat-label">Medium</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-val" style="color: #3b82f6">{len(findings)}</span>
+                    <span class="stat-label">Total Issues</span>
+                </div>
             </div>
-            <div class="stat-card" style="border-top: 4px solid #eab308;">
-                <span class="stat-num" style="color: #eab308;">{medium}</span>
-                <span class="stat-label">Medium</span>
+
+            <h2 class="section-title">Executive Summary</h2>
+            <p>Apex Sentinel performed an automated security assessment against <strong>{target}</strong>. The scan identified <strong>{len(findings)}</strong> potential issues, with a security score of <strong>{risk_score}/100</strong>.</p>
+            
+            {network_html}
+
+            <h2 class="section-title">Detailed Findings</h2>
+            {findings_html if findings_html else '<div class="finding-card" style="text-align:center; color:#64748b">No vulnerabilities detected.</div>'}
+            
+            <div style="margin-top: 50px; text-align: center; color: #94a3b8; font-size: 12px;">
+                Generated by Apex Sentinel Autonomous Security System
             </div>
-            <div class="stat-card" style="border-top: 4px solid #3b82f6;">
-                <span class="stat-num" style="color: #3b82f6;">{len(findings)}</span>
-                <span class="stat-label">Total Findings</span>
-            </div>
-        </div>
-
-        <h2>Executive Summary</h2>
-        <p>This report details the findings of an automated security assessment. The system performed reconnaissance, vulnerability scanning, and exploitation verification against <strong>{target}</strong>.</p>
-
-        <h2>Network Reconnaissance</h2>
-        {recon_html}
-
-        <h2>Detailed Findings</h2>
-        {findings_html if findings_html else "<p>No vulnerabilities detected.</p>"}
-
-        <div class="footer">
-            Generated by Apex Sentinel Autonomous Security System<br>
-            Confidential - For Internal Use Only
         </div>
     </body>
     </html>
@@ -1089,11 +1119,27 @@ async def get_reports():
     all_missions = list(manager.active_missions.values()) + manager.mission_history
     
     for m in all_missions:
+        findings = m.get("findings", [])
+        crit = len([f for f in findings if f.get("severity", "").lower() in ["critical", "high"]])
+        
+        # Calculate Risk Score (0-100)
+        score = 100
+        for f in findings:
+            sev = f.get("severity", "").lower()
+            if sev == "critical": score -= 25
+            elif sev == "high": score -= 15
+            elif sev == "medium": score -= 5
+            elif sev == "low": score -= 1
+        score = max(0, score)
+
         reports.append({
             "id": m["id"],
             "timestamp": m["start_time"],
             "target": m["target"],
-            "vuln_count": len(m.get("findings", [])),
+            "vuln_count": len(findings),
+            "critical_count": crit,
+            "risk_score": score,
+            "status": m.get("status", "unknown"),
             "port_count": 0 # Port counting would require parsing nmap output specifically
         })
     return sorted(reports, key=lambda x: x["timestamp"], reverse=True)

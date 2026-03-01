@@ -377,18 +377,61 @@ async function loadReports() {
         if (!list) return;
         
         list.innerHTML = '';
-        reports.forEach(r => {
+        
+        // Add Search/Filter Header if not present
+        if (!document.getElementById('report-filter')) {
+            const filterDiv = document.createElement('div');
+            filterDiv.className = "mb-4 flex gap-2";
+            filterDiv.innerHTML = `
+                <input type="text" id="report-filter" placeholder="Search reports..." class="bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white flex-1">
+                <select id="report-sort" class="bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white">
+                    <option value="date">Date</option>
+                    <option value="risk">Risk Score</option>
+                </select>
+            `;
+            list.parentNode.insertBefore(filterDiv, list);
+            
+            // Bind events
+            document.getElementById('report-filter').onkeyup = () => loadReports(); // Simple re-render trigger (inefficient but works for now)
+        }
+
+        const filterText = document.getElementById('report-filter') ? document.getElementById('report-filter').value.toLowerCase() : "";
+
+        reports.filter(r => r.target.toLowerCase().includes(filterText) || r.id.includes(filterText)).forEach(r => {
             const item = document.createElement('div');
-            item.className = 'bg-gray-800 p-4 rounded border border-gray-700 mb-4 flex justify-between items-center';
+            item.className = 'bg-gray-800 p-4 rounded border border-gray-700 mb-3 hover:bg-gray-750 transition-colors';
+            
+            // Risk Color
+            let riskColor = "text-green-500";
+            if (r.risk_score < 60) riskColor = "text-red-500";
+            else if (r.risk_score < 80) riskColor = "text-yellow-500";
+            else if (r.risk_score < 90) riskColor = "text-blue-400";
+
             item.innerHTML = `
-                <div>
-                    <h3 class="font-bold text-white">${r.title}</h3>
-                    <p class="text-xs text-gray-500">${new Date(r.timestamp).toLocaleString()}</p>
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <div class="text-center px-3 py-1 bg-gray-900 rounded border border-gray-700">
+                            <span class="block text-xs text-gray-500">SCORE</span>
+                            <span class="block text-xl font-bold ${riskColor}">${r.risk_score}</span>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-lg">${r.target}</h3>
+                            <div class="flex gap-3 text-xs text-gray-400 mt-1">
+                                <span><i data-lucide="calendar" class="w-3 h-3 inline mr-1"></i>${new Date(r.timestamp).toLocaleDateString()}</span>
+                                <span><i data-lucide="shield-alert" class="w-3 h-3 inline mr-1"></i>${r.vuln_count} Issues</span>
+                                <span class="${r.status === 'running' ? 'text-blue-400 animate-pulse' : ''}">${r.status.toUpperCase()}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="viewScanOutput('${r.id}')" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded text-sm font-medium transition-colors">View Details</button>
+                        <a href="/api/reports/${r.id}/export?format=html" target="_blank" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-2 rounded text-sm font-medium transition-colors"><i data-lucide="download" class="w-4 h-4"></i></a>
+                    </div>
                 </div>
-                <button class="bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded text-sm">Download</button>
             `;
             list.appendChild(item);
         });
+        if (typeof lucide !== 'undefined') lucide.createIcons();
     } catch (e) { console.error(e); }
 }
 
@@ -873,76 +916,87 @@ async function loadToolWizard(toolName) {
     };
 }
 
-// Helper to view scan output (simple alert for now or log to terminal)
 async function viewScanOutput(scanId) {
     try {
         const response = await fetch(`/api/reports/${scanId}`);
         if (!response.ok) throw new Error("Report not found");
         const report = await response.json();
         
-        // Create Modal
         const modalId = 'report-modal-' + scanId;
-        let modal = document.getElementById(modalId);
-        if (modal) modal.remove();
+        if (document.getElementById(modalId)) document.getElementById(modalId).remove();
         
-        modal = document.createElement('div');
+        const modal = document.createElement('div');
         modal.id = modalId;
-        modal.className = "fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4";
+        modal.className = "fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 p-4 backdrop-blur-sm";
         
+        // Generate Findings HTML
         let findingsHtml = report.vulnerabilities.length === 0 
-            ? '<p class="text-gray-400 italic">No vulnerabilities found.</p>' 
+            ? '<div class="text-center py-10 text-gray-500"><i data-lucide="check-circle" class="w-12 h-12 mx-auto mb-2 opacity-50"></i><p>No vulnerabilities detected.</p></div>' 
             : report.vulnerabilities.map(v => {
                 const color = v.severity === 'CRITICAL' ? 'text-red-500 border-red-500' : 
                               v.severity === 'HIGH' ? 'text-orange-500 border-orange-500' : 
+                              v.severity === 'MEDIUM' ? 'text-yellow-500 border-yellow-500' :
                               'text-blue-400 border-blue-400';
                 return `
-                <div class="bg-gray-900 p-3 rounded border-l-4 ${color.split(' ')[1]} mb-2">
-                    <div class="flex justify-between">
-                        <h4 class="font-bold text-white">${v.title}</h4>
-                        <span class="text-xs font-bold ${color.split(' ')[0]} border border-current px-1 rounded">${v.severity}</span>
+                <div class="bg-gray-900 p-4 rounded border-l-4 ${color.split(' ')[1]} mb-3 hover:bg-gray-800 transition-colors">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-white text-lg">${v.title}</h4>
+                        <span class="text-xs font-bold ${color.split(' ')[0]} bg-gray-950 px-2 py-1 rounded border border-current">${v.severity}</span>
                     </div>
-                    <p class="text-sm text-gray-400 mt-1">${v.description}</p>
-                    <div class="text-xs text-gray-500 mt-1 font-mono">${v.location}</div>
+                    <p class="text-sm text-gray-300 mb-2">${v.description}</p>
+                    <div class="flex gap-4 text-xs text-gray-500 font-mono bg-black p-2 rounded">
+                        <span>LOC: ${v.location}</span>
+                        <span>TOOL: ${v.tool || 'Unknown'}</span>
+                    </div>
                 </div>`;
             }).join('');
 
+        // Generate Logs HTML
+        const logsHtml = `
+            <div class="bg-black p-4 rounded font-mono text-xs text-gray-300 h-[500px] overflow-y-auto border border-gray-800">
+                ${report.logs.map(l => {
+                    let color = "text-gray-400";
+                    if (l.level === "ERROR") color = "text-red-500";
+                    if (l.level === "SUCCESS") color = "text-green-500";
+                    if (l.level === "WARNING") color = "text-yellow-500";
+                    return `<div class="mb-1"><span class="text-gray-600">[${l.time}]</span> <span class="${color} font-bold">[${l.level}]</span> ${l.message}</div>`;
+                }).join('')}
+            </div>`;
+
         modal.innerHTML = `
-            <div class="bg-gray-800 rounded-lg border border-gray-700 w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl">
-                <div class="p-4 border-b border-gray-700 flex justify-between items-center bg-gray-900 rounded-t-lg">
+            <div class="bg-gray-800 rounded-xl border border-gray-700 w-full max-w-5xl h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+                <!-- Header -->
+                <div class="p-5 border-b border-gray-700 flex justify-between items-center bg-gray-900">
                     <div>
-                        <h2 class="text-xl font-bold text-white">Scan Report: ${report.target}</h2>
-                        <p class="text-xs text-gray-400">ID: ${report.id} | Status: ${report.scan_duration}</p>
+                        <h2 class="text-2xl font-bold text-white flex items-center gap-3">
+                            ${report.target}
+                            <span class="text-xs font-normal bg-gray-800 text-gray-400 px-2 py-1 rounded border border-gray-700">${report.id}</span>
+                        </h2>
+                        <p class="text-sm text-gray-400 mt-1">Scan Status: <span class="${report.scan_duration === 'In Progress' ? 'text-blue-400' : 'text-green-400'}">${report.scan_duration}</span></p>
                     </div>
-                    <button onclick="document.getElementById('${modalId}').remove()" class="text-gray-400 hover:text-white">
-                        <i data-lucide="x" class="w-6 h-6"></i>
-                    </button>
+                    <div class="flex gap-3">
+                        <a href="/api/reports/${scanId}/export?format=html" target="_blank" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-bold text-sm flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-4 h-4"></i> Report
+                        </a>
+                        <button onclick="document.getElementById('${modalId}').remove()" class="text-gray-400 hover:text-white p-2 hover:bg-gray-800 rounded">
+                            <i data-lucide="x" class="w-6 h-6"></i>
+                        </button>
+                    </div>
                 </div>
                 
-                <div class="p-6 overflow-y-auto flex-1">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <h3 class="text-lg font-semibold text-white mb-3 flex items-center"><i data-lucide="shield-alert" class="mr-2"></i> Findings</h3>
-                            ${findingsHtml}
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-semibold text-white mb-3 flex items-center"><i data-lucide="file-text" class="mr-2"></i> Actions</h3>
-                            <div class="space-y-2">
-                                <a href="/api/reports/${scanId}/export?format=html" target="_blank" class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white py-2 rounded font-bold">
-                                    Download HTML Report
-                                </a>
-                                <a href="/api/reports/${scanId}/export?format=json" target="_blank" class="block w-full text-center bg-gray-700 hover:bg-gray-600 text-white py-2 rounded">
-                                    Export JSON
-                                </a>
-                                <a href="/api/missions/${scanId}/logs/download" target="_blank" class="block w-full text-center bg-gray-700 hover:bg-gray-600 text-white py-2 rounded">
-                                    Download Raw Logs
-                                </a>
-                            </div>
-                            
-                            <h3 class="text-lg font-semibold text-white mb-3 mt-6 flex items-center"><i data-lucide="terminal" class="mr-2"></i> Recent Logs</h3>
-                            <div class="bg-black p-3 rounded font-mono text-xs text-gray-300 h-64 overflow-y-auto border border-gray-700">
-                                ${report.logs.slice(-50).map(l => `<div><span class="text-gray-500">[${l.time}]</span> ${l.message}</div>`).join('')}
-                            </div>
-                        </div>
+                <!-- Tabs -->
+                <div class="flex border-b border-gray-700 bg-gray-800/50">
+                    <button class="px-6 py-3 text-sm font-medium text-white border-b-2 border-blue-500 bg-gray-800" onclick="switchModalTab(this, 'tab-findings')">Findings (${report.vulnerabilities.length})</button>
+                    <button class="px-6 py-3 text-sm font-medium text-gray-400 hover:text-white border-b-2 border-transparent" onclick="switchModalTab(this, 'tab-logs')">Raw Logs</button>
+                </div>
+                
+                <!-- Content -->
+                <div class="p-6 overflow-y-auto flex-1 bg-gray-900/50">
+                    <div id="tab-findings" class="modal-tab-content">
+                        ${findingsHtml}
+                    </div>
+                    <div id="tab-logs" class="modal-tab-content hidden">
+                        ${logsHtml}
                     </div>
                 </div>
             </div>
@@ -955,4 +1009,21 @@ async function viewScanOutput(scanId) {
         console.error(e);
         alert("Failed to load report details.");
     }
+}
+
+// Helper for modal tabs
+window.switchModalTab = function(btn, tabId) {
+    const modal = btn.closest('.bg-gray-800'); // Find parent modal container
+    
+    // Update buttons
+    modal.querySelectorAll('button[onclick^="switchModalTab"]').forEach(b => {
+        b.classList.remove('border-blue-500', 'text-white', 'bg-gray-800');
+        b.classList.add('border-transparent', 'text-gray-400');
+    });
+    btn.classList.remove('border-transparent', 'text-gray-400');
+    btn.classList.add('border-blue-500', 'text-white', 'bg-gray-800');
+    
+    // Update content
+    modal.querySelectorAll('.modal-tab-content').forEach(c => c.classList.add('hidden'));
+    modal.querySelector('#' + tabId).classList.remove('hidden');
 }
