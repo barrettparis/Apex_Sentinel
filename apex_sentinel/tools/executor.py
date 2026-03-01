@@ -201,6 +201,24 @@ class ToolExecutor:
                 except: pass
         return creds
 
+    async def analyze_game_headers(self, url: str) -> Dict[str, Any]:
+        """
+        Analyzes HTTP headers to identify game engine backends (Unity, Unreal, PlayFab).
+        """
+        tool = self._registry.get("httpx")
+        if not tool: return {}
+        
+        # Run httpx with -probe to get status and headers
+        res = await tool.execute(targets=[url], args="-status-code -title -tech-detect -json")
+        output = res.get("stdout", "")
+        
+        detected_engine = "Unknown"
+        if "Unity" in output: detected_engine = "Unity WebGL"
+        elif "Unreal" in output: detected_engine = "Unreal Engine"
+        elif "PlayFab" in output: detected_engine = "Azure PlayFab"
+        
+        return {"engine": detected_engine, "raw": output}
+
     @staticmethod
     def _parse_nmap_stdout(stdout: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """

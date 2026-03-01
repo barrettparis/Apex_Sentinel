@@ -13,6 +13,7 @@ from apex_sentinel.agents.web import WebVulnerabilityAgent
 from apex_sentinel.agents.network import NetworkScanAgent
 from apex_sentinel.agents.exfil import DataExfiltrationAgent
 from apex_sentinel.agents.privesc import PrivilegeEscalationAgent
+from apex_sentinel.agents.game_exploit import GameExploitationAgent
 
 # Import Tool Executor & Correlator
 from apex_sentinel.tools.executor import ToolExecutor
@@ -32,6 +33,7 @@ class ScanState(TypedDict):
     network_data: Dict[str, Any]
     exfil_data: Dict[str, Any]
     privesc_data: Dict[str, Any]
+    game_data: Dict[str, Any]
     
     # Critical Context
     creds: Dict[str, Any]
@@ -73,6 +75,7 @@ class PentestOrchestrator:
         workflow.add_node("network_scan", self.network_step)
         workflow.add_node("exfiltration", self.exfil_step)
         workflow.add_node("privilege_escalation", self.privesc_step)
+        workflow.add_node("game_exploitation", self.game_exploit_step)
         workflow.add_node("reporting", self.report_step)
 
         # Define Edges (Workflow)
@@ -80,7 +83,17 @@ class PentestOrchestrator:
         workflow.add_edge("planning", "reconnaissance")
         workflow.add_edge("reconnaissance", "authentication")
         workflow.add_edge("authentication", "web_scanning")
-        workflow.add_edge("web_scanning", "network_scan")
+        
+        # Conditional Logic: Check for Game API
+        workflow.add_conditional_edges(
+            "web_scanning",
+            self.check_game_condition,
+            {
+                "is_game": "game_exploitation",
+                "standard": "network_scan"
+            }
+        )
+        workflow.add_edge("game_exploitation", "network_scan")
         
         # Conditional Logic: Only proceed to exploitation phases if access was gained
         workflow.add_conditional_edges(
@@ -335,6 +348,53 @@ class PentestOrchestrator:
             "progress": 55
         }
 
+    def check_game_condition(self, state: ScanState) -> str:
+        """Check if target appears to be a game server"""
+        # Check planning tags
+        if self.custom_plan and "game" in self.custom_plan.lower():
+            return "is_game"
+            
+        # Check recon findings for game keywords
+        findings_str = str(state.get("findings", [])).lower()
+        if any(x in findings_str for x in ["unity", "webgl", "playfab", "photon", "game api", "leaderboard"]):
+            return "is_game"
+            
+        return "standard"
+
+    async def game_exploit_step(self, state: ScanState) -> Dict:
+        """Phase 3.5: Game API Manipulation"""
+        log_msg = {"type": "log", "level": "WARNING", "message": "[Game] Analyzing Play-to-Earn Logic..."}
+        
+        # Extract potential endpoints from web_data
+        endpoints = []
+        web_data = state.get("web_data", {})
+        if "findings" in web_data:
+            for f in web_data["findings"]:
+                if "location" in f: endpoints.append(f["location"])
+        
+        agent = GameExploitationAgent(state["target"], endpoints)
+        result = await agent.execute()
+        
+        new_findings = []
+        for f in result.get("findings", []):
+            finding = {
+                "title": f.get("title"),
+                "severity": f.get("severity"),
+                "description": f.get("description"),
+                "location": f.get("location"),
+                "tool": "game_exploit"
+            }
+            new_findings.append(finding)
+            self.correlator.add_finding("game_exploitation", finding)
+
+        return {
+            "game_data": result,
+            "findings": new_findings,
+            "logs": [log_msg],
+            "current_phase": "game_exploitation",
+            "progress": 65
+        }
+
     async def network_step(self, state: ScanState) -> Dict:
         """Phase 4: Deep Network Scan with AI banner analysis"""
         from apex_sentinel.api.server import ai_service
@@ -482,6 +542,7 @@ class PentestOrchestrator:
             "network_data": {},
             "exfil_data": {},
             "privesc_data": {},
+            "game_data": {},
             "creds": {},
             "shell_access": False,
             "findings": [],
@@ -530,6 +591,7 @@ class PentestOrchestrator:
                     "reconnaissance": "recon_data",
                     "authentication": "auth_data",
                     "web_scanning": "web_data",
+                    "game_exploitation": "game_data",
                     "network_scan": "network_data",
                     "exfiltration": "exfil_data",
                     "privilege_escalation": "privesc_data"
