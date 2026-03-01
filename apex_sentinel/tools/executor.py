@@ -109,6 +109,55 @@ class ToolExecutor:
             return []
         return [{"severity": "info", "description": line} for line in stdout.splitlines() if line.strip()]
 
+    async def run_gobuster(self, target: str, wordlist: str = "/usr/share/wordlists/dirb/common.txt") -> List[str]:
+        """Run Gobuster for directory enumeration."""
+        tool = self._registry.get("gobuster")
+        if not tool: return []
+        
+        # Construct args for generic tool: dir -u <url> -w <wordlist> -n -q --no-error
+        cmd_args = f"dir -u {target} -w {wordlist} -n -q --no-error"
+        res = await tool.execute(args=cmd_args)
+        
+        stdout = (res.get("stdout", "") or "").strip()
+        return [line.strip() for line in stdout.splitlines() if line.strip()]
+
+    async def run_sqlmap(self, url: str) -> Dict[str, Any]:
+        """Run SQLMap on a specific URL."""
+        tool = self._registry.get("sqlmap")
+        if not tool: return {}
+        
+        # --batch for non-interactive, --dbs to enumerate databases
+        cmd_args = f"-u {url} --batch --dbs --random-agent"
+        res = await tool.execute(args=cmd_args)
+        return res
+
+    async def run_hydra(self, target: str, service: str, port: int) -> List[Dict[str, str]]:
+        """Run Hydra for brute-forcing credentials."""
+        tool = self._registry.get("hydra")
+        if not tool: return []
+        
+        # Placeholder lists - in production these should be configurable
+        userlist = "/usr/share/wordlists/metasploit/unix_users.txt" 
+        passlist = "/usr/share/wordlists/metasploit/unix_passwords.txt"
+        
+        # Construct args: -L users.txt -P pass.txt ssh://1.2.3.4:22
+        cmd_args = f"-L {userlist} -P {passlist} {service}://{target}:{port} -t 4 -I -f" # -f to exit on found
+        res = await tool.execute(args=cmd_args)
+        
+        # Parse output for credentials
+        creds = []
+        stdout = res.get("stdout", "")
+        for line in stdout.splitlines():
+            if "login:" in line and "password:" in line:
+                # Parse "login: foo   password: bar"
+                parts = line.split()
+                try:
+                    u_idx = parts.index("login:") + 1
+                    p_idx = parts.index("password:") + 1
+                    creds.append({"username": parts[u_idx], "password": parts[p_idx], "service": service})
+                except: pass
+        return creds
+
     @staticmethod
     def _parse_nmap_stdout(stdout: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """

@@ -185,6 +185,7 @@ class PentestOrchestrator:
     async def auth_step(self, state: ScanState) -> Dict:
         """Phase 2: Authentication"""
         log_msg = {"type": "log", "level": "INFO", "message": "[2/6] Starting Authentication Agent..."}
+        logs = [log_msg]
         
         agent = AuthenticationAgent(state["target"], state.get("recon_data", {}))
         result = await agent.execute()
@@ -192,6 +193,7 @@ class PentestOrchestrator:
         new_findings = []
         creds = {}
         
+        # 1. Process Agent Findings
         for f in result.get("findings", []):
             finding = {
                 "title": f.get("type", "Auth Issue"),
@@ -207,11 +209,38 @@ class PentestOrchestrator:
             if f.get("confirmed") and "username" in f:
                 creds = {"username": f["username"], "password": f.get("password"), "target_url": f"http://{state['target']}"}
 
+        # 2. Enhanced Tool Usage: Hydra
+        # Check recon data for brute-forceable services
+        recon_res = state.get("recon_data", {}).get("results", [])
+        nmap_res = next((r for r in recon_res if r.get('type') == 'nmap'), None)
+        
+        if nmap_res and 'ports' in nmap_res:
+            for p in nmap_res['ports']:
+                service = p.get('service', '').lower()
+                port = p.get('port')
+                if service in ['ssh', 'ftp', 'telnet', 'mysql', 'postgresql']:
+                    logs.append({"type": "log", "level": "INFO", "message": f"Attempting Hydra brute-force on {service}:{port}..."})
+                    found_creds = await self.executor.run_hydra(state["target"], service, port)
+                    
+                    if found_creds:
+                        for c in found_creds:
+                            logs.append({"type": "log", "level": "SUCCESS", "message": f"Hydra cracked {service}: {c['username']}:{c['password']}"})
+                            creds.update(c)
+                            f = {
+                                "title": f"Weak Credentials ({service})",
+                                "severity": "CRITICAL",
+                                "description": f"Default/Weak credentials found: {c['username']}/{c['password']}",
+                                "location": f"{state['target']}:{port}",
+                                "tool": "hydra"
+                            }
+                            new_findings.append(f)
+                            self.correlator.add_finding("authentication", f)
+
         return {
             "auth_data": result,
             "findings": new_findings,
             "creds": creds,
-            "logs": [log_msg],
+            "logs": logs,
             "current_phase": "authentication",
             "progress": 35
         }
@@ -219,6 +248,7 @@ class PentestOrchestrator:
     async def web_step(self, state: ScanState) -> Dict:
         """Phase 3: Web Vulnerabilities"""
         log_msg = {"type": "log", "level": "INFO", "message": "[3/6] Starting Web Vulnerability Agent..."}
+        logs = [log_msg]
         
         agent = WebVulnerabilityAgent(state["target"], state.get("recon_data", {}), self.executor)
         result = await agent.execute()
@@ -226,6 +256,7 @@ class PentestOrchestrator:
         new_findings = []
         shell_access = False
         
+        # 1. Process Agent Findings
         for f in result.get("findings", []):
             # Map detector findings to standard format
             finding = {
@@ -243,11 +274,63 @@ class PentestOrchestrator:
             if "Remote Code Execution" in f.get("type", "") or "RCE" in f.get("title", ""):
                 shell_access = True
 
+        # 2. Enhanced Tool Usage: Gobuster & SQLMap
+        # Determine if target is web-accessible
+        is_web = False
+        recon_res = state.get("recon_data", {}).get("results", [])
+        nmap_res = next((r for r in recon_res if r.get('type') == 'nmap'), None)
+        if nmap_res:
+            for p in nmap_res.get('ports', []):
+                if p['port'] in [80, 443, 8080, 8443]:
+                    is_web = True
+                    break
+        
+        if is_web or state["target"].startswith("http"):
+            target_url = state["target"] if state["target"].startswith("http") else f"http://{state['target']}"
+            
+            # Run Gobuster
+            logs.append({"type": "log", "level": "INFO", "message": "Running Gobuster directory enumeration..."})
+            dirs = await self.executor.run_gobuster(target_url)
+            if dirs:
+                logs.append({"type": "log", "level": "SUCCESS", "message": f"Gobuster found {len(dirs)} paths."})
+                for d in dirs:
+                    # Simple heuristic to find interesting paths
+                    if any(x in d for x in ['admin', 'login', 'config', 'db', 'backup']):
+                        f = {
+                            "title": "Sensitive Directory Found",
+                            "severity": "LOW",
+                            "description": f"Potentially sensitive path: {d}",
+                            "location": d,
+                            "tool": "gobuster"
+                        }
+                        new_findings.append(f)
+                        self.correlator.add_finding("web_scanning", f)
+
+            # Run SQLMap if parameters detected in findings or recon
+            # (Simplification: Run on base URL if it looks dynamic, or rely on agent findings to trigger)
+            # Here we'll just run it if we found a login or php file in gobuster results
+            potential_sqli = [d for d in dirs if ".php?" in d or "id=" in d]
+            if potential_sqli:
+                logs.append({"type": "log", "level": "INFO", "message": "Potential SQLi targets found. Running SQLMap..."})
+                for url_part in potential_sqli[:3]: # Limit to first 3 to save time
+                    full_url = url_part if url_part.startswith("http") else f"{target_url}/{url_part.lstrip('/')}"
+                    sqli_res = await self.executor.run_sqlmap(full_url)
+                    if sqli_res.get("stdout") and "identified the following injection point" in sqli_res["stdout"]:
+                         f = {
+                            "title": "SQL Injection Confirmed",
+                            "severity": "CRITICAL",
+                            "description": "SQLMap confirmed injection point.",
+                            "location": full_url,
+                            "tool": "sqlmap"
+                        }
+                         new_findings.append(f)
+                         self.correlator.add_finding("web_scanning", f)
+
         return {
             "web_data": result,
             "findings": new_findings,
             "shell_access": shell_access,
-            "logs": [log_msg],
+            "logs": logs,
             "current_phase": "web_vulnerabilities",
             "progress": 55
         }
