@@ -28,6 +28,49 @@ class ToolExecutor:
             logger.error(f"Command execution failed: {e}")
             return {"error": str(e)}
 
+    async def execute_dynamic_tool(self, tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Executes a tool by constructing the command line from its card definition.
+        Supports both template-based and default flag-based construction.
+        """
+        tool = self._registry.get(tool_name)
+        if not tool:
+            return {"error": f"Tool {tool_name} not found"}
+        
+        executable = getattr(tool, "executable_path", tool_name)
+        cmd = ""
+
+        # 1. Template-based construction
+        if hasattr(tool, "command_template") and tool.command_template:
+            try:
+                # Prepare args for formatting
+                safe_args = {k: str(v) for k,v in args.items()}
+                safe_args["executable"] = executable
+                
+                # Handle boolean flags in template? 
+                # Simple approach: User must provide the full flag in the arg if it's a template variable,
+                # OR we assume the template is just for positional/value args.
+                # For now, we do direct substitution.
+                cmd = tool.command_template.format(**safe_args)
+            except KeyError as e:
+                return {"error": f"Missing argument for command template: {e}"}
+            except Exception as e:
+                return {"error": f"Template formatting failed: {e}"}
+        
+        # 2. Default Flag-based construction
+        else:
+            cmd = executable
+            for k, v in args.items():
+                if v is True: 
+                    cmd += f" --{k}"
+                elif v is False: 
+                    continue
+                elif v: 
+                    cmd += f" --{k} {v}" # Check for non-empty values
+
+        logger.info(f"Executing dynamic tool command: {cmd}")
+        return await self.execute(cmd)
+
     async def run_nmap(self, target: str, options: str = "-T4 -F") -> Dict[str, Any]:
         tool = self._registry.get("nmap")
         if not tool:

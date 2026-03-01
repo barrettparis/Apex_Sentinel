@@ -648,13 +648,30 @@ async function saveToolSettings() {
 
 async function loadToolCatalog() {
     try {
-        const response = await fetch('/api/tools/cards'); // Changed endpoint
+        const response = await fetch('/api/tools/cards');
         const cards = await response.json();
         const container = document.getElementById('tool-selector-sidebar');
         if (!container) return;
 
         container.innerHTML = '';
         
+        // Search Bar
+        const searchDiv = document.createElement('div');
+        searchDiv.className = "mb-4 px-1";
+        searchDiv.innerHTML = `
+            <input type="text" id="tool-search" placeholder="Search tools..." 
+                   class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500"
+                   onkeyup="filterTools()">
+        `;
+        container.appendChild(searchDiv);
+
+        // Add Tool Button
+        const addBtn = document.createElement('button');
+        addBtn.className = "w-full mb-4 bg-green-600 hover:bg-green-700 text-white py-2 rounded text-sm font-bold flex items-center justify-center";
+        addBtn.innerHTML = `<i data-lucide="plus" class="w-4 h-4 mr-2"></i> Add New Tool`;
+        addBtn.onclick = openAddToolModal;
+        container.appendChild(addBtn);
+
         // Group by category
         const grouped = {};
         cards.forEach(card => {
@@ -663,48 +680,121 @@ async function loadToolCatalog() {
             grouped[cat].push(card);
         });
 
-        // Add "Add Tool" button at top
-        const addBtn = document.createElement('button');
-        addBtn.className = "w-full mb-4 bg-green-600 hover:bg-green-700 text-white py-2 rounded text-sm font-bold";
-        addBtn.innerText = "+ Add New Tool";
-        addBtn.onclick = showAddToolModal;
-        container.appendChild(addBtn);
-
         for (const [category, tools] of Object.entries(grouped)) {
             const catDiv = document.createElement('div');
-            catDiv.className = "mb-4";
+            catDiv.className = "mb-4 tool-category";
             catDiv.innerHTML = `<h3 class="px-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">${category}</h3>`;
             
-            tools.forEach(tool => {
+            for (const tool of tools) {
+                // Check status asynchronously
+                const statusRes = await fetch(`/api/tools/${tool.name}/status`);
+                const status = await statusRes.json();
+                const statusColor = status.installed ? "text-green-500" : "text-red-500";
+                const statusIcon = status.installed ? "check-circle" : "x-circle";
+
                 const btn = document.createElement('button');
-                btn.className = "w-full text-left px-2 py-1.5 text-sm rounded hover:bg-gray-700 text-gray-300 hover:text-white transition-colors mb-1 flex items-center";
-                btn.innerHTML = `<i data-lucide="terminal" class="w-3 h-3 mr-2"></i><span>${tool.name}</span>`;
+                btn.className = "tool-item w-full text-left px-2 py-1.5 text-sm rounded hover:bg-gray-700 text-gray-300 hover:text-white transition-colors mb-1 flex items-center justify-between group";
+                btn.setAttribute('data-name', tool.name.toLowerCase());
+                btn.innerHTML = `
+                    <div class="flex items-center">
+                        <i data-lucide="terminal" class="w-3 h-3 mr-2 text-gray-500 group-hover:text-white"></i>
+                        <span>${tool.name}</span>
+                    </div>
+                    <i data-lucide="${statusIcon}" class="w-3 h-3 ${statusColor}" title="${status.installed ? 'Installed' : 'Missing'}"></i>
+                `;
                 btn.onclick = () => loadToolWizard(tool.name);
                 catDiv.appendChild(btn);
-            });
+            }
             container.appendChild(catDiv);
         }
         if (typeof lucide !== 'undefined') lucide.createIcons();
     } catch (e) { console.error("Failed to load catalog", e); }
 }
 
-function showAddToolModal() {
-    // Simple prompt for now, ideally a modal form
-    const jsonStr = prompt("Enter Tool Card JSON:\n{ \"name\": \"...\", \"executable\": \"...\", ... }");
-    if (jsonStr) {
-        try {
-            const card = JSON.parse(jsonStr);
-            fetch('/api/tools/add', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(card)
-            }).then(res => res.json()).then(data => {
-                alert(data.message);
-                loadToolCatalog();
-            });
-        } catch (e) {
-            alert("Invalid JSON");
-        }
+function filterTools() {
+    const query = document.getElementById('tool-search').value.toLowerCase();
+    document.querySelectorAll('.tool-item').forEach(btn => {
+        const name = btn.getAttribute('data-name');
+        if (name.includes(query)) btn.classList.remove('hidden');
+        else btn.classList.add('hidden');
+    });
+}
+
+function openAddToolModal() {
+    // Create modal if not exists
+    let modal = document.getElementById('add-tool-modal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'add-tool-modal';
+        modal.className = "fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50";
+        modal.innerHTML = `
+            <div class="bg-gray-900 rounded-lg border border-gray-700 p-6 w-full max-w-lg">
+                <h2 class="text-xl font-bold text-white mb-4">Add Custom Tool</h2>
+                <form id="add-tool-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Tool Name</label>
+                        <input type="text" name="name" required class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Executable Path</label>
+                        <input type="text" name="executable" required class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white" placeholder="/usr/bin/tool">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Category</label>
+                        <input type="text" name="category" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white" value="Custom">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Description</label>
+                        <textarea name="description" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white" rows="2"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Command Template (Optional)</label>
+                        <input type="text" name="command_template" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white" placeholder="{executable} -u {target}">
+                        <p class="text-xs text-gray-500 mt-1">Use {arg_name} placeholders.</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-400 mb-1">Arguments (JSON)</label>
+                        <textarea name="arguments" class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-2 text-white font-mono text-xs" rows="4">{"target": {"type": "string", "required": true}}</textarea>
+                    </div>
+                    <div class="flex justify-end space-x-3 mt-6">
+                        <button type="button" onclick="document.getElementById('add-tool-modal').remove()" class="px-4 py-2 text-gray-400 hover:text-white">Cancel</button>
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-bold">Save Tool</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        
+        document.getElementById('add-tool-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            
+            try {
+                data.arguments = JSON.parse(data.arguments);
+            } catch (err) {
+                alert("Invalid JSON in Arguments field");
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/tools/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (result.status === 'success') {
+                    document.getElementById('add-tool-modal').remove();
+                    loadToolCatalog();
+                } else {
+                    alert("Error: " + result.detail);
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Failed to add tool");
+            }
+        };
     }
 }
 

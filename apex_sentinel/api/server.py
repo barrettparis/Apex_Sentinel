@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from apex_sentinel.tools.shell import ShellTool
 from apex_sentinel.tools.installer import ToolInstaller
 from apex_sentinel.tools.registry import registry
+from apex_sentinel.tools.executor import ToolExecutor
 from apex_sentinel.core.orchestrator import PentestOrchestrator
 from apex_sentinel.core.config import settings
 from apex_sentinel.ai.llm_client import llm_client # Import global LLM client
@@ -418,19 +419,18 @@ class MissionManager:
                 tool_name = mission_data["selected_tools"][0]
                 params = mission_data.get("tool_params", {})
                 
-                # Construct command (basic implementation)
-                cmd = tool_name
-                for k, v in params.items():
-                    if v is True: cmd += f" --{k}"
-                    elif v is False: continue
-                    else: cmd += f" --{k} {v}"
+                # Use ToolExecutor for dynamic execution
+                executor = ToolExecutor(registry)
                 
-                mission_data["logs"].append({"time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": f"Executing: {cmd}"})
-                yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": f"Executing: {cmd}"}
+                mission_data["logs"].append({"time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": f"Executing tool: {tool_name}"})
+                yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "INFO", "message": f"Executing tool: {tool_name}"}
                 
-                # Run via shell
-                result = await mission_data["shell"].execute(cmd)
-                output = result.get("stdout", "") + result.get("stderr", "")
+                result = await executor.execute_dynamic_tool(tool_name, params)
+                
+                if "error" in result and "stdout" not in result:
+                     output = f"Error: {result['error']}"
+                else:
+                     output = result.get("stdout", "") + result.get("stderr", "")
                 
                 mission_data["logs"].append({"time": datetime.now().strftime("%H:%M:%S"), "level": "TERM", "message": output})
                 yield {"type": "log", "time": datetime.now().strftime("%H:%M:%S"), "level": "TERM", "message": output}
@@ -861,6 +861,8 @@ async def execute_tool(request: Dict[str, Any] = Body(...)):
     args = request.get("args", {})
     target = args.get("target") or args.get("url") or args.get("domain") or "local"
     
+    # Use the dynamic executor logic to build the command
+    # We start a mission to track this execution
     mission_id = await manager.start_mission(
         target=target,
         description=f"Manual execution of {tool_name}",
@@ -869,6 +871,12 @@ async def execute_tool(request: Dict[str, Any] = Body(...)):
         tool_params=args
     )
     return {"mission_id": mission_id}
+
+@app.get("/api/tools/{name}/status")
+async def check_tool_status(name: str):
+    """Check if a tool is installed and executable."""
+    is_installed = registry.is_installed(name)
+    return {"name": name, "installed": is_installed}
 
 @app.post("/api/tools/install")
 async def install_tool(request: Dict[str, str] = Body(...)):

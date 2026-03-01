@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import shutil
 from typing import Dict, Any, List
 from pathlib import Path
 from pydantic import BaseModel, Field, create_model
@@ -15,6 +16,7 @@ class ToolCard(BaseModel):
     description: str
     category: str = "Custom"
     executable: str
+    command_template: str = "" # e.g. "{executable} -u {target} {args}"
     arguments: Dict[str, Any] = {} # Schema for args
 
 class ToolRegistry:
@@ -64,6 +66,9 @@ class ToolRegistry:
         )
         tool.category = card.category
         tool.__doc__ = card.description
+        # Store template on the instance for the executor to use
+        tool.command_template = card.command_template 
+        
         self._tools[card.name] = tool
         logger.info(f"Loaded tool from card: {card.name}")
 
@@ -124,6 +129,14 @@ class ToolRegistry:
 
     def get(self, tool_name: str) -> BaseTool:
         return self._tools.get(tool_name)
+
+    def is_installed(self, tool_name: str) -> bool:
+        """Check if the tool's executable exists in path"""
+        tool = self.get(tool_name)
+        if not tool: return False
+        
+        exe = getattr(tool, "executable_path", tool_name)
+        return shutil.which(exe) is not None or os.path.exists(exe)
 
     def register_tool(self, tool_instance: BaseTool):
         if tool_instance.get_name() in self._tools:
