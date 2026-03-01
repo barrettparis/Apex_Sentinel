@@ -171,6 +171,34 @@ class LLMClient:
         system = "You are a CLI expert. Fix the command based on the error. Output only the command."
         return await self.ainvoke_command_generation(prompt, system)
 
+    async def analyze_research_results(self, target_service: str, search_results: List[Dict]) -> Dict[str, Any]:
+        """
+        Synthesizes web search results to determine if a specific service is vulnerable.
+        """
+        context = "\n".join([f"- {r.get('title')}: {r.get('body')}" for r in search_results])
+        
+        prompt = (
+            f"I am analyzing a target running: {target_service}\n"
+            f"Here are search results regarding exploits for this version:\n{context}\n\n"
+            "Based on this, is there a high-probability exploit? "
+            "Return a JSON object with: 'vulnerable' (bool), 'exploit_type' (str), "
+            "'suggested_command' (str - a specific Metasploit or curl command to test), "
+            "and 'description' (str)."
+        )
+        
+        system = "You are an expert Exploit Researcher. Analyze the search data critically. Do not hallucinate exploits."
+        
+        try:
+            response = await self.ainvoke_chat([SystemMessage(content=system), HumanMessage(content=prompt)])
+            # Basic cleanup to ensure JSON
+            if "```json" in response:
+                response = response.split("```json")[1].split("```")[0].strip()
+            elif "```" in response:
+                response = response.split("```")[1].strip()
+            return json.loads(response)
+        except Exception:
+            return {"vulnerable": False}
+
     def _clean_command_output(self, content: str) -> str:
         """Removes markdown and extra text from generated commands."""
         content = content.strip()

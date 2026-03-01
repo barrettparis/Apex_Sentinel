@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, create_model
 
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool, GenericShellTool
+from .web.search import WebSearchTool
 
 logger = logging.getLogger(__name__)
 
@@ -181,6 +182,7 @@ class ToolRegistry:
             if "httpx" not in self._tools: self.register_tool(HttpxTool())
             if "nuclei" not in self._tools: self.register_tool(NucleiTool())
             if "nmap" not in self._tools: self.register_tool(NmapTool())
+            if "web_search" not in self._tools: self.register_tool(WebSearchTool())
 
         except Exception as e:
             logger.error(f"Error loading built-in tools: {e}")

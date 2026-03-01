@@ -29,6 +29,14 @@ class ToolExecutor:
             logger.error(f"Command execution failed: {e}")
             return {"error": str(e)}
 
+    async def perform_research(self, query: str) -> List[Dict[str, str]]:
+        """Executes a web search for a specific query."""
+        tool = self._registry.get("web_search")
+        if not tool: return []
+        
+        res = await tool.execute(query=query)
+        return res.get("results", [])
+
     async def execute_dynamic_tool(self, tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         """
         Executes a tool by constructing the command line from its card definition.

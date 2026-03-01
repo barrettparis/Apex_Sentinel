@@ -31,6 +31,7 @@ class ScanState(TypedDict):
     auth_data: Dict[str, Any]
     web_data: Dict[str, Any]
     network_data: Dict[str, Any]
+    research_data: Dict[str, Any]
     exfil_data: Dict[str, Any]
     privesc_data: Dict[str, Any]
     game_data: Dict[str, Any]
@@ -73,6 +74,7 @@ class PentestOrchestrator:
         workflow.add_node("authentication", self.auth_step)
         workflow.add_node("web_scanning", self.web_step)
         workflow.add_node("network_scan", self.network_step)
+        workflow.add_node("research", self.research_step)
         workflow.add_node("exfiltration", self.exfil_step)
         workflow.add_node("privilege_escalation", self.privesc_step)
         workflow.add_node("game_exploitation", self.game_exploit_step)
@@ -94,10 +96,11 @@ class PentestOrchestrator:
             }
         )
         workflow.add_edge("game_exploitation", "network_scan")
+        workflow.add_edge("network_scan", "research")
         
         # Conditional Logic: Only proceed to exploitation phases if access was gained
         workflow.add_conditional_edges(
-            "network_scan",
+            "research",
             self.check_access_condition,
             {
                 "access_gained": "exfiltration",
@@ -452,6 +455,64 @@ class PentestOrchestrator:
             "progress": 75
         }
 
+    async def research_step(self, state: ScanState) -> Dict:
+        """Phase 4.5: AI Research & Exploit Analysis"""
+        from apex_sentinel.ai.llm_client import llm_client
+        
+        log_msg = {"type": "log", "level": "INFO", "message": "[Research] Analyzing service versions for exploits..."}
+        logs = [log_msg]
+        new_findings = []
+        
+        # 1. Identify interesting services from Network Data
+        targets_to_research = []
+        net_data = state.get("network_data", {})
+        
+        # Extract services with versions
+        if 'raw_data' in net_data and 'services' in net_data['raw_data']:
+            for svc in net_data['raw_data']['services']:
+                name = svc.get('name', '')
+                version = svc.get('version', '')
+                if version and name and name != "unknown":
+                    targets_to_research.append(f"{name} {version}")
+
+        # 2. Perform Research
+        research_results = {}
+        for target_svc in targets_to_research[:3]: # Limit to top 3 to save time/rate limits
+            logs.append({"type": "log", "level": "INFO", "message": f"Searching exploits for: {target_svc}"})
+            
+            # Search
+            search_hits = await self.executor.perform_research(f"{target_svc} exploit vulnerability github")
+            
+            if search_hits:
+                # Analyze
+                analysis = await llm_client.analyze_research_results(target_svc, search_hits)
+                
+                if analysis.get("vulnerable"):
+                    logs.append({"type": "log", "level": "CRITICAL", "message": f"Potential Exploit found for {target_svc}!"})
+                    
+                    f = {
+                        "title": f"Vulnerable Service: {target_svc}",
+                        "severity": "HIGH",
+                        "description": analysis.get("description"),
+                        "location": state["target"],
+                        "tool": "ai_research",
+                        "remediation": f"Try: {analysis.get('suggested_command')}"
+                    }
+                    new_findings.append(f)
+                    self.correlator.add_finding("research", f)
+                    
+                    # If command suggested, maybe try it? (Optional, risky)
+            
+            research_results[target_svc] = search_hits
+
+        return {
+            "research_data": research_results,
+            "findings": new_findings,
+            "logs": logs,
+            "current_phase": "research",
+            "progress": 80
+        }
+
     def check_access_condition(self, state: ScanState) -> str:
         """Conditional Edge: Check if we have credentials or shell access"""
         if state.get("creds") or state.get("shell_access"):
@@ -548,6 +609,7 @@ class PentestOrchestrator:
             "auth_data": {},
             "web_data": {},
             "network_data": {},
+            "research_data": {},
             "exfil_data": {},
             "privesc_data": {},
             "game_data": {},
@@ -601,6 +663,7 @@ class PentestOrchestrator:
                     "web_scanning": "web_data",
                     "game_exploitation": "game_data",
                     "network_scan": "network_data",
+                    "research": "research_data",
                     "exfiltration": "exfil_data",
                     "privilege_escalation": "privesc_data"
                 }
