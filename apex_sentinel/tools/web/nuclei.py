@@ -77,5 +77,3 @@ class NucleiTool(BaseTool):
         return findings
 
 
-# Register the tool with the global registry
-registry.register_tool(NucleiTool())
