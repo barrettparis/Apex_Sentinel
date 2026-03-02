@@ -57,6 +57,13 @@ class ToolExecutor:
                 safe_args = {k: str(v) for k,v in args.items()}
                 safe_args["executable"] = executable
                 
+                # Inject defaults from config_model if missing
+                if hasattr(tool, "config_model"):
+                    schema = tool.config_model.model_json_schema()
+                    for prop, details in schema.get("properties", {}).items():
+                        if prop not in safe_args and "default" in details:
+                            safe_args[prop] = str(details["default"])
+                
                 # Handle boolean flags in template? 
                 # Simple approach: User must provide the full flag in the arg if it's a template variable,
                 # OR we assume the template is just for positional/value args.
@@ -195,9 +202,8 @@ class ToolExecutor:
         
         real_wordlist = self._find_wordlist(wordlist, "common.txt")
         
-        # Construct args for generic tool: dir -u <url> -w <wordlist> -n -q --no-error
         cmd_args = f"dir -u {target} -w {real_wordlist} -n -q --no-error"
-        res = await tool.execute(args=cmd_args)
+        res = await self.execute_dynamic_tool("gobuster", {"args": cmd_args})
         
         stdout = (res.get("stdout", "") or "").strip()
         return [line.strip() for line in stdout.splitlines() if line.strip()]
@@ -207,10 +213,8 @@ class ToolExecutor:
         tool = self._registry.get("sqlmap")
         if not tool: return {}
         
-        # --batch for non-interactive, --dbs to enumerate databases
         cmd_args = f"-u {url} --batch --dbs --random-agent"
-        res = await tool.execute(args=cmd_args)
-        return res
+        return await self.execute_dynamic_tool("sqlmap", {"args": cmd_args})
 
     async def run_hydra(self, target: str, service: str, port: int) -> List[Dict[str, str]]:
         """Run Hydra for brute-forcing credentials."""
@@ -220,9 +224,8 @@ class ToolExecutor:
         userlist = self._find_wordlist("/usr/share/wordlists/metasploit/unix_users.txt", "users.txt")
         passlist = self._find_wordlist("/usr/share/wordlists/metasploit/unix_passwords.txt", "passwords.txt")
         
-        # Construct args: -L users.txt -P pass.txt ssh://1.2.3.4:22
-        cmd_args = f"-L {userlist} -P {passlist} {service}://{target}:{port} -t 4 -I -f" # -f to exit on found
-        res = await tool.execute(args=cmd_args)
+        cmd_args = f"-L {userlist} -P {passlist} {service}://{target}:{port} -t 4 -I -f"
+        res = await self.execute_dynamic_tool("hydra", {"args": cmd_args})
         
         # Parse output for credentials
         creds = []

@@ -205,6 +205,36 @@ class ToolRegistry:
                     "service": {"description": "Service (smb, etc)", "default": "smb"},
                     "outfile": {"description": "Output file", "default": "spray_results.txt"}
                 }
+            },
+            {
+                "name": "gobuster",
+                "description": "Directory/File, DNS and VHost busting tool written in Go",
+                "category": "Web",
+                "executable": "gobuster",
+                "command_template": "{executable} {args}",
+                "arguments": {
+                    "args": {"description": "Arguments", "default": ""}
+                }
+            },
+            {
+                "name": "sqlmap",
+                "description": "Automatic SQL injection and database takeover tool",
+                "category": "Web",
+                "executable": "sqlmap",
+                "command_template": "{executable} {args}",
+                "arguments": {
+                    "args": {"description": "Arguments", "default": ""}
+                }
+            },
+            {
+                "name": "hydra",
+                "description": "Network logon cracker",
+                "category": "Password",
+                "executable": "hydra",
+                "command_template": "{executable} {args}",
+                "arguments": {
+                    "args": {"description": "Arguments", "default": ""}
+                }
             }
         ]
 
@@ -353,7 +383,13 @@ class ToolRegistry:
                 "executable": getattr(tool_instance, "executable_path", tool_instance.get_name()),
                 "arguments": args
             }
-            self.save_tool_card(card_data)
+            # Write directly instead of calling save_tool_card to avoid overwriting with GenericShellTool
+            try:
+                card = ToolCard(**card_data)
+                with open(card_path, 'w') as f:
+                    json.dump(card.dict(), f, indent=2)
+            except Exception as e:
+                logger.error(f"Failed to save built-in tool card: {e}")
 
     def list_tools(self) -> List[str]:
         return list(self._tools.keys())
@@ -366,12 +402,18 @@ class ToolRegistry:
             from .web.httpx import HttpxTool
             from .web.nuclei import NucleiTool
             from .network.nmap import NmapTool
+            from .network.masscan import MasscanTool
+            from .web.skipfish import SkipfishTool
+            from .exploitation.metasploit import MetasploitTool
             
             # Register built-ins
             if "subfinder" not in self._tools: self.register_tool(SubfinderTool())
             if "httpx" not in self._tools: self.register_tool(HttpxTool())
             if "nuclei" not in self._tools: self.register_tool(NucleiTool())
             if "nmap" not in self._tools: self.register_tool(NmapTool())
+            if "masscan" not in self._tools: self.register_tool(MasscanTool())
+            if "skipfish" not in self._tools: self.register_tool(SkipfishTool())
+            if "metasploit" not in self._tools: self.register_tool(MetasploitTool())
             if "web_search" not in self._tools: self.register_tool(WebSearchTool())
 
         except Exception as e:
