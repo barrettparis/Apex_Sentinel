@@ -2,7 +2,6 @@ import asyncio
 import logging
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
-from apex_sentinel.tools.registry import registry
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +22,9 @@ class HttpxTool(BaseTool):
         Returns:
             Dictionary with command output
         """
+        # Local import to avoid circular dependency
+        from apex_sentinel.tools.registry import registry
+
         targets_str = " ".join(targets)
         command = f"httpx -silent -follow-redirects -timeout 5 {targets_str}"
         shell_tool = registry.get("shell")
@@ -38,5 +40,3 @@ class HttpxTool(BaseTool):
             return {"error": str(e)}
 
 
-# Register the tool with the global registry
-registry.register_tool(HttpxTool())
