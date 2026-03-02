@@ -25,8 +25,54 @@ class ToolRegistry:
         self._tools: Dict[str, BaseTool] = {}
         self.cards_dir = Path(os.path.expanduser("~/.apex_sentinel/tool_cards"))
         self.cards_dir.mkdir(parents=True, exist_ok=True)
-        self._bootstrap_default_cards()
+        
+        # Load everything in order
         self._load_tools()
+
+    def _load_tools(self):
+        """Load tools: Built-ins -> Cards -> Discovery"""
+        # 1. Built-ins (Code-based tools)
+        self._load_builtins()
+        
+        # 2. Default Cards (Templates for tools like ffuf, wpscan)
+        self._bootstrap_default_cards()
+        
+        # 3. Load from JSON Cards (User defined or previously discovered)
+        self._load_tool_cards()
+        
+        # 4. Discover system tools (Fallback for things not yet registered)
+        self._discover_installed_tools()
+
+    def _load_builtins(self):
+        """Register Python-class based tools."""
+        # Always register Shell and WebSearch
+        self.register_tool(ShellTool())
+        self.register_tool(WebSearchTool())
+
+        # Register other built-ins with local imports to avoid circular dependencies
+        # Wrap each in try/except to prevent one failure from stopping others
+        
+        builtins = [
+            ("apex_sentinel.tools.web.subfinder", "SubfinderTool"),
+            ("apex_sentinel.tools.web.httpx", "HttpxTool"),
+            ("apex_sentinel.tools.web.nuclei", "NucleiTool"),
+            ("apex_sentinel.tools.network.nmap", "NmapTool"),
+            ("apex_sentinel.tools.network.masscan", "MasscanTool"),
+            ("apex_sentinel.tools.web.skipfish", "SkipfishTool"),
+            ("apex_sentinel.tools.exploitation.metasploit", "MetasploitTool"),
+        ]
+
+        for module_path, class_name in builtins:
+            try:
+                # Dynamic import
+                module = __import__(module_path, fromlist=[class_name])
+                tool_class = getattr(module, class_name)
+                tool_instance = tool_class()
+                self.register_tool(tool_instance)
+            except ImportError as e:
+                logger.debug(f"Could not import built-in tool {class_name}: {e}")
+            except Exception as e:
+                logger.error(f"Error registering built-in tool {class_name}: {e}")
 
     def _bootstrap_default_cards(self):
         """Creates default tool cards if they don't exist."""
@@ -247,16 +293,6 @@ class ToolRegistry:
                 except Exception as e:
                     logger.error(f"Failed to bootstrap card {card_data['name']}: {e}")
 
-    def _load_tools(self):
-        """Load tools from built-ins and JSON cards"""
-        # 1. Register built-in Shell
-        self._tools["shell"] = ShellTool()
-        
-        # 2. Load from JSON Cards
-        self._load_tool_cards()
-        
-        # 3. Discover system tools (legacy fallback)
-        self._discover_installed_tools()
 
     def _load_tool_cards(self):
         """Load tool definitions from JSON files"""
@@ -265,7 +301,11 @@ class ToolRegistry:
                 with open(card_file, 'r') as f:
                     data = json.load(f)
                     card = ToolCard(**data)
-                    self._register_from_card(card)
+                    # Only register if not already registered (Built-ins take precedence)
+                    if card.name not in self._tools:
+                        self._register_from_card(card)
+                    else:
+                        logger.debug(f"Skipping card for {card.name}, built-in already loaded.")
             except Exception as e:
                 logger.error(f"Failed to load tool card {card_file}: {e}")
 
@@ -301,8 +341,8 @@ class ToolRegistry:
             with open(file_path, 'w') as f:
                 json.dump(card.dict(), f, indent=2)
             
-            # Register immediately
-            self._register_from_card(card)
+            if card.name not in self._tools:
+                self._register_from_card(card)
             return True
         except Exception as e:
             logger.error(f"Failed to save tool card: {e}")
@@ -398,31 +438,5 @@ class ToolRegistry:
     def list_tools(self) -> List[str]:
         return list(self._tools.keys())
 
-    def load_registry(self):
-        """Load the registry state"""
-        # Import tools here to avoid circular dependency
-        try:
-            from .web.subfinder import SubfinderTool
-            from .web.httpx import HttpxTool
-            from .web.nuclei import NucleiTool
-            from .network.nmap import NmapTool
-            from .network.masscan import MasscanTool
-            from .web.skipfish import SkipfishTool
-            from .exploitation.metasploit import MetasploitTool
-            
-            # Register built-ins
-            if "subfinder" not in self._tools: self.register_tool(SubfinderTool())
-            if "httpx" not in self._tools: self.register_tool(HttpxTool())
-            if "nuclei" not in self._tools: self.register_tool(NucleiTool())
-            if "nmap" not in self._tools: self.register_tool(NmapTool())
-            if "masscan" not in self._tools: self.register_tool(MasscanTool())
-            if "skipfish" not in self._tools: self.register_tool(SkipfishTool())
-            if "metasploit" not in self._tools: self.register_tool(MetasploitTool())
-            if "web_search" not in self._tools: self.register_tool(WebSearchTool())
-
-        except Exception as e:
-            logger.error(f"Error loading built-in tools: {e}")
-
 # Create and export a global registry instance
 registry = ToolRegistry()
-registry.load_registry()
