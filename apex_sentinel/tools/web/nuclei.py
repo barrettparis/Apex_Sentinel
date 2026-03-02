@@ -2,14 +2,22 @@ import asyncio
 import subprocess
 import re
 from typing import Dict, Any, List
+from pydantic import BaseModel, Field
 from apex_sentinel.tools.base import BaseTool
-from apex_sentinel.tools.registry import registry # Import registry
+
+class NucleiConfig(BaseModel):
+    target: str = Field(..., description="Target URL or host")
+    options: str = Field("", description="Additional nuclei flags")
 
 class NucleiTool(BaseTool):
     tool_name = "nuclei"
+    config_model = NucleiConfig
     
     async def execute(self, target: str, options: str = "") -> Dict[str, Any]:
         """Execute nuclei scan"""
+        # Local import to avoid circular dependency
+        from apex_sentinel.tools.registry import registry
+        
         # Get shell tool instance from registry
         shell_tool = registry.get("shell")
         

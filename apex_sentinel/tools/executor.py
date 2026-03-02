@@ -325,6 +325,107 @@ class ToolExecutor:
         except:
             return []
 
+    async def run_commix(self, target: str, level: int = 1) -> Dict[str, Any]:
+        """Run Commix for command injection."""
+        tool = self._registry.get("commix")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("commix", {"target": target, "level": level})
+
+    async def run_searchsploit(self, query: str) -> List[Dict[str, Any]]:
+        """Search Exploit-DB."""
+        tool = self._registry.get("searchsploit")
+        if not tool: return []
+        
+        res = await self.execute_dynamic_tool("searchsploit", {"query": query})
+        try:
+            return json.loads(res.get("stdout", "[]"))
+        except:
+            return [{"raw": res.get("stdout")}]
+
+    async def run_msfvenom(self, payload: str, lhost: str, lport: str, format: str = "elf", outfile: str = "payload.elf") -> Dict[str, Any]:
+        """Generate payload with msfvenom."""
+        tool = self._registry.get("msfvenom")
+        if not tool: return {}
+        
+        return await self.execute_dynamic_tool("msfvenom", {
+            "payload": payload,
+            "lhost": lhost,
+            "lport": lport,
+            "format": format,
+            "outfile": outfile
+        })
+
+    async def run_secretsdump(self, target: str, domain: str = "WORKGROUP", user: str = "Administrator", password: str = "") -> Dict[str, Any]:
+        """Dump secrets using Impacket."""
+        tool = self._registry.get("impacket-secretsdump")
+        if not tool: return {}
+        
+        return await self.execute_dynamic_tool("impacket-secretsdump", {
+            "target": target,
+            "domain": domain,
+            "user": user,
+            "password": password
+        })
+
+    async def run_psexec(self, target: str, command: str, domain: str = "WORKGROUP", user: str = "Administrator", password: str = "") -> Dict[str, Any]:
+        """Execute command via PsExec."""
+        tool = self._registry.get("impacket-psexec")
+        if not tool: return {}
+        
+        return await self.execute_dynamic_tool("impacket-psexec", {
+            "target": target,
+            "command": command,
+            "domain": domain,
+            "user": user,
+            "password": password
+        })
+
+    async def run_tcpdump(self, interface: str = "eth0", count: int = 100, outfile: str = "capture.pcap") -> Dict[str, Any]:
+        """Run tcpdump packet capture."""
+        tool = self._registry.get("tcpdump")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("tcpdump", {"interface": interface, "count": count, "outfile": outfile})
+
+    async def run_tshark(self, interface: str = "eth0", duration: int = 60, outfile: str = "tshark.pcap") -> Dict[str, Any]:
+        """Run tshark packet capture."""
+        tool = self._registry.get("tshark")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("tshark", {"interface": interface, "duration": duration, "outfile": outfile})
+
+    async def run_aircrack(self, pcap_file: str, wordlist: str = "/usr/share/wordlists/rockyou.txt") -> Dict[str, Any]:
+        """Run aircrack-ng."""
+        tool = self._registry.get("aircrack-ng")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("aircrack-ng", {"pcap_file": pcap_file, "wordlist": wordlist})
+
+    async def run_responder(self, interface: str = "eth0") -> Dict[str, Any]:
+        """Run Responder."""
+        tool = self._registry.get("responder")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("responder", {"interface": interface})
+
+    async def run_crunch(self, min_len: int, max_len: int, charset: str = "abcdef12345", outfile: str = "wordlist.txt") -> Dict[str, Any]:
+        """Generate wordlist with Crunch."""
+        tool = self._registry.get("crunch")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("crunch", {
+            "min": min_len, 
+            "max": max_len, 
+            "charset": charset, 
+            "outfile": outfile
+        })
+
+    async def run_spray(self, userlist: str, passlist: str, service: str = "smb", outfile: str = "spray_results.txt") -> Dict[str, Any]:
+        """Run password spraying."""
+        tool = self._registry.get("spray")
+        if not tool: return {}
+        return await self.execute_dynamic_tool("spray", {
+            "userlist": userlist,
+            "passlist": passlist,
+            "service": service,
+            "outfile": outfile
+        })
+
     @staticmethod
     def _parse_nmap_stdout(stdout: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """

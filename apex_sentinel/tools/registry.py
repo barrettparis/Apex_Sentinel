@@ -365,31 +365,35 @@ class ToolRegistry:
         self._tools[tool_instance.get_name()] = tool_instance
         
         # Generate card for built-ins if missing
-        card_path = self.cards_dir / f"{tool_instance.get_name()}.json"
-        if not card_path.exists():
-            # Infer args from config_model
-            args = {}
-            schema = tool_instance.config_model.model_json_schema()
-            for prop, details in schema.get("properties", {}).items():
-                args[prop] = {
-                    "description": details.get("description", ""),
-                    "default": details.get("default", "")
+        try:
+            # Ensure config_model exists and is valid before accessing schema
+            if not hasattr(tool_instance, "config_model") or not tool_instance.config_model:
+                return
+
+            card_path = self.cards_dir / f"{tool_instance.get_name()}.json"
+            if not card_path.exists():
+                # Infer args from config_model
+                args = {}
+                schema = tool_instance.config_model.model_json_schema()
+                for prop, details in schema.get("properties", {}).items():
+                    args[prop] = {
+                        "description": details.get("description", ""),
+                        "default": details.get("default", "")
+                    }
+                
+                card_data = {
+                    "name": tool_instance.get_name(),
+                    "description": tool_instance.__doc__ or "Built-in tool",
+                    "category": getattr(tool_instance, "category", "Built-in"),
+                    "executable": getattr(tool_instance, "executable_path", tool_instance.get_name()),
+                    "arguments": args
                 }
-            
-            card_data = {
-                "name": tool_instance.get_name(),
-                "description": tool_instance.__doc__ or "Built-in tool",
-                "category": getattr(tool_instance, "category", "Built-in"),
-                "executable": getattr(tool_instance, "executable_path", tool_instance.get_name()),
-                "arguments": args
-            }
-            # Write directly instead of calling save_tool_card to avoid overwriting with GenericShellTool
-            try:
+                
                 card = ToolCard(**card_data)
                 with open(card_path, 'w') as f:
                     json.dump(card.dict(), f, indent=2)
-            except Exception as e:
-                logger.error(f"Failed to save built-in tool card: {e}")
+        except Exception as e:
+            logger.error(f"Failed to save built-in tool card for {tool_instance.get_name()}: {e}")
 
     def list_tools(self) -> List[str]:
         return list(self._tools.keys())
