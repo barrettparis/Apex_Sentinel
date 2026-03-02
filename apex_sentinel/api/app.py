@@ -136,9 +136,11 @@ class AutonomousMission:
     The AI 'Brain' that orchestrates the attack flow.
     Delegates tasks between Recon, Analysis, and Execution phases.
     """
-    def __init__(self, target, shell_tool): # Removed settings parameter as it's global
+    def __init__(self, target, shell_tool, selected_tools=None, instruction=None): # Removed settings parameter as it's global
         self.target = target
         self.shell_tool = shell_tool
+        self.selected_tools = selected_tools or []
+        self.instruction = instruction
         self.mission_id = str(uuid.uuid4())[:8]
         
     async def run(self):
@@ -146,7 +148,10 @@ class AutonomousMission:
         print(f"[*] Starting Mission {self.mission_id} against {self.target}")
         
         # PHASE 1: RECONNAISSANCE (Delegated to Nmap)
-        scan_output = await self._phase_recon()
+        if not self.selected_tools or 'nmap' in self.selected_tools:
+            scan_output = await self._phase_recon()
+        else:
+            scan_output = "Skipped default Nmap recon based on tool selection."
         
         # PHASE 2: STRATEGIC ANALYSIS (Delegated to AI)
         attack_plan = await self._phase_analyze(scan_output) # Made async
@@ -198,12 +203,18 @@ class AutonomousMission:
     async def _phase_analyze(self, scan_output) -> List[str]: # Made async
         """Ask AI to analyze open ports and suggest next steps."""
         
+        tools_context = f"Authorized Tools: {', '.join(self.selected_tools)}" if self.selected_tools else "Authorized Tools: All available system tools"
+        user_instruction = f"User Instruction: {self.instruction}\n" if self.instruction else ""
+
         prompt = (
             f"Target: {self.target}\n"
+            f"{user_instruction}"
+            f"{tools_context}\n"
             f"Scan Results:\n{scan_output}\n\n"
-            "Analyze these results. Identify potential vulnerabilities.\n"
-            "Then, generate a JSON list of up to 3 specific shell commands to verify these vulnerabilities.\n"
-            "Format: JSON ONLY. List of strings. Example: [\"curl -I http://target\", \"nc -zv target 22\"]\n"
+            "Analyze the results and the user instruction.\n"
+            "Then, generate a JSON list of up to 3 specific shell commands to execute the next phase.\n"
+            "IMPORTANT: You must prioritize using the Authorized Tools listed above if applicable to the instruction.\n"
+            "Format: JSON ONLY. List of strings. Example: [\"curl -I http://target\", \"nuclei -u target\"]\n"
             "Do not include explanations. Do not include markdown formatting."
         )
 
@@ -791,6 +802,8 @@ def create_app(current_settings): # Renamed settings to current_settings to avoi
         """Run AI-powered Autonomous Mission."""
         data = request.get_json()
         target = data.get('target')
+        selected_tools = data.get('selected_tools', [])
+        instruction = data.get('instruction', '')
         
         if not target:
             return jsonify({'error': 'Target required'}), 400
@@ -809,7 +822,7 @@ def create_app(current_settings): # Renamed settings to current_settings to avoi
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
             # Pass only necessary dependencies
-            mission = AutonomousMission(target, shell_tool) # Removed settings here
+            mission = AutonomousMission(target, shell_tool, selected_tools, instruction) # Removed settings here
             loop.run_until_complete(mission.run())
             loop.close()
 

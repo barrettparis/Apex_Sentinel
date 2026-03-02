@@ -8,7 +8,10 @@ from pydantic import BaseModel, Field, create_model
 
 from apex_sentinel.tools.base import BaseTool
 from .shell import ShellTool, GenericShellTool
-from .web.search import WebSearchTool
+try:
+    from .web.search import WebSearchTool
+except ImportError:
+    WebSearchTool = None
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +50,8 @@ class ToolRegistry:
         """Register Python-class based tools."""
         # Always register Shell and WebSearch
         self.register_tool(ShellTool())
-        self.register_tool(WebSearchTool())
+        if WebSearchTool:
+            self.register_tool(WebSearchTool())
 
         # Register other built-ins with local imports to avoid circular dependencies
         # Wrap each in try/except to prevent one failure from stopping others
