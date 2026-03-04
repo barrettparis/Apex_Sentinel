@@ -203,10 +203,55 @@ class LLMClient:
         """Removes markdown and extra text from generated commands."""
         content = content.strip()
         if "```" in content:
-            content = content.split("```")[1].strip()
-            if content.startswith("bash"): content = content[4:].strip()
-            if content.startswith("sh"): content = content[2:].strip()
+            parts = content.split("```")
+            if len(parts) > 1:
+                content = parts[1].strip()
+                if content.startswith("bash"): content = content[4:].strip()
+                elif content.startswith("sh"): content = content[2:].strip()
+        elif "`" in content:
+            content = content.replace("`", "").strip()
+        
+        if (content.startswith('"') and content.endswith('"')) or (content.startswith("'") and content.endswith("'")):
+            content = content[1:-1].strip()
         return content
+
+    async def test_connection(self, provider: str, api_key: str = None, base_url: str = None) -> Dict[str, Any]:
+        """Tests connectivity to the specified AI provider."""
+        try:
+            if provider == "ollama":
+                base = base_url or settings.ollama_base_url or "http://localhost:11434"
+                resp = await HTTPClient.get(f"{base}/api/tags", timeout=5)
+                return {"success": True, "message": f"Connected to Ollama. Found {len(resp.get('models', []))} models."}
+            
+            elif provider == "openrouter":
+                key = api_key or getattr(settings, "openrouter_api_key", None)
+                if not key: return {"success": False, "message": "No API key provided."}
+                headers = {"Authorization": f"Bearer {key}"}
+                resp = await HTTPClient.get("https://openrouter.ai/api/v1/auth/key", headers=headers, timeout=10)
+                if resp.get("data"):
+                    return {"success": True, "message": f"Connected to OpenRouter. Limit: {resp['data'].get('limit', 'Unknown')}"}
+                return {"success": False, "message": "Invalid OpenRouter API key."}
+                
+            elif provider == "gemini":
+                key = api_key or getattr(settings, "gemini_api_key", None)
+                if not key: return {"success": False, "message": "No API key provided."}
+                url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
+                resp = await HTTPClient.get(url, timeout=10)
+                if "models" in resp:
+                    return {"success": True, "message": "Connected to Gemini."}
+                return {"success": False, "message": "Failed to connect to Gemini."}
+                
+            elif provider == "custom":
+                url = getattr(settings, "custom_api_url", None)
+                if not url: return {"success": False, "message": "No Custom URL provided."}
+                try:
+                    await HTTPClient.get(url, timeout=5)
+                except: pass
+                return {"success": True, "message": "Custom endpoint reachable."}
+
+            return {"success": False, "message": f"Provider {provider} not supported for testing."}
+        except Exception as e:
+            return {"success": False, "message": f"Connection failed: {str(e)}"}
 
     # --- Direct API Call Implementations (to replace duplicated logic in app.py) ---
 

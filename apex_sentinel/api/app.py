@@ -112,6 +112,7 @@ async def generate_ai_command(prompt: str) -> str: # Removed api_key parameter
         "You are an expert Linux security engineer. "
         "Convert the user's natural language request into a single, executable bash command. "
         "Output ONLY the raw command string. Do not use markdown, backticks, or explanations. "
+        "Ensure the command is syntactically correct and safe to run in a pentesting environment. "
         "If the request is malicious to the host system itself (like rm -rf /), return 'echo \"Error: Unsafe command blocked\"'."
     )
     
@@ -438,6 +439,17 @@ def create_app(current_settings): # Renamed settings to current_settings to avoi
             'message': 'Tool settings updated',
             'tools_available': settings.get_configured_tools()
         })
+
+    @app.route('/api/settings/ai/test', methods=['POST'])
+    async def test_ai_connection():
+        """Test connection to AI provider."""
+        data = request.get_json()
+        provider = data.get('provider')
+        api_key = data.get('api_key')
+        base_url = data.get('base_url')
+        
+        result = await llm_client.test_connection(provider, api_key=api_key, base_url=base_url)
+        return jsonify(result)
 
     # ====================================================================
     # DASHBOARD ENDPOINTS (NEW)
