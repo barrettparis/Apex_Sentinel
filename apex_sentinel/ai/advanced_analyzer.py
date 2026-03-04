@@ -1,9 +1,3 @@
-"""
-Advanced Vulnerability Analyzer - OpenRouter/Gemini Edition
-
-Uses OpenRouter API with Google Gemini or other models as expert pentester
-"""
-
 import os
 import requests
 from typing import Optional, Dict, Any, List
@@ -66,6 +60,61 @@ class AdvancedVulnerabilityAnalyzer:
             "X-Title": "Apex Sentinel",
             "Content-Type": "application/json"
         }
+    
+    def analyze_game_vulnerabilities(self, scan_findings: List[Dict[str, Any]]) -> str:
+        """
+        Analyze game API vulnerabilities with a focus on generating custom attack methods.
+        """
+        summary = self._format_findings(scan_findings)
+        
+        # Use a specific system prompt to avoid the generic report structure
+        game_system_prompt = "You are a specialized Game API Security Expert. You output ONLY valid JSON. You do not write reports."
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": game_system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": f"""
+The following vulnerabilities were discovered during a game-API scan:
+
+{summary}
+
+Generate custom attack methods and payloads.
+Respond ONLY with structured JSON (no markdown). Use the keys:
+    "exploit_chain": "string description",
+    "payloads": ["list of specific curl/http commands"],
+    "poc": "code snippet",
+    "impact": "string",
+    "remediation": "string"
+"""
+                }
+            ],
+            "temperature": 0.2, # Lower temperature for more deterministic JSON
+            "max_tokens": 4000
+        }
+        
+        try:
+            response = requests.post(
+                self.OPENROUTER_API_URL,
+                headers=self.headers,
+                json=payload,
+                timeout=60
+            )
+            response.raise_for_status()
+            
+            data = response.json()
+            if 'choices' in data and len(data['choices']) > 0:
+                return data['choices'][0]['message']['content']
+            else:
+                return f"Error: Unexpected response format: {data}"
+                
+        except requests.exceptions.RequestException as e:
+            return f"Error calling OpenRouter API: {str(e)}"
     
     def analyze_scan_results(self, scan_findings: List[Dict[str, Any]]) -> str:
         """

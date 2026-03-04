@@ -10,6 +10,8 @@ from pydantic import BaseModel
 
 from langgraph.graph import StateGraph, END
 from apex_sentinel.core.config import settings
+from apex_sentinel.ai.llm_client import llm_client
+from langchain_core.messages import HumanMessage
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +54,6 @@ class ScriptIntelligence:
                     }
         
         # 2. AI Fallback: Dynamically determine Metasploit module
-        from apex_sentinel.api.server import ai_service
-        
         vuln_context = json.dumps(vulnerabilities[:5], indent=2)
         prompt = (
             "Analyze these vulnerabilities for an automated penetration test. "
@@ -65,14 +65,18 @@ class ScriptIntelligence:
             "'options' (dict of RPORT, URI, etc.), 'reason' (short explanation).\n"
             "If no exploit is suitable, return 'null'."
         )
-        
+
         try:
-            response = await ai_service.get_response(prompt)
-            # Remove markdown formatting if present
-            clean_resp = re.sub(r'```json|```', '', response).strip()
+            llm_client.initialize_llm()
+            messages = [HumanMessage(content=prompt)]
+            response = await llm_client.ainvoke_chat(messages)
+            
+            content = response.content if hasattr(response, 'content') else str(response)
+            clean_resp = re.sub(r'```json|```', '', content).strip()
+            
             if clean_resp.lower() == "null":
                 return None
-            
+
             return json.loads(clean_resp)
         except Exception as e:
             logger.error(f"AI Exploitation Analysis failed: {e}")
