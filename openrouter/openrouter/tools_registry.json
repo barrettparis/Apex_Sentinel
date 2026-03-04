@@ -1,0 +1,66 @@
+[
+  {
+    "name": "Search",
+    "description": "A search engine. Useful for when you need to answer questions about current events or general knowledge.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "The search query."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "WebPilot",
+    "description": "A web browser. Useful for browsing websites and extracting information.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The URL to browse."
+        }
+      },
+      "required": [
+        "url"
+      ]
+    }
+  },
+  {
+    "name": "Code Interpreter",
+    "description": "Execute code and interpret results.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "The code to execute."
+        }
+      },
+      "required": [
+        "code"
+      ]
+    }
+  },
+  {
+    "name": "Internal S",
+    "description": "Tool for internal search.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "The search query."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  }
+]
