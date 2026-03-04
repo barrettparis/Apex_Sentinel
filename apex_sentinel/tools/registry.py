@@ -444,3 +444,4 @@ class ToolRegistry:
 
 # Create and export a global registry instance
 registry = ToolRegistry()
+registry.load_registry()
