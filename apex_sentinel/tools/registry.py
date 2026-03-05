@@ -15,7 +15,7 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-class ToolCard:
+class ToolCardConfig:
     def __init__(self, name: str, description: str, executable: str, category: str = "Custom", command_template: str = "", arguments: Dict[str, Any] = None, **kwargs):
         self.name = name
         self.description = description
@@ -315,7 +315,7 @@ class ToolRegistry:
             try:
                 with open(card_file, 'r') as f:
                     data = json.load(f)
-                    card = ToolCard(**data)
+                    card = ToolCardConfig(**data)
                     # Only register if not already registered (Built-ins take precedence)
                     if card.name not in self._tools:
                         self._register_from_card(card)
@@ -326,7 +326,7 @@ class ToolRegistry:
             except Exception as e:
                 logger.error(f"An unexpected error occurred while loading tool card {card_file}: {e}")
 
-    def _register_from_card(self, card: ToolCard):
+    def _register_from_card(self, card: ToolCardConfig):
         """Create a GenericShellTool from a card"""
         # Create dynamic config model from arguments dict
         fields = {}
@@ -353,7 +353,7 @@ class ToolRegistry:
     def save_tool_card(self, card_data: Dict[str, Any]):
         """Save a new tool card"""
         try:
-            card = ToolCard(**card_data)
+            card = ToolCardConfig(**card_data)
             file_path = self.cards_dir / f"{card.name}.json"
             with open(file_path, 'w') as f:
                 json.dump(card.dict(), f, indent=2)
@@ -446,7 +446,7 @@ class ToolRegistry:
                     "arguments": args
                 }
                 
-                card = ToolCard(**card_data)
+                card = ToolCardConfig(**card_data)
                 with open(card_path, 'w') as f:
                     json.dump(card.dict(), f, indent=2)
         except Exception as e:
