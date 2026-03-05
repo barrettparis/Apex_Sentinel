@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # Rate Limiting
     max_requests_per_minute: int = 60
 
+    # Results Directory
+    results_dir: Path = Path("results")
+
     def model_post_init(self, __context):
         # Ensure data directories exist after settings are loaded
         self.data_dir.mkdir(parents=True, exist_ok=True)
