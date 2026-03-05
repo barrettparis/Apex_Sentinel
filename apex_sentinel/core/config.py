@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     # Results Directory
     results_dir: Path = Path("results")
 
+    # Tool Paths
+    nmap_path: str = "nmap"
+    nuclei_path: str = "nuclei"
+    nuclei_templates_path: str = str(Path.home() / "nuclei-templates")
+
     def model_post_init(self, __context):
         # Ensure data directories exist after settings are loaded
         self.data_dir.mkdir(parents=True, exist_ok=True)
