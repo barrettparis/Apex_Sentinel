@@ -15,13 +15,24 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-class ToolCard(BaseModel):
-    name: str
-    description: str
-    category: str = "Custom"
-    executable: str
-    command_template: str = "" # e.g. "{executable} -u {target} {args}"
-    arguments: Dict[str, Any] = Field(default_factory=dict) # Schema for args
+class ToolCard:
+    def __init__(self, name: str, description: str, executable: str, category: str = "Custom", command_template: str = "", arguments: Dict[str, Any] = None, **kwargs):
+        self.name = name
+        self.description = description
+        self.category = category
+        self.executable = executable
+        self.command_template = command_template
+        self.arguments = arguments or {}
+
+    def dict(self):
+        return {
+            "name": self.name,
+            "description": self.description,
+            "category": self.category,
+            "executable": self.executable,
+            "command_template": self.command_template,
+            "arguments": self.arguments
+        }
 
 class ToolRegistry:
     def __init__(self):
@@ -443,6 +454,9 @@ class ToolRegistry:
 
     def list_tools(self) -> List[str]:
         return list(self._tools.keys())
+
+    def load_registry(self):
+        pass
 
 # Create and export a global registry instance
 registry = ToolRegistry()
