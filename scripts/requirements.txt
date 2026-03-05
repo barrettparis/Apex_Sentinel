@@ -1,0 +1,2 @@
+# No external Python dependencies required for basic functionality
+# Uses only subprocess and os from standard library
