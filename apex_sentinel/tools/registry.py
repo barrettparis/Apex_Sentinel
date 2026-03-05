@@ -23,8 +23,10 @@ class ToolCard(BaseModel):
     command_template: str = ""
     arguments: Dict[str, Any] = Field(default_factory=dict)
 
-    class Config:
-        extra = "ignore"
+    model_config = {"extra": "ignore"}
+
+    def __init__(self, **data):
+        super().__init__(**data)
 
 class ToolRegistry:
     def __init__(self):
@@ -450,9 +452,6 @@ class ToolRegistry:
     def load_registry(self):
         """Load tool registry from disk"""
         self._load_tools()
-
-    def load_registry(self):
-        pass
 
 # Create and export a global registry instance
 registry = ToolRegistry()
