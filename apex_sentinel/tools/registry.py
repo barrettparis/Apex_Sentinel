@@ -310,8 +310,10 @@ class ToolRegistry:
                         self._register_from_card(card)
                     else:
                         logger.debug(f"Skipping card for {card.name}, built-in already loaded.")
-            except Exception as e:
+            except json.JSONDecodeError as e:
                 logger.error(f"Failed to load tool card {card_file}: {e}")
+            except Exception as e:
+                logger.error(f"An unexpected error occurred while loading tool card {card_file}: {e}")
 
     def _register_from_card(self, card: ToolCard):
         """Create a GenericShellTool from a card"""
