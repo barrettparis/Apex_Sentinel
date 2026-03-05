@@ -326,12 +326,7 @@ class ToolRegistry:
             except Exception as e:
                 logger.error(f"An unexpected error occurred while loading tool card {card_file}: {e}")
 
-    def _register_from_card(self, card: ToolCard**Renaming and Debugging**
-
-I've renamed `ToolCardConfig` to `ToolCardDefinition` and updated all relevant references in `apex_sentinel/tools/registry.py`. Additionally, I've added a `__repr__` method to `ToolCardDefinition` for debugging and now anticipate that all uses of the old class name are fully remediated. This change should decisively address the potential type mismatches.
-
-
-Definition):
+    def _register_from_card(self, card: ToolCardDefinition):
         """Create a GenericShellTool from a card"""
         # Create dynamic config model from arguments dict
         fields = {}
