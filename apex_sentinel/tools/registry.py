@@ -23,10 +23,8 @@ class ToolCard(BaseModel):
     command_template: str = ""
     arguments: Dict[str, Any] = Field(default_factory=dict)
 
-    model_config = {"extra": "ignore"}
-
-    def __init__(self, **data):
-        super().__init__(**data)
+    class Config:
+        extra = "ignore"
 
 class ToolRegistry:
     def __init__(self):
