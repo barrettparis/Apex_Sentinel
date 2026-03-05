@@ -15,16 +15,24 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-class ToolCard(BaseModel):
-    name: str
-    description: str
-    executable: str
-    category: str = "Custom"
-    command_template: str = ""
-    arguments: Dict[str, Any] = Field(default_factory=dict)
+class ToolCard:
+    def __init__(self, name: str, description: str, executable: str, category: str = "Custom", command_template: str = "", arguments: Dict[str, Any] = None, **kwargs):
+        self.name = name
+        self.description = description
+        self.executable = executable
+        self.category = category
+        self.command_template = command_template
+        self.arguments = arguments or {}
 
-    class Config:
-        extra = "ignore"
+    def dict(self):
+        return {
+            "name": self.name,
+            "description": self.description,
+            "executable": self.executable,
+            "category": self.category,
+            "command_template": self.command_template,
+            "arguments": self.arguments
+        }
 
 class ToolRegistry:
     def __init__(self):
