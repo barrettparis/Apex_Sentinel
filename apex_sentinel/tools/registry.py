@@ -21,7 +21,7 @@ class ToolCard(BaseModel):
     category: str = "Custom"
     executable: str
     command_template: str = "" # e.g. "{executable} -u {target} {args}"
-    arguments: Dict[str, Any] = {} # Schema for args
+    arguments: Dict[str, Any] = Field(default_factory=dict) # Schema for args
 
 class ToolRegistry:
     def __init__(self):
@@ -446,4 +446,3 @@ class ToolRegistry:
 
 # Create and export a global registry instance
 registry = ToolRegistry()
-registry.load_registry()
