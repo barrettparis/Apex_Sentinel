@@ -456,6 +456,10 @@ class ToolRegistry:
         return list(self._tools.keys())
 
     def load_registry(self):
+        """Load tool registry from disk"""
+        self._load_tools()
+
+    def load_registry(self):
         pass
 
 # Create and export a global registry instance
