@@ -82,6 +82,8 @@ else:
 
 app = FastAPI(title="Apex Sentinel API")
 
+app.include_router(gaming_pentest.router)
+
 if gr is not None:
     try:
         from manual_ui.gradio_app import build_demo
