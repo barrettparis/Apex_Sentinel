@@ -16,13 +16,14 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 class ToolCardDefinition:
-    def __init__(self, **kwargs):
-        self.name = kwargs.get('name')
-        self.description = kwargs.get('description')
-        self.executable = kwargs.get('executable')
-        self.category = kwargs.get('category', 'Custom')
-        self.command_template = kwargs.get('command_template', '')
-        self.arguments = kwargs.get('arguments') or {}
+    def __init__(self, name: str = None, description: str = None, executable: str = None, category: str = "Custom", command_template: str = "", arguments: Dict[str, Any] = None, **kwargs):
+        super().__init__()
+        self.name = name
+        self.description = description
+        self.executable = executable
+        self.category = category
+        self.command_template = command_template
+        self.arguments = arguments or {}
 
     def dict(self):
         return {
