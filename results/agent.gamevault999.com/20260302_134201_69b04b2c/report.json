@@ -1,0 +1,389 @@
+{
+  "id": "69b04b2c-beb2-4c56-b6fa-f1a619dc5bfd",
+  "target": "agent.gamevault999.com",
+  "description": "Perform a standard security assessment.",
+  "mode": "Deep Scan",
+  "selected_tools": [],
+  "tool_params": {},
+  "status": "stopped",
+  "start_time": "2026-03-02T13:36:10.908405",
+  "shell": "<apex_sentinel.tools.shell.ShellTool object at 0x7fc9522ca9f0>",
+  "findings": [
+    {
+      "title": "Open Port 80/http",
+      "severity": "INFO",
+      "description": "Port 80 is open running http",
+      "location": "agent.gamevault999.com:80",
+      "tool": "nmap",
+      "timestamp": "2026-03-02T13:36:15.286991"
+    },
+    {
+      "title": "Open Port 443/https",
+      "severity": "INFO",
+      "description": "Port 443 is open running https",
+      "location": "agent.gamevault999.com:443",
+      "tool": "nmap",
+      "timestamp": "2026-03-02T13:36:15.387402"
+    },
+    {
+      "title": "Open Port 8888/sun-answerbook",
+      "severity": "INFO",
+      "description": "Port 8888 is open running sun-answerbook",
+      "location": "agent.gamevault999.com:8888",
+      "tool": "nmap",
+      "timestamp": "2026-03-02T13:36:15.487910"
+    },
+    {
+      "title": "Service: http",
+      "severity": "INFO",
+      "description": "Version: nginx",
+      "location": "Port 80",
+      "tool": "network_agent",
+      "timestamp": "2026-03-02T13:42:00.198068"
+    },
+    {
+      "title": "Service: ssl/http",
+      "severity": "INFO",
+      "description": "Version: nginx",
+      "location": "Port 443",
+      "tool": "network_agent",
+      "timestamp": "2026-03-02T13:42:00.298642"
+    },
+    {
+      "title": "Service: http",
+      "severity": "INFO",
+      "description": "Version: nginx",
+      "location": "Port 8888",
+      "tool": "network_agent",
+      "timestamp": "2026-03-02T13:42:00.399349"
+    }
+  ],
+  "phases": [
+    {
+      "phase": "reconnaissance",
+      "target": "agent.gamevault999.com",
+      "results": [
+        {
+          "type": "nmap",
+          "ports": [
+            {
+              "port": 80,
+              "proto": "tcp",
+              "service": "http"
+            },
+            {
+              "port": 443,
+              "proto": "tcp",
+              "service": "https"
+            },
+            {
+              "port": 8888,
+              "proto": "tcp",
+              "service": "sun-answerbook"
+            }
+          ]
+        },
+        {
+          "type": "subdomains",
+          "domains": []
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ],
+      "ready_for_next_phase": true
+    },
+    {
+      "phase": "authentication",
+      "findings": [],
+      "critical_count": 0
+    },
+    {
+      "phase": "web_vulnerabilities",
+      "findings": [],
+      "raw_results": [
+        {
+          "type": "nuclei",
+          "vulnerabilities": [
+            {
+              "severity": "info",
+              "description": "Loading 2 unsigned templates for scan. Use with caution.",
+              "line": "[\u001b[93mWRN\u001b[0m] Loading 2 unsigned templates for scan. Use with caution."
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mwaf-detect\u001b[0m:\u001b[1;92mnginxgeneric\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls11\"\u001b[0m]",
+              "line": "[\u001b[92mdeprecated-tls\u001b[0m:\u001b[1;92mtls_1.1\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls11\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls11\"\u001b[0m]",
+              "line": "[\u001b[92mtls-version\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls11\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls12\"\u001b[0m]",
+              "line": "[\u001b[92mtls-version\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls12\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls13\"\u001b[0m]",
+              "line": "[\u001b[92mtls-version\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"tls13\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[32mlow\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"[tls11 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA]\"\u001b[0m]",
+              "line": "[\u001b[92mweak-cipher-suites\u001b[0m:\u001b[1;92mtls-1.1\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[32mlow\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"[tls11 TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA]\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcontent-security-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mx-frame-options\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mx-content-type-options\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mreferrer-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mclear-site-data\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcross-origin-opener-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mpermissions-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mx-permitted-cross-domain-policies\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcross-origin-embedder-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcross-origin-resource-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mtech-detect\u001b[0m:\u001b[1;92mnginx\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com/ [\u001b[96m\"https://at.alicdn.com/t/font_830376_qzecyukz0s.css\"\u001b[0m]",
+              "line": "[\u001b[92mmissing-sri\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com/ [\u001b[96m\"https://at.alicdn.com/t/font_830376_qzecyukz0s.css\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"Let's Encrypt\"\u001b[0m]",
+              "line": "[\u001b[92mssl-issuer\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"Let's Encrypt\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"agent.gamevault999.com\"\u001b[0m]",
+              "line": "[\u001b[92mssl-dns-names\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"agent.gamevault999.com\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mdns\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com",
+              "line": "[\u001b[92mcaa-fingerprint\u001b[0m] [\u001b[94mdns\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com"
+            }
+          ]
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ]
+    },
+    {
+      "phase": "network_scan",
+      "findings": [
+        {
+          "type": "Service Detected",
+          "title": "Service: http",
+          "severity": "INFO",
+          "description": "Version: nginx",
+          "location": "Port 80"
+        },
+        {
+          "type": "Service Detected",
+          "title": "Service: ssl/http",
+          "severity": "INFO",
+          "description": "Version: nginx",
+          "location": "Port 443"
+        },
+        {
+          "type": "Service Detected",
+          "title": "Service: http",
+          "severity": "INFO",
+          "description": "Version: nginx",
+          "location": "Port 8888"
+        }
+      ],
+      "raw_data": {
+        "open_ports": [
+          {
+            "port": 80,
+            "proto": "tcp",
+            "service": "http"
+          },
+          {
+            "port": 443,
+            "proto": "tcp",
+            "service": "ssl/http"
+          },
+          {
+            "port": 8888,
+            "proto": "tcp",
+            "service": "http"
+          }
+        ],
+        "services": [
+          {
+            "port": 80,
+            "name": "http",
+            "version": "nginx"
+          },
+          {
+            "port": 443,
+            "name": "ssl/http",
+            "version": "nginx"
+          },
+          {
+            "port": 8888,
+            "name": "http",
+            "version": "nginx"
+          }
+        ],
+        "stdout": "Starting Nmap 7.98 ( https://nmap.org ) at 2026-03-02 13:41 -0600\nNmap scan report for agent.gamevault999.com (47.251.66.131)\nHost is up (0.088s latency).\nNot shown: 995 filtered tcp ports (no-response)\nPORT     STATE  SERVICE  VERSION\n80/tcp   open   http     nginx\n|_http-title: Did not follow redirect to https://agent.gamevault999.com/\n443/tcp  open   ssl/http nginx\n|_http-title: Backend\n| tls-nextprotoneg: \n|   h2\n|_  http/1.1\n|_ssl-date: TLS randomness does not represent time\n| tls-alpn: \n|   h2\n|_  http/1.1\n| ssl-cert: Subject: commonName=agent.gamevault999.com\n| Subject Alternative Name: DNS:agent.gamevault999.com\n| Not valid before: 2026-02-20T05:11:55\n|_Not valid after:  2026-05-21T05:11:54\n1801/tcp closed msmq\n3306/tcp closed mysql\n8888/tcp open   http     nginx\n|_http-title: 404 Not Found\n\nService detection performed. Please report any incorrect results at https://nmap.org/submit/ .\nNmap done: 1 IP address (1 host up) scanned in 27.83 seconds\n",
+        "stderr": "",
+        "exit_code": 0,
+        "command": "nmap -sV -sC --top-ports 1000 agent.gamevault999.com"
+      }
+    },
+    {
+      "http nginx": [],
+      "ssl/http nginx": []
+    }
+  ],
+  "logs": [
+    {
+      "time": "13:36:10",
+      "level": "INFO",
+      "message": "Mission initialized: Deep Scan - agent.gamevault999.com"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Analyzing Objective: Perform a standard security assessment.",
+      "time": "13:36:11"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "AI Strategy: Focusing on ",
+      "time": "13:36:11"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[1/6] Starting Reconnaissance Agent...",
+      "time": "13:36:15"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Reconnaissance complete.",
+      "time": "13:36:15"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[2/6] Starting Authentication Agent...",
+      "time": "13:36:17"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[3/6] Starting Web Vulnerability Agent...",
+      "time": "13:41:31"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Running Gobuster directory enumeration...",
+      "time": "13:41:31"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[4/6] Starting Deep Network Scan...",
+      "time": "13:42:00"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[Research] Analyzing service versions for exploits...",
+      "time": "13:42:00"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Searching exploits for: http nginx",
+      "time": "13:42:00"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Searching exploits for: ssl/http nginx",
+      "time": "13:42:01"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Searching exploits for: http nginx",
+      "time": "13:42:01"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Mission Complete. Generating Report...",
+      "time": "13:42:01"
+    },
+    {
+      "time": "13:42:01",
+      "level": "INFO",
+      "message": "Mission finished."
+    }
+  ],
+  "end_time": "2026-03-02T13:42:01.613090"
+}

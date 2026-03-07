@@ -1,0 +1,515 @@
+{
+  "nmap": {
+    "name": "nmap",
+    "executable": "nmap",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Network exploration tool and security / port scanner",
+    "arguments": [
+      {
+        "flag": "-sV",
+        "type": "bool",
+        "label": "Service Version",
+        "desc": "Probe open ports to determine service/version info",
+        "default": true
+      },
+      {
+        "flag": "-sC",
+        "type": "bool",
+        "label": "Default Scripts",
+        "desc": "Equivalent to --script=default",
+        "default": true
+      },
+      {
+        "flag": "-O",
+        "type": "bool",
+        "label": "OS Detection",
+        "desc": "Enable OS detection",
+        "default": false
+      },
+      {
+        "flag": "-p",
+        "type": "string",
+        "label": "Port Range",
+        "desc": "e.g. 1-65535, -, 80,443",
+        "default": "-"
+      },
+      {
+        "flag": "-T",
+        "type": "select",
+        "label": "Timing Template",
+        "options": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "default": "4"
+      },
+      {
+        "flag": "-oN",
+        "type": "file_out",
+        "label": "Output File",
+        "desc": "Save normal output to file",
+        "default": "results/nmap_scan.txt"
+      }
+    ],
+    "status": "installed"
+  },
+  "nuclei": {
+    "name": "nuclei",
+    "executable": "nuclei",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Fast and customizable vulnerability scanner based on templates",
+    "arguments": [
+      {
+        "flag": "-t",
+        "type": "path",
+        "label": "Templates",
+        "desc": "Path to template directory",
+        "default": "/home/harmless/nuclei-templates"
+      },
+      {
+        "flag": "-s",
+        "type": "select",
+        "label": "Severity",
+        "options": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info"
+        ],
+        "desc": "Filter by severity"
+      },
+      {
+        "flag": "-json",
+        "type": "bool",
+        "label": "JSON Output",
+        "desc": "Write output in JSON format",
+        "default": true
+      }
+    ],
+    "status": "installed"
+  },
+  "metasploit": {
+    "name": "metasploit",
+    "executable": "msfconsole",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Penetration testing framework",
+    "arguments": [
+      {
+        "flag": "-q",
+        "type": "bool",
+        "label": "Quiet",
+        "default": true
+      },
+      {
+        "flag": "-x",
+        "type": "string",
+        "label": "Execute Command",
+        "desc": "Execute string as console commands"
+      }
+    ],
+    "status": "installed"
+  },
+  "subfinder": {
+    "name": "subfinder",
+    "executable": "subfinder",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Subdomain discovery tool",
+    "arguments": [
+      {
+        "flag": "-d",
+        "type": "target",
+        "label": "Domain",
+        "desc": "Target domain"
+      },
+      {
+        "flag": "-silent",
+        "type": "bool",
+        "label": "Silent",
+        "default": true
+      },
+      {
+        "flag": "-o",
+        "type": "file_out",
+        "label": "Output",
+        "default": "results/subdomains.txt"
+      }
+    ],
+    "status": "missing"
+  },
+  "httpx": {
+    "name": "httpx",
+    "executable": "httpx",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Fast and multi-purpose HTTP toolkit",
+    "arguments": [
+      {
+        "flag": "-sc",
+        "type": "bool",
+        "label": "Status Code",
+        "default": true
+      },
+      {
+        "flag": "-title",
+        "type": "bool",
+        "label": "Title",
+        "default": true
+      },
+      {
+        "flag": "-tech-detect",
+        "type": "bool",
+        "label": "Tech Detect",
+        "default": true
+      }
+    ],
+    "status": "installed"
+  },
+  "dnsenum": {
+    "name": "dnsenum",
+    "executable": "dnsenum",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "DNS enumeration tool",
+    "arguments": [
+      {
+        "flag": "--enum",
+        "type": "bool",
+        "label": "Enumerate",
+        "default": true
+      },
+      {
+        "flag": "--noreverse",
+        "type": "bool",
+        "label": "No Reverse",
+        "default": true
+      },
+      {
+        "flag": "",
+        "type": "target",
+        "label": "Domain",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "whois": {
+    "name": "whois",
+    "executable": "whois",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Domain registration information",
+    "arguments": [
+      {
+        "flag": "",
+        "type": "target",
+        "label": "Domain",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "sslscan": {
+    "name": "sslscan",
+    "executable": "sslscan",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "SSL/TLS configuration scanner",
+    "arguments": [
+      {
+        "flag": "--no-failed",
+        "type": "bool",
+        "label": "Hide Failed",
+        "default": true
+      },
+      {
+        "flag": "",
+        "type": "target",
+        "label": "Target",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "whatweb": {
+    "name": "whatweb",
+    "executable": "whatweb",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Next generation web scanner",
+    "arguments": [
+      {
+        "flag": "-a",
+        "type": "select",
+        "label": "Aggression Level",
+        "options": [
+          "1",
+          "3",
+          "4"
+        ],
+        "default": "3"
+      },
+      {
+        "flag": "",
+        "type": "target",
+        "label": "URL",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "nikto": {
+    "name": "nikto",
+    "executable": "nikto",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Web server scanner",
+    "arguments": [
+      {
+        "flag": "-h",
+        "type": "target",
+        "label": "Host"
+      },
+      {
+        "flag": "-Tuning",
+        "type": "string",
+        "label": "Tuning",
+        "default": "x",
+        "desc": "Scan tuning (x = reverse tuning)"
+      }
+    ],
+    "status": "installed"
+  },
+  "sqlmap": {
+    "name": "sqlmap",
+    "executable": "sqlmap",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Automatic SQL injection and database takeover tool",
+    "arguments": [
+      {
+        "flag": "-u",
+        "type": "target",
+        "label": "URL",
+        "desc": "Target URL"
+      },
+      {
+        "flag": "--batch",
+        "type": "bool",
+        "label": "Batch Mode",
+        "desc": "Never ask for user input",
+        "default": true
+      },
+      {
+        "flag": "--dbs",
+        "type": "bool",
+        "label": "Enumerate DBs",
+        "desc": "Enumerate DBMS databases",
+        "default": false
+      },
+      {
+        "flag": "--level",
+        "type": "select",
+        "label": "Level",
+        "options": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "default": "1"
+      },
+      {
+        "flag": "--risk",
+        "type": "select",
+        "label": "Risk",
+        "options": [
+          "1",
+          "2",
+          "3"
+        ],
+        "default": "1"
+      }
+    ],
+    "status": "installed"
+  },
+  "hydra": {
+    "name": "hydra",
+    "executable": "hydra",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Parallelized login cracker",
+    "arguments": [
+      {
+        "flag": "-l",
+        "type": "string",
+        "label": "Login",
+        "desc": "Single login name"
+      },
+      {
+        "flag": "-P",
+        "type": "file_in",
+        "label": "Password List",
+        "desc": "Path to password wordlist",
+        "default": "/home/harmless/Programs/Apex/apex_sentinel/data/wordlists/passwords.txt"
+      },
+      {
+        "flag": "service",
+        "type": "string",
+        "label": "Service",
+        "desc": "ssh, ftp, http-post-form, etc",
+        "position": "end"
+      },
+      {
+        "flag": "target",
+        "type": "target",
+        "label": "Target IP",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "john": {
+    "name": "john",
+    "executable": "john",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "John the Ripper password cracker",
+    "arguments": [
+      {
+        "flag": "--wordlist",
+        "type": "file_in",
+        "label": "Wordlist",
+        "default": "/home/harmless/Programs/Apex/apex_sentinel/data/wordlists/passwords.txt"
+      },
+      {
+        "flag": "--format",
+        "type": "string",
+        "label": "Format",
+        "desc": "Hash format (e.g., raw-md5)"
+      },
+      {
+        "flag": "",
+        "type": "file_in",
+        "label": "Hash File",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "hashcat": {
+    "name": "hashcat",
+    "executable": "hashcat",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Advanced password recovery",
+    "arguments": [
+      {
+        "flag": "-m",
+        "type": "string",
+        "label": "Hash Type",
+        "default": "0",
+        "desc": "0 = MD5, 100 = SHA1, etc."
+      },
+      {
+        "flag": "-a",
+        "type": "select",
+        "label": "Attack Mode",
+        "options": [
+          "0",
+          "3"
+        ],
+        "default": "0",
+        "desc": "0 = Straight, 3 = Brute-force"
+      },
+      {
+        "flag": "",
+        "type": "file_in",
+        "label": "Hash File",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "bettercap": {
+    "name": "bettercap",
+    "executable": "bettercap",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "The Swiss Army knife for 802.11, BLE, IPv4 and IPv6 networks reconnaissance and MITM attacks",
+    "arguments": [
+      {
+        "flag": "-iface",
+        "type": "string",
+        "label": "Interface",
+        "default": "eth0"
+      },
+      {
+        "flag": "-eval",
+        "type": "string",
+        "label": "Startup Commands",
+        "desc": "e.g. net.probe on; ticker on"
+      }
+    ],
+    "status": "missing"
+  },
+  "masscan": {
+    "name": "masscan",
+    "executable": "masscan",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Mass IP port scanner",
+    "arguments": [
+      {
+        "flag": "-p",
+        "type": "string",
+        "label": "Ports",
+        "default": "0-65535"
+      },
+      {
+        "flag": "--rate",
+        "type": "string",
+        "label": "Rate",
+        "default": "1000"
+      },
+      {
+        "flag": "",
+        "type": "target",
+        "label": "Target IP/Range",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  },
+  "skipfish": {
+    "name": "skipfish",
+    "executable": "skipfish",
+    "source": "System/Pre-installed",
+    "installed_at": "1772684472.8595438",
+    "description": "Web application security reconnaissance tool",
+    "arguments": [
+      {
+        "flag": "-o",
+        "type": "file_out",
+        "label": "Output Dir",
+        "default": "results/skipfish_out"
+      },
+      {
+        "flag": "",
+        "type": "target",
+        "label": "URL",
+        "position": "end"
+      }
+    ],
+    "status": "installed"
+  }
+}

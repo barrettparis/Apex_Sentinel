@@ -16,7 +16,8 @@ class BaseTool(ABC):
     @property
     def config_model(self) -> Type[BaseModel]:
         """Returns the Pydantic model defining the tool's arguments."""
-        return BaseModel
+        # Return a concrete subclass instead of BaseModel itself
+        return type(self.__class__.__name__ + "Config", (BaseModel,), {})
 
     @abstractmethod
     async def execute(self, **kwargs) -> Dict[str, Any]:

@@ -1,0 +1,224 @@
+{
+  "id": "7313b01b-2190-4334-a23d-d29923d15454",
+  "target": "https://agent.gamevault999.com",
+  "description": "run skipfish only\n",
+  "mode": "AI-Driven Attack",
+  "selected_tools": [],
+  "tool_params": {},
+  "status": "stopped",
+  "start_time": "2026-03-03T21:58:12.043539",
+  "shell": "<apex_sentinel.tools.shell.ShellTool object at 0x7f327c4b7c50>",
+  "findings": [],
+  "phases": [
+    {
+      "phase": "reconnaissance",
+      "target": "https://agent.gamevault999.com",
+      "results": [
+        {
+          "type": "nmap",
+          "ports": []
+        },
+        {
+          "type": "subdomains",
+          "domains": []
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ],
+      "ready_for_next_phase": true
+    },
+    {
+      "phase": "authentication",
+      "findings": [],
+      "critical_count": 0
+    },
+    {
+      "phase": "web_vulnerabilities",
+      "findings": [],
+      "raw_results": [
+        {
+          "type": "nuclei",
+          "vulnerabilities": [
+            {
+              "severity": "info",
+              "description": "Loading 2 unsigned templates for scan. Use with caution.",
+              "line": "[\u001b[93mWRN\u001b[0m] Loading 2 unsigned templates for scan. Use with caution."
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mwaf-detect\u001b[0m:\u001b[1;92mnginxgeneric\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mx-frame-options\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mx-content-type-options\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mx-permitted-cross-domain-policies\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mreferrer-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mclear-site-data\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcross-origin-opener-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mpermissions-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcross-origin-embedder-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcross-origin-resource-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mhttp-missing-security-headers\u001b[0m:\u001b[1;92mcontent-security-policy\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com",
+              "line": "[\u001b[92mtech-detect\u001b[0m:\u001b[1;92mnginx\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com/ [\u001b[96m\"https://at.alicdn.com/t/font_830376_qzecyukz0s.css\"\u001b[0m]",
+              "line": "[\u001b[92mmissing-sri\u001b[0m] [\u001b[94mhttp\u001b[0m] [\u001b[34minfo\u001b[0m] https://agent.gamevault999.com/ [\u001b[96m\"https://at.alicdn.com/t/font_830376_qzecyukz0s.css\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mdns\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com",
+              "line": "[\u001b[92mcaa-fingerprint\u001b[0m] [\u001b[94mdns\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"Let's Encrypt\"\u001b[0m]",
+              "line": "[\u001b[92mssl-issuer\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"Let's Encrypt\"\u001b[0m]"
+            },
+            {
+              "severity": "info",
+              "description": "[\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"agent.gamevault999.com\"\u001b[0m]",
+              "line": "[\u001b[92mssl-dns-names\u001b[0m] [\u001b[94mssl\u001b[0m] [\u001b[34minfo\u001b[0m] agent.gamevault999.com:443 [\u001b[96m\"agent.gamevault999.com\"\u001b[0m]"
+            }
+          ]
+        },
+        {
+          "type": "httpx",
+          "live_urls": []
+        }
+      ]
+    },
+    {
+      "phase": "network_scan",
+      "findings": [],
+      "raw_data": {
+        "open_ports": [],
+        "services": [],
+        "stdout": "Starting Nmap 7.98 ( https://nmap.org ) at 2026-03-03 22:06 -0600\nNmap done: 0 IP addresses (0 hosts up) scanned in 0.21 seconds\n",
+        "stderr": "Unable to split netmask from target expression: \"https://agent.gamevault999.com\"\nWARNING: No targets were specified, so 0 hosts scanned.\n",
+        "exit_code": 0,
+        "command": "nmap -sV -sC --top-ports 1000 https://agent.gamevault999.com"
+      }
+    },
+    {}
+  ],
+  "logs": [
+    {
+      "time": "21:58:12",
+      "level": "INFO",
+      "message": "Mission initialized: AI-Driven Attack - https://agent.gamevault999.com"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Analyzing Objective: run skipfish only\n",
+      "time": "21:58:12"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "AI Strategy: Focusing on ",
+      "time": "21:58:12"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[1/6] Starting Reconnaissance Agent...",
+      "time": "21:58:13"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Reconnaissance complete.",
+      "time": "21:58:13"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[2/6] Starting Authentication Agent...",
+      "time": "21:58:15"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[3/6] Starting Web Vulnerability Agent...",
+      "time": "22:06:35"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "Running Gobuster directory enumeration...",
+      "time": "22:06:35"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[4/6] Starting Deep Network Scan...",
+      "time": "22:06:36"
+    },
+    {
+      "type": "log",
+      "level": "INFO",
+      "message": "[Research] Analyzing service versions for exploits...",
+      "time": "22:06:36"
+    },
+    {
+      "type": "log",
+      "level": "SUCCESS",
+      "message": "Mission Complete. Generating Report...",
+      "time": "22:06:36"
+    },
+    {
+      "time": "22:06:36",
+      "level": "INFO",
+      "message": "Mission finished."
+    }
+  ],
+  "end_time": "2026-03-03T22:06:36.987358"
+}

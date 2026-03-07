@@ -45,7 +45,7 @@ class ApexSentinelGUI:
         self.scan_btn = ttk.Button(top_frame, text="Run Full Scan", command=self.run_scan)
         self.scan_btn.pack(side="left", padx=5)
 
-        # Middle Frame: Vulnerabilities & Selection
+        # Middle Frame: Vulnerabilities, Game Exploits & Selection
         mid_frame = ttk.Frame(self.root, padding=5)
         mid_frame.pack(fill="both", expand=True, padx=10)
         
@@ -56,6 +56,13 @@ class ApexSentinelGUI:
         self.vuln_list = tk.Listbox(left_panel)
         self.vuln_list.pack(fill="both", expand=True)
         self.vuln_list.bind('<<ListboxSelect>>', self.on_vuln_select)
+        
+        # Center: Game Exploit Tab
+        game_panel = ttk.LabelFrame(mid_frame, text="Game Exploits", padding=5)
+        game_panel.pack(side="left", fill="both", expand=True)
+        self.game_exploit_list = tk.Listbox(game_panel)
+        self.game_exploit_list.pack(fill="both", expand=True)
+        self.game_exploit_list.bind('<<ListboxSelect>>', self.on_game_exploit_select)
         
         # Right: Script Editor
         right_panel = ttk.LabelFrame(mid_frame, text="Attack Script Editor", padding=5)
@@ -80,6 +87,8 @@ class ApexSentinelGUI:
         # Data Store
         self.vulnerabilities = []
         self.selected_vuln = None
+        self.game_exploits = []
+        self.selected_game_exploit = None
 
     def run_scan(self):
         """Executes the actual scanner agent in a background thread."""
@@ -137,6 +146,14 @@ class ApexSentinelGUI:
             self.selected_vuln = self.vulnerabilities[index]
             self.gen_btn.config(state="normal")
             self.status_lbl.config(text=f"Selected: {self.selected_vuln.get('cve_id', 'Unknown')}")
+
+    def on_game_exploit_select(self, event):
+        selection = self.game_exploit_list.curselection()
+        if selection:
+            index = selection[0]
+            self.selected_game_exploit = self.game_exploits[index]
+            self.gen_btn.config(state="normal")
+            self.status_lbl.config(text=f"Selected: {self.selected_game_exploit.get('name', 'Unknown')}")
 
     def generate_attack(self):
         if not self.selected_vuln:

@@ -1,0 +1,134 @@
+# =============================================================================
+# APEX SENTINEL - CURSOR INSTRUCTION SET (Starting from Current App State)
+# =============================================================================
+# Last updated: February 23, 2026
+# Assumes: Basic project structure, models, tools/registry, agents, CLI, API app exist.
+# Current known issue: Server startup fails on AttributeError in llm_client.py (no 'get_model' in Settings).
+# Goal: Transform into world-class pen test app – exhaustive autonomous assessments, unique browser/JS analysis, hybrid manual UI, useful visuals, smart chaining without loops/crashes.
+# For Cursor: @-mention this file, then paste only the section you're using. Keep key files open (e.g., ai/llm_client.py, core/config.py, api/app.py).
+# =============================================================================
+
+
+SECTION 1 – GLOBAL RULES (always paste this first or keep in .cursor/rules.md)
+--------------------------------------------------------------------------------
+Project name: Apex Sentinel
+Current state: Basic setup done (dirs, models, tools, agents, CLI, API). Server fails to start due to LLM client bug.
+
+Hard rules – NEVER break these:
+1. No placeholders, mocks, or simulated data – use real tools/outputs (e.g., actual nmap in Docker).
+2. Fix/test one small thing at a time – every change must run without errors (e.g., fix server startup, then test with curl/browser).
+3. Build on existing code – do not rewrite from scratch; enhance what's there.
+4. Real implementations only – no "print('simulated')"; tools must execute for real.
+5. After each change, suggest exact test command (e.g., "Run python -m uvicorn apex_sentinel.api.app:app --reload and open http://127.0.0.1:8000").
+6. For world-class: Add depth (reflection loops, memory), uniqueness (browser sink hunting), usability (minimal-typing UI), visuals (interactive graphs/meters).
+
+Never jump phases. Ask for confirmation before next section.
+
+
+SECTION 2 – FIX SERVER STARTUP ERROR (immediate priority – paste this to fix the bug)
+--------------------------------------------------------------------------------
+Current error: AttributeError in ai/llm_client.py line 34 – 'Settings' object has no attribute 'get_model'.
+Cause: Settings (from core/config.py) is Pydantic BaseSettings, but lacks a custom get_model method. It probably has attributes like claude_model, openrouter_model, etc.
+
+Goal: Make server start successfully and load in browser[](http://127.0.0.1:8000).
+
+Steps (do one sub-task per Cursor prompt):
+1. Open core/config.py. Add def get_model(self, provider: str) -> str: method to Settings class.
+   - Logic: if provider == 'claude': return self.claude_model or 'claude-3-5-sonnet-20240201'
+   - Similar for 'openrouter', 'custom', 'ollama' – use existing attributes or add defaults.
+   - Raise ValueError if invalid provider.
+2. Test: Run "python -m uvicorn apex_sentinel.api.app:app --reload" – should start without error.
+3. Open browser to http://127.0.0.1:8000 – confirm it loads (even if blank/static).
+4. If other errors (e.g., missing imports), fix minimally.
+
+Success: Server runs, browser loads page without 500 errors.
+
+
+SECTION 3 – PHASE 5: MANUAL TESTER UI (build hybrid usability – minimal typing tool cards)
+--------------------------------------------------------------------------------
+Build on fixed server: Add manual section to API/UI for easy tool use (dropdowns, presets, no typing heavy flags).
+
+Goal: Transform to hybrid app – agents for auto, manual for targeted tests. World-class usability: Click-based, smart suggestions, auto-save.
+
+Principles:
+- Use existing ToolRegistry for tool discovery.
+- Gradio/Streamlit for quick MVP UI (integrate with FastAPI).
+- Tool cards like Nmap: Dropdown profile, target textbox (suggest from scans), checkboxes (flags), live command preview, "Run" button.
+- Auto-save outputs to scans/manual/{timestamp}_{tool}.json/xml.
+- Presets: "Quick Nmap" pre-fills flags.
+
+Tasks (one per prompt):
+1. Create manual_ui/gradio_app.py – basic Gradio with tool dropdown (nmap, nuclei).
+2. Add Nmap form: Use NmapManualConfig Pydantic for fields; live preview command.
+3. "Run" button calls ShellTool async, shows output, auto-saves/pars.
+4. Add file upload (wordlists) – auto-detect type, suggest flags.
+5. Integrate presets JSON (load from file, one-click fill form).
+
+Test: Run Gradio, select Nmap, run on test target – see real output in UI.
+
+
+SECTION 4 – PHASE 4: BROWSER AGENT (unique differentiator – deep JS/DOM analysis)
+--------------------------------------------------------------------------------
+Build on existing agents: Add BrowserAgent for novel vuln discovery (beyond standard tools).
+
+Goal: World-class uniqueness – crawl JS-heavy sites, find sinks/misconfigs that agents miss.
+
+Principles:
+- Use Playwright in Docker sandbox (stealth mode for evasion).
+- Tasks: Crawl URLs, dump DOM/JS, scan for sinks (innerHTML, eval, prototype pollution), check CSP/CORS/cookies.
+- Feed findings to orchestrator (e.g., "found admin API → chain to exploit agent").
+
+Tasks (one per prompt):
+1. Create agents/browser.py – BrowserAgent class with execute method.
+2. Add Playwright tool to registry – async crawl + screenshot/DOM dump.
+3. Implement sink scanner: Prompt LLM on JS code for patterns.
+4. Integrate into graph: After web scan finds HTTP, route to BrowserAgent if JS-heavy.
+
+Test: Run agent on test site (e.g., DVWA) – output sinks/ misconfigs.
+
+
+SECTION 5 – PHASE 6: ATTACK GRAPH & VISUALS (make meters/graphs useful, not decorative)
+--------------------------------------------------------------------------------
+Enhance existing NetworkX: Evolving graphs with real-time dashboards.
+
+Goal: World-class insights – interactive paths show exploit chains, severity meters guide priorities.
+
+Principles:
+- Nodes: Hosts/ports/vulns; edges: Dependencies (e.g., nmap → nuclei CVE).
+- Export: Mermaid for flowcharts, Plotly for pies/gauges (CVSS, coverage %).
+- Websocket for live updates in UI.
+
+Tasks (one per prompt):
+1. In utils/graph.py – add build_attack_graph function using ScanResults.
+2. API endpoint: /api/graph – return Mermaid JSON.
+3. UI tab: Embed Plotly meters (severity pie, exploit prob gauge).
+4. Make dynamic: Update graph after each agent step.
+
+Test: After scan, open UI – see clickable graph + meters.
+
+
+SECTION 6 – PHASE 7: EXHAUSTIVE AUTONOMOUS MODE (hours-long smart missions)
+--------------------------------------------------------------------------------
+Enhance orchestrator/agents: Add depth for world-class autonomy.
+
+Goal: No more shallow loops – reflection, memory, branching for exhaustive tests.
+
+Principles:
+- --deep flag: High step limit, reflection every 5 steps (LLM critiques progress).
+- Memory: Vector store (FAISS) for past findings.
+- Branching: Supervisor routes (recon → browser if JS → exploit if high sev).
+
+Tasks (one per prompt):
+1. In orchestrator.py – add reflection node to LangGraph.
+2. Implement memory: Store/retrieve ScanResults via embeddings.
+3. Add termination: Confidence >90% or max hours.
+4. Parallel sub-agents: Async for multiple paths.
+
+Test: Run --deep on test target – watch multi-hour chain without loops.
+
+
+# =============================================================================
+# END OF INSTRUCTION FILE
+# In Cursor: @ this file, then paste only the section + your sub-task.
+# Example: "@apex_sentinel_cursor_instructions.txt SECTION 1 – GLOBAL RULES SECTION 2 – FIX SERVER STARTUP ERROR Now fix the get_model method in config.py."
+# =============================================================================

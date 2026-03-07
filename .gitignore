@@ -2,13 +2,12 @@
 .env
 *.key
 *.pem
-config.json
 secrets.txt
 
 # Large files
 *.bin
 *.safetensors
-models/
+
 *.db
 
 # Python
@@ -24,3 +23,4 @@ automation.log
 # OS files
 .DS_Store
 Thumbs.db
+.aider*

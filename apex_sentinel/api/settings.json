@@ -1,6 +1,6 @@
 {
   "ai_provider": "openrouter",
   "api_key": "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",
-  "model_name": "openrouter/free",
+  "model_name": "openrouter/openrouter/free",
   "unrestricted_mode": true
 }

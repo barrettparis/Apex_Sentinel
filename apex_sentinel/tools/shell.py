@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import subprocess
-import shlex # Import shlex for safe command splitting
+import shlex
 from typing import Dict, Any, List
 from apex_sentinel.tools.base import BaseTool
 
@@ -11,6 +11,10 @@ class ShellTool(BaseTool):
     """Executes shell commands and returns results."""
 
     tool_name = "shell"
+
+    def __init__(self, **kwargs):
+        """Initialize ShellTool with optional config_model parameter."""
+        super().__init__(**kwargs)
 
     async def execute(self, command: str, **kwargs) -> Dict[str, Any]:
         """Execute a shell command.
@@ -67,10 +71,11 @@ class GenericShellTool(BaseTool):
     A generic tool for executing a command-line executable identified by its path.
     This class is used for dynamically discovered tools.
     """
-    def __init__(self, tool_name: str, executable_path: str):
+    def __init__(self, tool_name: str, executable_path: str, **kwargs):
         self._tool_name = tool_name
         self._executable_path = executable_path
         self.shell_executor = ShellTool() # Use the existing ShellTool for execution
+        super().__init__(**kwargs)
 
     @property
     def tool_name(self) -> str:
